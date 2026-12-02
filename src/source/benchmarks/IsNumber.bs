@@ -6,6 +6,25 @@
 namespace IsNumber
     sub setup()
         value = variant.value
+        utils as dynamic = CreateObject("roUtils") 'bs:disable-line
+    end sub
+
+    @test("roUtils.isNumber")
+    sub _()
+        result = utils.isNumber(value) 'bs:disable-line
+    end sub
+
+    @test("roUtils.isNumber (lazy m.roUtils)")
+    sub _()
+        if m.roUtils = invalid
+            m.roUtils = CreateObject("roUtils") 'bs:disable-line
+        end if
+        result = m.roUtils.isNumber(value) 'bs:disable-line
+    end sub
+
+    @test("roUtils.isNumber (create each time)")
+    sub _()
+        result = (CreateObject("roUtils") as dynamic).isNumber(value) 'bs:disable-line
     end sub
 
     @test("multi type check")
