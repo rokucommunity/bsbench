@@ -64,6 +64,7 @@ export interface RunSummary {
     commit?: string;
     dirty?: boolean;
     filtered: boolean;
+    synthetic?: boolean;
     measurementVersion: number;
     resultCount: number;
     errorCount: number;
@@ -179,6 +180,8 @@ export function buildYear(store: DataStore, year: number): YearRollup {
             dirty: run.harness.dirty,
             filtered: !!(run.harness.options?.only?.length || run.harness.options?.threads?.length),
             measurementVersion: run.harness.measurementVersion,
+            //made-up preview data (see the synthetic data generator). The site shows a banner when there is any
+            synthetic: run.trigger === 'synthetic' || (run.harness as any).synthetic === true || undefined,
             resultCount: run.results.length,
             errorCount: run.errors.length
         });
@@ -483,6 +486,7 @@ export function publishSiteData(options: PublishOptions) {
         generatedAt: new Date().toISOString(),
         years: years,
         runCount: allRuns.length,
+        syntheticRunCount: allRuns.filter(r => r.synthetic).length,
         lastRunAt: allRuns.length ? allRuns[allRuns.length - 1].startedAt : undefined,
         models: modelList,
         units: unitList,

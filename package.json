@@ -13,6 +13,7 @@
     "data:ingest": "ts-node scripts/src/data/ingest.ts",
     "data:rollup": "ts-node scripts/src/site/rollup.ts cache",
     "site:data": "ts-node scripts/src/site/rollup.ts publish",
+    "site:demo": "npm run build && node scripts/dev/make-synthetic-data.js && npm run data:rollup -- --data-dir .tmp/synthetic --closed-years && npm run site:data -- --data-dir .tmp/synthetic",
     "docs": "npm install --prefix docs && npm run start --prefix docs",
     "build-docs": "npm install --prefix docs && npm run build --prefix docs"
   },

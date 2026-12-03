@@ -1,0 +1,111 @@
+// FAKE DATA for previewing the website. Never ingest this into bsbench-results.
+//
+// Builds a made-up history for every suite in the latest catalog, on several fake device units and Roku OS versions.
+// Every run is marked as fake three ways: trigger "synthetic", runId starting with "synthetic-", and harness.synthetic = true.
+// Where a real measurement exists (from a real run file), it's used as the starting point; everything else is invented.
+//
+// usage: npm run site:demo   (or: node scripts/dev/make-synthetic-data.js <realResultsDir> <catalog.json> <outDir>)
+// The output goes to .tmp/synthetic, which is git-ignored. The site shows a "demo data" banner whenever synthetic runs are present.
+const fs = require('fs');
+const path = require('path');
+const [realDir = 'results', catalogPath = 'out/bsbench-catalog.json', out = '.tmp/synthetic'] = process.argv.slice(2);
+
+function walk(dir) {
+    return fs.existsSync(dir) ? fs.readdirSync(dir, { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]) : [];
+}
+function hash01(text) {
+    let h = 2166136261;
+    for (const c of text) {
+        h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+    }
+    return ((h >>> 0) % 100000) / 100000;
+}
+
+const catalog = JSON.parse(fs.readFileSync(catalogPath));
+//real µs/op values to anchor the fake ones, where we have them
+const real = new Map();
+let realRun;
+for (const file of walk(path.join(realDir, 'runs')).filter(f => f.endsWith('.json'))) {
+    const run = JSON.parse(fs.readFileSync(file));
+    realRun = realRun && realRun.results.length > run.results.length ? realRun : run;
+    for (const r of run.results) {
+        real.set([r.suite, r.test, r.variant, r.thread].join('|'), r.usPerOp);
+    }
+}
+
+fs.rmSync(out, { recursive: true, force: true });
+fs.mkdirSync(path.join(out, 'catalog'), { recursive: true });
+fs.writeFileSync(path.join(out, 'catalog', `${catalog.hash}.json`), JSON.stringify(catalog));
+fs.writeFileSync(path.join(out, 'FAKE-DATA.md'), 'Everything in this folder is synthetic preview data made by scripts/dev/make-synthetic-data.js. Do not ingest it.\n');
+
+//the shape of every run: each suite x test x variant x thread, with a base µs/op
+const shape = [];
+for (const suite of catalog.suites) {
+    for (const test of suite.tests) {
+        for (const variant of suite.variants) {
+            for (const thread of suite.threads) {
+                const id = [suite.key, test.key, variant.key, thread].join('|');
+                //invented: log-uniform between 0.05 and 500 µs/op, with tests in a suite within ~30x of each other
+                const suiteBase = Math.pow(10, hash01(suite.key) * 3 - 1.3);
+                const invented = suiteBase * Math.pow(10, hash01(id) * 1.5) * (thread === 'main' ? 1 : 1 + (hash01(id + 't') - 0.4) * 0.3);
+                shape.push({ suite: suite.key, test: test.key, variant: variant.key, thread, base: real.get(id) ?? invented });
+            }
+        }
+    }
+}
+const benchmarks = catalog.suites.map(s => ({
+    suite: s.key, name: s.name, runtime: s.runtime,
+    tests: s.tests.map(t => ({ key: t.key, name: t.name, codeHash: t.codeHash })),
+    variants: s.variants.map(v => ({ key: v.key, name: v.name }))
+}));
+
+//fake device pool. speed: relative to the 4850X. firmwares: [version, build, how much faster overall than the first]
+const devices = [
+    { key: 'roku-4850x', modelNumber: '4850X', modelName: 'Ultra', speed: 1, days: 730, everyDays: 3, firmwares: [['15.1.2', '4120', 1], ['16.0.1', '1050', 1.04], ['16.1.4', '1210', 1.07]] },
+    { key: 'roku-4900x-os15', modelNumber: '4900X', modelName: 'Ultra', speed: 1.18, days: 120, everyDays: 1, firmwares: [['15.1.2', '4120', 1]] },
+    { key: 'roku-4900x-os16', modelNumber: '4900X', modelName: 'Ultra', speed: 1.18, days: 120, everyDays: 1, firmwares: [['16.0.1', '1050', 1.05], ['16.1.4', '1210', 1.09]] },
+    { key: 'roku-3941x', modelNumber: '3941X', modelName: 'Express 4K', speed: 0.55, days: 200, everyDays: 2, firmwares: [['15.1.2', '4120', 1], ['16.1.4', '1210', 1.06]] },
+    { key: 'roku-d000x', modelNumber: 'D000X', modelName: 'Roku TV', speed: 0.7, isTv: true, days: 90, everyDays: 1, firmwares: [['16.1.4', '1210', 1]] }
+];
+
+const end = Date.UTC(2026, 11, 2, 7, 0, 0);
+let count = 0;
+for (const device of devices) {
+    for (let day = device.days; day >= 0; day -= device.everyDays) {
+        const at = new Date(end - day * 86400000);
+        const progress = 1 - day / device.days;
+        const fwIndex = Math.min(device.firmwares.length - 1, Math.floor(progress * device.firmwares.length));
+        const [version, build, fwSpeed] = device.firmwares[fwIndex];
+        const runId = `synthetic-${String(++count).padStart(6, '0')}`;
+        const results = shape.map(s => {
+            //each test reacts to each OS build differently (some get slower), plus nightly noise
+            const testShift = fwIndex === 0 ? 1 : 1 + (hash01(s.suite + s.test + s.variant + fwIndex) - 0.35) * 0.3;
+            const us = s.base / (device.speed * fwSpeed * testShift) * (1 + (Math.random() - 0.5) * 0.04);
+            const iterations = Math.max(1, Math.round(500000 / us));
+            const samples = Array.from({ length: 5 }, () => [iterations, Math.round(us * iterations * (1 + (Math.random() - 0.5) * 0.02))]);
+            return { suite: s.suite, test: s.test, variant: s.variant, thread: s.thread, runtime: 'brightscript', usPerOp: Number(us.toPrecision(6)), samples };
+        });
+        const run = {
+            kind: 'bsbench-run',
+            schemaVersion: 1,
+            runId,
+            status: 'complete',
+            startedAt: at.toISOString(),
+            finishedAt: new Date(at.getTime() + 3 * 3600000).toISOString(),
+            trigger: 'synthetic',
+            harness: { commit: '0000000000000000000000000000000000000000', measurementVersion: 1, synthetic: true },
+            device: { key: device.key, modelNumber: device.modelNumber, modelName: device.modelName, friendlyModelName: device.modelName, isTv: !!device.isTv, isStick: false, uiResolution: '1080p' },
+            firmware: { version, build },
+            runtimes: {},
+            catalogHash: catalog.hash,
+            benchmarks,
+            results,
+            errors: []
+        };
+        const date = run.startedAt.substring(0, 10);
+        const file = path.join(out, 'runs', date.substring(0, 4), date.substring(5, 7), `${date}_${device.key}_${runId.substring(0, 8)}${count}.json`);
+        fs.mkdirSync(path.dirname(file), { recursive: true });
+        fs.writeFileSync(file, JSON.stringify(run));
+    }
+}
+console.log(`wrote ${count} synthetic runs x ${shape.length} results to ${out}`);

@@ -45,6 +45,11 @@ export function ingest(options: IngestOptions) {
                 }
             } else if (json?.kind === 'bsbench-run') {
                 const run = readRun(json);
+                //made-up preview data (scripts/dev/make-synthetic-data.js) must never reach the real results
+                if (run.trigger === 'synthetic' || (run.harness as any).synthetic) {
+                    summary.skipped.push(`${path.basename(file)} (synthetic preview data, never stored)`);
+                    continue;
+                }
                 const dest = path.join(options.dataDir, getRunFilePath(run));
                 if (fs.existsSync(dest)) {
                     summary.skipped.push(`${path.basename(dest)} (already exists)`);

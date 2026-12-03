@@ -17,7 +17,8 @@ export const repoDir = path.resolve(websiteDir, '..');
  * Where the site is hosted. If we move to a custom domain, change these to that domain and `/`, and add a `static/CNAME` file.
  */
 export const siteUrl = 'https://rokucommunity.github.io';
-export const baseUrl = '/bsbench/';
+//(`DOCS_BASE_URL=/` serves the site at the root, e.g. for a dev server you open from another machine. See scripts/site.mjs)
+export const baseUrl = process.env.DOCS_BASE_URL || '/bsbench/';
 
 /**
  * The markdown to build (the same folder as the site tooling. See `exclude` in docusaurus.config.js)

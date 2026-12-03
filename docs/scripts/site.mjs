@@ -23,8 +23,8 @@ const docusaurusBin = path.join(websiteDir, 'node_modules', '@docusaurus', 'core
 /**
  * Run docusaurus, streaming its output, and throw if it fails
  */
-function docusaurus(args) {
-    const result = spawnSync(process.execPath, [docusaurusBin, ...args], { cwd: websiteDir, stdio: 'inherit' });
+function docusaurus(args, env = {}) {
+    const result = spawnSync(process.execPath, [docusaurusBin, ...args], { cwd: websiteDir, stdio: 'inherit', env: { ...process.env, ...env } });
     if (result.status !== 0) {
         throw new Error(`docusaurus ${args[0]} exited with code ${result.status}`);
     }
@@ -132,7 +132,11 @@ function warnIfNoData() {
     }
 }
 
-const [command, ...rest] = process.argv.slice(2);
+const [command, ...args] = process.argv.slice(2);
+//`--root`: serve the site at / instead of /bsbench/ (handy for a dev server opened from another machine)
+const atRoot = args.includes('--root');
+const rest = args.filter(x => x !== '--root');
+const env = atRoot ? { DOCS_BASE_URL: '/' } : {};
 try {
     if (command === 'start' || command === 'build') {
         await downloadGrammar();
@@ -140,11 +144,11 @@ try {
     }
     if (command === 'start') {
         warnIfNoData();
-        docusaurus(['start', ...rest]);
+        docusaurus(['start', ...rest], env);
     } else if (command === 'build') {
         warnIfNoData();
         fs.rmSync(buildDir, { recursive: true, force: true });
-        docusaurus(['build', '--out-dir', buildDir, ...rest]);
+        docusaurus(['build', '--out-dir', buildDir, ...rest], env);
         console.log(`\n[site] built the site into ${buildDir}`);
     } else if (command === 'serve') {
         docusaurus(['serve', '--dir', buildDir, ...rest]);
