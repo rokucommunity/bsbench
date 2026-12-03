@@ -60,7 +60,12 @@ namespace bsbench
     end function
 
     function runAsync() as object
-        bsbench.reportEvent("start", { suiteCount: getAllSuites().count() })
+        'the runner uses the planned suite keys to resume after a hang (see Runner.ts)
+        suiteKeys = []
+        for each suite in getAllSuites()
+            suiteKeys.push(suite.key)
+        end for
+        bsbench.reportEvent("start", { suites: suiteKeys })
         p = promises.onCatch(bsbench.promiseForEach(getAllSuites(), function(suite, ctx) as object
             return bsbench.runSuite(suite)
         end function), function(error, ctx) as object
@@ -107,6 +112,7 @@ namespace bsbench
     end function
 
     function runSuite(suite as BenchmarkSuite) as object
+        bsbench.reportEvent("suiteStart", { suite: suite.key })
         return promises.chain(promises.ensurePromise(0), {
             suite: suite,
             'ensure the suiteNode is created beofre any tests run, this way memory is identical across all tests
@@ -127,6 +133,7 @@ namespace bsbench
         end function).finally(function(ctx)
             'regardless of success or failure, free the suite node to clean up memory before the next suite runs
             freeSuiteNode(ctx.suite)
+            bsbench.reportEvent("suiteDone", { suite: ctx.suite.key })
         end function).toPromise()
     end function
 

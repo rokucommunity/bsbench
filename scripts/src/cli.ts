@@ -18,6 +18,7 @@ let argv = yargs
     .option('trigger', { type: 'string', description: 'What started this run (nightly, manual, ...)', default: 'manual' })
     .option('idle-timeout', { type: 'number', description: 'Abort (saving partial results) if the device prints nothing for this many minutes', default: 10 })
     .option('timeout', { type: 'number', description: 'Abort (saving partial results) after this many minutes', default: 600 })
+    .option('retries', { type: 'number', description: 'If the device stops responding, relaunch and continue with the remaining suites up to this many times', default: 2 })
     .option('save', { type: 'boolean', description: 'Write a results file. Use --no-save to skip', default: true })
     .check((args) => {
         args.host ??= process.env.ROKU_HOST;
@@ -64,7 +65,8 @@ async function main() {
         trigger: argv.trigger,
         idleTimeoutMinutes: argv['idle-timeout'],
         timeoutMinutes: argv.timeout,
-        noSave: argv.save === false
+        noSave: argv.save === false,
+        retries: argv.retries
     });
     try {
         const result = await runner.run();

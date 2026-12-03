@@ -672,3 +672,51 @@ img {
     font-size: 0.8rem;
     margin: 0.25rem 0 0.75rem;
 }
+
+/* test names in the results table: click to show that test's code under its row */
+.results-test-toggle {
+    font: inherit;
+    color: inherit;
+    background: none;
+    border: 0;
+    padding: 0;
+    cursor: pointer;
+    text-align: left;
+}
+
+.results-test-toggle:hover {
+    color: var(--ifm-color-primary);
+}
+
+.results-test-toggle__chevron {
+    display: inline-block;
+    width: 1em;
+    color: var(--ifm-color-emphasis-500);
+}
+
+.results-link-button {
+    font: inherit;
+    font-weight: 400;
+    color: var(--ifm-color-primary);
+    background: none;
+    border: 0;
+    padding: 0;
+    cursor: pointer;
+}
+
+.results-table tr.results-code-row td {
+    padding-top: 0;
+}
+
+/* (wraps instead of scrolling, so a long line can't stretch the table and push the numbers off screen) */
+.results-table tr.results-code-row pre {
+    margin: 0 0 0.25rem 1em;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+/* width 0 + min-width 100% keeps the code cell from setting the table's width */
+.results-table tr.results-code-row td > pre {
+    width: 0;
+    min-width: calc(100% - 1em);
+}

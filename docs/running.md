@@ -64,8 +64,11 @@ results/
 | `--no-save` | | Don't write a results file |
 | `--device-key <name>` | the model number | A name for this device. Two devices of the same model need different names (e.g. `ultra-os15`, `ultra-os16`). Also `BSBENCH_DEVICE_KEY` |
 | `--trigger <name>` | `manual` | Recorded in the results file (`nightly` in CI) |
-| `--idle-timeout <minutes>` | `10` | Stop and save partial results if the Roku prints nothing for this long (usually a crash) |
+| `--idle-timeout <minutes>` | `10` | If the Roku prints nothing for this long, treat it as hung (see below) |
+| `--retries <count>` | `2` | How many times to relaunch the app after it hangs |
 | `--timeout <minutes>` | `600` | Stop and save partial results after this long |
+
+If the Roku stops responding partway through (a suite that crashes or deadlocks the app), bsbench skips the rest of that suite, relaunches the app, and continues with the suites that haven't run yet. Everything goes into the same results file. The suite that hung is listed in the file's `errors`, and the run is marked `partial`.
 
 The command exits with `0` when the run finished, `2` when it stopped early but saved partial results, and `1` on errors.
 

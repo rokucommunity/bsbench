@@ -51,7 +51,7 @@ Runs on the Roku device:
 - `TelnetMonitor.ts` — wraps a Node.js socket connecting to Roku's debug port 8085, emits buffered lines
 
 ### 5. Results storage and website
-- Device prints `bsbench:<start|result|error|done> <json>` lines (see `reportEvent` in `bsbench.bs`); every line carries the build-time `runId`. Use `data["key"]` (bracket) when adding fields — dot assignment lowercases AA keys in the JSON.
+- Device prints `bsbench:<start|result|error|done> <json>` lines (see `reportEvent` in `bsbench.bs`); every line carries the build-time `runId`. Keep event JSON keys lowercase (or set them with `data["key"]`): BrightScript lowercases AA keys from literals and dot assignment, so `suiteCount` arrives as `suitecount`.
 - `Runner.ts` writes `results/runs/<yyyy>/<mm>/<date>_<device>_<runId8>.json` plus a content-addressed `results/catalog/<hash>.json` (names, keys, source code) built by the plugin.
 - `scripts/src/results/schema.ts` — file types, `toKey()`, versioned readers (`readRun`/`readCatalog`) and migrations. Never edit `scripts/src/results/fixtures/*`; add a new fixture + migration for breaking changes.
 - `scripts/src/data/` — `DataStore` (loads a results dir, applies aliases) and `ingest.ts` (merges CI artifacts into a bsbench-results checkout).

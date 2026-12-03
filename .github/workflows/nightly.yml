@@ -57,14 +57,37 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
       - run: npm ci
       - name: Run benchmarks
-        # exit code 2 = partial run (results are still saved and uploaded)
-        run: >
-          npm run benchmark --
-          --host "$ROKU_HOST" --password "$ROKU_PASSWORD"
-          --device-key "${{ matrix.device }}"
-          --trigger "${{ github.event_name == 'schedule' && 'nightly' || 'manual' }}"
-          --out-dir results
-          ${{ inputs.only && format('--only "{0}"', inputs.only) || '' }}
+        # Two layers of retries:
+        #  - if the device hangs partway through, the runner itself relaunches the app and continues with the suites
+        #    that haven't finished (--retries, default 2), all in the same results file. Exit code 2 = it saved a
+        #    partial run, which still gets stored.
+        #  - exit code 1 means it couldn't run at all (device unreachable, sideload failed, console busy...), so try
+        #    the whole thing again a few times, a few minutes apart.
+        shell: bash
+        run: |
+          for attempt in 1 2 3; do
+            set +e
+            npm run benchmark -- \
+              --host "$ROKU_HOST" --password "$ROKU_PASSWORD" \
+              --device-key "${{ matrix.device }}" \
+              --trigger "${{ github.event_name == 'schedule' && 'nightly' || 'manual' }}" \
+              --out-dir results \
+              ${{ inputs.only && format('--only "{0}"', inputs.only) || '' }}
+            code=$?
+            set -e
+            if [ "$code" -eq 2 ]; then
+              echo "::warning::Partial run on ${{ matrix.device }}: some suites were skipped after the device stopped responding. See the run file's errors."
+            fi
+            if [ "$code" -ne 1 ]; then
+              exit 0
+            fi
+            echo "::warning::Benchmark attempt $attempt failed (exit code $code)"
+            if [ "$attempt" -lt 3 ]; then
+              sleep 300
+            fi
+          done
+          echo "::error::Benchmarks failed 3 times on ${{ matrix.device }}"
+          exit 1
       - uses: actions/upload-artifact@v7
         if: always()
         with:

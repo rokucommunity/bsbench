@@ -30,7 +30,14 @@ export interface RunnerOptions {
     timeoutMinutes?: number;
     /** Don't write a results file */
     noSave?: boolean;
+    /**
+     * When the device stops responding partway through, relaunch the app and continue with the suites that haven't
+     * finished yet (skipping the one that hung), up to this many times. Default 2
+     */
+    retries?: number;
 }
+
+type AttemptOutcome = 'done' | 'idle' | 'timeout' | 'interrupted';
 
 export class Runner {
     public constructor(
@@ -68,9 +75,25 @@ export class Runner {
 
     private errors: RunError[] = [];
 
-    private isDone = false;
+    /** runId baked into the app for the current attempt. Output from any other runId is ignored */
+    private attemptRunId: string;
 
-    private finished: () => void;
+    private attempts = 0;
+
+    /** suite keys the first attempt planned to run (from the device's `start` event) */
+    private plannedSuites: string[];
+
+    private doneSuites = new Set<string>();
+
+    /** suites that hung, and were skipped on the next attempt */
+    private skippedSuites = new Set<string>();
+
+    /** the suite the device is currently running (started, not done yet) */
+    private currentSuite: string;
+
+    private lastOutcome: AttemptOutcome;
+
+    private finishAttempt: (outcome: AttemptOutcome) => void;
 
     /**
      * Run the benchmarks. Resolves with the path of the written results file (or undefined if nothing was saved)
@@ -82,30 +105,85 @@ export class Runner {
         this.deviceInfo = await rokuDeploy.getDeviceInfo({ host: this.options.host, enhance: true }) as any;
         logger.log(`Device: ${this.deviceInfo.modelName} ${this.deviceInfo.modelNumber}, Roku OS ${this.deviceInfo.softwareVersion} build ${this.deviceInfo.softwareBuild}`);
 
-        await this.buildApp();
-
-        await this.telnetMonitor.connect();
-
-        const donePromise = new Promise<void>((resolve) => {
-            this.finished = resolve;
-        });
-        const stopWatchdog = this.startWatchdog();
+        let interrupted = false;
         const onSigint = () => {
             logger.log('Interrupted. Saving partial results');
-            this.finished();
+            interrupted = true;
+            this.finishAttempt?.('interrupted');
         };
         process.once('SIGINT', onSigint);
 
-        await this.sideload();
+        await this.telnetMonitor.connect();
 
-        await donePromise;
-        stopWatchdog();
+        const maxAttempts = 1 + (this.options.retries ?? 2);
+        let only = this.options.only;
+        while (true) {
+            this.attempts++;
+            this.attemptRunId = this.attempts === 1 ? this.runId : crypto.randomUUID();
+            await this.buildApp(only);
+            this.lastOutcome = await this.runAttempt();
+            if (this.lastOutcome !== 'idle' || interrupted) {
+                break;
+            }
+            //the device stopped responding. Skip the suite it was in, and continue with the ones that haven't run yet
+            if (this.currentSuite) {
+                this.skippedSuites.add(this.currentSuite);
+                this.errors.push({ suite: this.currentSuite, message: `device stopped responding during this suite (attempt ${this.attempts}); skipped the rest of it` });
+            } else {
+                this.errors.push({ message: `device stopped responding (attempt ${this.attempts})` });
+            }
+            const remaining = (this.plannedSuites ?? []).filter(x => !this.doneSuites.has(x) && !this.skippedSuites.has(x));
+            if (this.plannedSuites && remaining.length === 0) {
+                break;
+            }
+            if (this.attempts >= maxAttempts) {
+                logger.error(`Giving up after ${this.attempts} attempts`);
+                break;
+            }
+            //(if the device never reported its plan, retry the same selection)
+            only = this.plannedSuites ? [this.toExactPattern(remaining)] : only;
+            logger.log(`Retrying (attempt ${this.attempts + 1} of ${maxAttempts})${this.plannedSuites ? ` with the ${remaining.length} suite(s) that haven't finished` : ''}`);
+        }
         process.off('SIGINT', onSigint);
 
         if (this.options.noSave) {
             return undefined;
         }
         return this.writeResults();
+    }
+
+    /**
+     * Sideload the app and wait until it finishes, stops responding, or we run out of time
+     */
+    private async runAttempt() {
+        this.currentSuite = undefined;
+        this.lastOutputAt = Date.now();
+        const outcome = new Promise<AttemptOutcome>((resolve) => {
+            this.finishAttempt = resolve;
+        });
+        const stopWatchdog = this.startWatchdog();
+        try {
+            await this.sideload();
+            return await outcome;
+        } finally {
+            stopWatchdog();
+            this.finishAttempt = undefined;
+        }
+    }
+
+    /**
+     * A regex (for the plugin's `only` filter) that matches exactly these suites
+     */
+    public toExactPattern(suiteKeys: string[]) {
+        const names = suiteKeys.map(key => this.catalog?.suites.find(x => x.key === key)?.name ?? key);
+        return `^(?:${names.map(n => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})$`;
+    }
+
+    /**
+     * complete: every planned suite ran to the end. partial: something was skipped or we stopped early
+     */
+    private getStatus(): 'complete' | 'partial' {
+        return this.lastOutcome === 'done' && this.skippedSuites.size === 0 ? 'complete' : 'partial';
     }
 
     /**
@@ -124,8 +202,8 @@ export class Runner {
             logger.error(`Failed to parse bsbench:${eventName} line. It may have been truncated:`, line);
             return true;
         }
-        //ignore output from a previous run of the app that's still printing
-        if (data.runId !== this.runId) {
+        //ignore output from a previous run (or attempt) of the app that's still printing
+        if (data.runId !== this.attemptRunId) {
             return true;
         }
         if (eventName === 'result') {
@@ -143,10 +221,16 @@ export class Runner {
             const { runId: _, ...error } = data;
             this.errors.push(error);
         } else if (eventName === 'start') {
-            logger.log(`Device started run (${data.suiteCount} suites)`);
+            logger.log(`Device started run (${data.suites?.length ?? '?'} suites)`);
+            //the first attempt's plan is the whole run. Retries only run what's left of it
+            this.plannedSuites ??= data.suites;
+        } else if (eventName === 'suiteStart') {
+            this.currentSuite = data.suite;
+        } else if (eventName === 'suiteDone') {
+            this.doneSuites.add(data.suite);
+            this.currentSuite = undefined;
         } else if (eventName === 'done') {
-            this.isDone = true;
-            this.finished?.();
+            this.finishAttempt?.('done');
         }
         return true;
     }
@@ -157,26 +241,25 @@ export class Runner {
         const handle = setInterval(() => {
             const now = Date.now();
             if (now - this.lastOutputAt > idleMs) {
-                logger.error(`No output from the device for ${this.options.idleTimeoutMinutes ?? 10} minutes. The app probably crashed. Saving partial results`);
-                this.errors.push({ message: 'run aborted: device stopped producing output' });
-                this.finished();
+                logger.error(`No output from the device for ${this.options.idleTimeoutMinutes ?? 10} minutes${this.currentSuite ? ` (during ${this.currentSuite})` : ''}. The app probably hung or crashed`);
+                this.finishAttempt?.('idle');
             } else if (now - this.startedAt.getTime() > totalMs) {
                 logger.error(`Run exceeded ${this.options.timeoutMinutes ?? 600} minutes. Saving partial results`);
                 this.errors.push({ message: 'run aborted: total timeout exceeded' });
-                this.finished();
+                this.finishAttempt?.('timeout');
             }
         }, 15_000);
         return () => clearInterval(handle);
     }
 
-    private async buildApp() {
+    private async buildApp(only: string[]) {
         logger.log('Building app');
         const catalogPath = s`${this.cwd}/out/bsbench-catalog.json`;
         const bsbenchOptions: BsBenchOptions = {
-            only: this.options.only,
+            only: only,
             threads: this.options.threads,
             microseconds: this.options.microseconds,
-            runId: this.runId,
+            runId: this.attemptRunId,
             catalogPath: catalogPath
         };
         const builder = new ProgramBuilder();
@@ -237,13 +320,14 @@ export class Runner {
             kind: 'bsbench-run',
             schemaVersion: CURRENT_RUN_SCHEMA_VERSION,
             runId: this.runId,
-            status: this.isDone ? 'complete' : 'partial',
+            status: this.getStatus(),
             startedAt: this.startedAt.toISOString(),
             finishedAt: new Date().toISOString(),
             trigger: this.options.trigger ?? 'manual',
             harness: {
                 ...this.getGitInfo(),
                 measurementVersion: MEASUREMENT_VERSION,
+                attempts: this.attempts,
                 bsbenchVersion: JSON.parse(fs.readFileSync(s`${this.cwd}/package.json`).toString()).version,
                 brighterscriptVersion: this.getPackageVersion('brighterscript'),
                 nodeVersion: process.version,

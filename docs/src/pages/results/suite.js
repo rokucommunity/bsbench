@@ -4,7 +4,7 @@
  *
  * Everything is keyed off the URL (?key=...&model=...&fw=...) so any view can be shared.
  */
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import Link from '@docusaurus/Link';
 import useDocusaurusContext from '@docusaurus/useDocusaurusContext';
 import {
@@ -199,6 +199,19 @@ function ResultsTable({ summary, modelGroups, fw, threads, runtimes, variants, v
     const maxMetric = Math.max(...rows.flatMap(r => r.cells.map(c => toMetric(c?.[G.median], metric) ?? 0)));
     const runCount = Math.max(0, ...fwGroups.map(g => g[G.count]));
     const units = unitsOn(fw);
+    //tests whose code is shown inline under their row
+    const [openTests, setOpenTests] = useState(() => new Set());
+    const allOpen = rows.length > 0 && rows.every(r => openTests.has(r.test));
+    const toggle = (testKey) => setOpenTests(current => {
+        const next = new Set(current);
+        if (next.has(testKey)) {
+            next.delete(testKey);
+        } else {
+            next.add(testKey);
+        }
+        return next;
+    });
+    const testCode = (testKey) => summary.tests.find(t => t.key === testKey)?.code;
 
     return (
         <Panel title={`Results on ${modelLabel(index, model)}, Roku OS ${firmwareLabel(fw)}`}
@@ -207,7 +220,12 @@ function ResultsTable({ summary, modelGroups, fw, threads, runtimes, variants, v
                 <table className="results-table">
                     <thead>
                         <tr>
-                            <th>Test</th>
+                            <th>
+                                Test{' '}
+                                <button type="button" className="results-link-button" onClick={() => setOpenTests(allOpen ? new Set() : new Set(rows.map(r => r.test)))}>
+                                    {allOpen ? 'hide code' : 'show code'}
+                                </button>
+                            </th>
                             {columns.map(c => <th key={c.label} className="num">{c.label}</th>)}
                             <th className="num">vs fastest</th>
                         </tr>
@@ -215,9 +233,17 @@ function ResultsTable({ summary, modelGroups, fw, threads, runtimes, variants, v
                     <tbody>
                         {rows.map(row => {
                             const slower = Math.round((row.avgUs / fastest - 1) * 100);
+                            const isOpen = openTests.has(row.test);
                             return (
-                                <tr key={`${row.test}|${row.variant}`} className={slower === 0 ? 'fastest' : ''}>
-                                    <td>{testName(row.test)}{variant === '*' && row.variant && <span className="results-muted"> {variantName(row.variant)}</span>}</td>
+                                <React.Fragment key={`${row.test}|${row.variant}`}>
+                                <tr className={slower === 0 ? 'fastest' : ''}>
+                                    <td>
+                                        <button type="button" className="results-test-toggle" aria-expanded={isOpen} onClick={() => toggle(row.test)} title={isOpen ? 'Hide code' : 'Show code'}>
+                                            <span className="results-test-toggle__chevron" aria-hidden="true">{isOpen ? '▾' : '▸'}</span>
+                                            {testName(row.test)}
+                                        </button>
+                                        {variant === '*' && row.variant && <span className="results-muted"> {variantName(row.variant)}</span>}
+                                    </td>
                                     {row.cells.map((cell, i) => {
                                         const value = toMetric(cell?.[G.median], metric);
                                         const low = toMetric(cell?.[metric === 'ops' ? G.p75 : G.p25], metric);
@@ -232,12 +258,22 @@ function ResultsTable({ summary, modelGroups, fw, threads, runtimes, variants, v
                                     })}
                                     <td className="num">{slower === 0 ? <Badge kind="good">fastest</Badge> : `${slower.toLocaleString()}% slower`}</td>
                                 </tr>
+                                {isOpen && (
+                                    <tr className="results-code-row">
+                                        <td colSpan={columns.length + 2}>
+                                            <pre>{testCode(row.test) ?? '(code not available)'}</pre>
+                                        </td>
+                                    </tr>
+                                )}
+                                </React.Fragment>
                             );
                         })}
                     </tbody>
                 </table>
             </div>
-            <div className="results-note">Bars compare within this table. "vs fastest" uses the average across threads. Hover a cell for run count and spread.</div>
+            <div className="results-note">
+                Click a test to see its code{summary.setupCode ? ' (setup runs outside the timer, see "Benchmark code" below)' : ''}. Bars compare within this table. "vs fastest" uses the average across threads. Hover a cell for run count and spread.
+            </div>
         </Panel>
     );
 }
