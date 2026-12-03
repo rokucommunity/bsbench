@@ -87,6 +87,15 @@ function deviceLabel(deviceKey) {
     return name && name.toLowerCase() !== deviceKey ? `${name} (${device.modelNumber})${device.key !== device.modelNumber?.toLowerCase() ? ' · ' + device.key : ''}` : device.modelNumber || deviceKey;
 }
 
+function modelLabel(modelNumber) {
+    const model = index.models?.find(m => m.modelNumber === modelNumber);
+    const name = model?.friendlyModelName || model?.modelName;
+    return name ? `${name} (${modelNumber})` : modelNumber;
+}
+
+// line styles that tell device units of the same model apart on the trend chart
+const UNIT_DASHES = [[], [6, 4], [2, 3], [10, 3, 2, 3]];
+
 function compareFirmware(a, b) {
     const pa = `${a.version}.${a.build ?? 0}`.split('.').map(x => parseInt(x, 10) || 0);
     const pb = `${b.version}.${b.build ?? 0}`.split('.').map(x => parseInt(x, 10) || 0);
@@ -199,18 +208,20 @@ function renderHome() {
         el('div', { class: 'stats' },
             stat(activeSuites.length, 'benchmark suites'),
             stat(activeSuites.reduce((a, s) => a + s.testCount, 0), 'tests'),
-            stat(index.devices.length, 'devices'),
+            stat((index.models ?? []).length, 'hardware models'),
+            stat(index.devices.length, 'device units'),
             stat(index.runs.length, 'runs'),
             stat(lastRun ? formatDate(lastRun.startedAt) : '–', 'latest run')
         ),
         index.devices.length ? el('div', { class: 'panel' },
-            el('h2', {}, 'Devices'),
-            el('div', { class: 'cards' }, index.devices.map(device => {
-                const latest = device.firmwares[device.firmwares.length - 1];
+            el('h2', {}, 'Hardware'),
+            el('div', { class: 'cards' }, (index.models ?? []).map(model => {
+                const majors = [...new Set(model.firmwares.map(f => f.version.split('.')[0]))];
+                const unitDevices = model.devices.map(key => index.devices.find(d => d.key === key));
                 return el('div', { class: 'card' },
-                    el('div', { class: 'title' }, el('a', { href: `#/devices?device=${encodeURIComponent(device.key)}` }, deviceLabel(device.key))),
-                    el('div', { class: 'muted small' }, `Roku OS ${firmwareLabel(latest)}`),
-                    el('div', { class: 'muted small' }, `${device.runCount} run${device.runCount === 1 ? '' : 's'} · ${device.firmwares.length} OS version${device.firmwares.length === 1 ? '' : 's'} · last ${formatDate(device.lastRun)}`)
+                    el('div', { class: 'title' }, el('a', { href: `#/devices?device=${encodeURIComponent(model.devices[0])}` }, modelLabel(model.modelNumber))),
+                    el('div', { class: 'muted small' }, `Roku OS ${majors.join(', ')} · ${model.firmwares.length} build${model.firmwares.length === 1 ? '' : 's'}`),
+                    el('div', { class: 'muted small' }, unitDevices.map(d => `${d.key} on ${d.firmwares[d.firmwares.length - 1].version}`).join(' · '))
                 );
             }))
         ) : null,
@@ -286,9 +297,14 @@ async function renderSuite(key) {
     const runs = index.runs;
     const points = suite.points;
 
-    const deviceKeys = [...new Set(points.map(p => runs[p[P.run]].device))].sort();
-    const device = deviceKeys.includes(query.get('device')) ? query.get('device') : deviceKeys[0];
-    const devicePoints = points.filter(p => runs[p[P.run]].device === device);
+    // hardware model is the primary grouping: several device units can share a model
+    // (e.g. one 4900X locked to Roku OS 15 and another locked to 16)
+    const modelOf = (run) => run.model ?? run.device;
+    const modelKeys = [...new Set(points.map(p => modelOf(runs[p[P.run]])))].sort();
+    const model = modelKeys.includes(query.get('model')) ? query.get('model') : modelKeys[0];
+    const devicePoints = points.filter(p => modelOf(runs[p[P.run]]) === model);
+    const units = [...new Set(devicePoints.map(p => runs[p[P.run]].device))].sort();
+    const unitsOn = (f) => [...new Set(devicePoints.filter(p => runs[p[P.run]].firmware.full === f.full).map(p => runs[p[P.run]].device))].sort();
 
     const firmwares = uniqueFirmwares(devicePoints.map(p => runs[p[P.run]].firmware));
     const latestFw = firmwares[firmwares.length - 1];
@@ -325,10 +341,10 @@ async function renderSuite(key) {
     }
 
     const controls = el('div', { class: 'controls' },
-        select('Device', device, deviceKeys.map(d => ({ value: d, label: deviceLabel(d) })), (value) => setQuery({ device: value, fw: '' })),
+        select('Hardware', model, modelKeys.map(m => ({ value: m, label: modelLabel(m) })), (value) => setQuery({ model: value, fw: '' })),
         select('Roku OS', fw.full, groupFirmwares(firmwares).map(g => ({
             group: `Roku OS ${g.major}`,
-            options: g.items.map(f => ({ value: f.full, label: firmwareLabel(f) + (f === latestFw ? ' (latest)' : '') }))
+            options: g.items.map(f => ({ value: f.full, label: firmwareLabel(f) + (f === latestFw ? ' (latest)' : '') + (units.length > 1 ? ` · ${unitsOn(f).join(', ')}` : '') }))
         })), (value) => setQuery({ fw: value === latestFw.full ? '' : value })),
         variants.length > 1 ? select('Variant', variant, [
             ...variants.map(v => ({ value: v.key, label: v.name.trim() || v.key })),
@@ -341,6 +357,7 @@ async function renderSuite(key) {
 
     // ----- table: median over runs on the selected firmware -----
     const fwPoints = devicePoints.filter(p => runs[p[P.run]].firmware.full === fw.full);
+    const fwUnits = unitsOn(fw);
     const fwRunCount = new Set(fwPoints.map(p => p[P.run])).size;
     const columns = [];
     for (const runtime of runtimes) {
@@ -371,8 +388,8 @@ async function renderSuite(key) {
 
     const table = el('div', { class: 'panel' },
         el('div', { class: 'panel-header' },
-            el('h2', {}, `Results on ${deviceLabel(device)}, Roku OS ${firmwareLabel(fw)}`),
-            el('span', { class: 'muted small' }, `median of ${fwRunCount} run${fwRunCount === 1 ? '' : 's'} · ${metricLabel(metric)} · ${metric === 'ops' ? 'higher' : 'lower'} is better`)
+            el('h2', {}, `Results on ${modelLabel(model)}, Roku OS ${firmwareLabel(fw)}`),
+            el('span', { class: 'muted small' }, `median of ${fwRunCount} run${fwRunCount === 1 ? '' : 's'}${units.length > 1 ? ` from ${fwUnits.join(', ')}` : ''} · ${metricLabel(metric)} · ${metric === 'ops' ? 'higher' : 'lower'} is better`)
         ),
         el('div', { class: 'table-wrap' }, el('table', {},
             el('thead', {}, el('tr', {},
@@ -404,26 +421,26 @@ async function renderSuite(key) {
     const trendPanel = el('div', { class: 'panel' },
         el('div', { class: 'panel-header' },
             el('h2', {}, `Over time · ${thread} thread${chartVariant ? ' · ' + variantName(chartVariant) : ''}`),
-            el('span', { class: 'muted small' }, `${deviceLabel(device)} · dashed lines mark Roku OS changes · ▲ marks a change to the benchmark code`)
+            el('span', { class: 'muted small' }, `${modelLabel(model)}${units.length > 1 ? ` · ${units.length} units, one line style each` : ''} · vertical lines mark Roku OS changes · ▲ marks a change to the benchmark code`)
         ),
         el('div', { class: 'chart-box' }, el('canvas', { id: 'trend' }))
     );
     const fwPanel = firmwares.length > 1 ? el('div', { class: 'panel' },
         el('div', { class: 'panel-header' },
             el('h2', {}, `By Roku OS version · ${thread} thread`),
-            el('span', { class: 'muted small' }, `${deviceLabel(device)} · median per OS version`)
+            el('span', { class: 'muted small' }, `${modelLabel(model)} · median per OS version${units.length > 1 ? ', across all units' : ''}`)
         ),
         el('div', { class: 'chart-box' }, el('canvas', { id: 'by-fw' }))
     ) : null;
-    const devicePanel = deviceKeys.length > 1 ? el('div', { class: 'panel' },
+    const devicePanel = modelKeys.length > 1 ? el('div', { class: 'panel' },
         el('div', { class: 'panel-header' },
-            el('h2', {}, `By device · ${thread} thread`),
-            el('span', { class: 'muted small' }, 'median on each device\'s latest Roku OS')
+            el('h2', {}, `By hardware · ${thread} thread`),
+            el('span', { class: 'muted small' }, 'median on each model\'s latest Roku OS')
         ),
         el('div', { class: 'chart-box' }, el('canvas', { id: 'by-device' }))
     ) : null;
 
-    const errors = (suite.errors ?? []).filter(e => runs[e.run]?.device === device);
+    const errors = (suite.errors ?? []).filter(e => units.includes(runs[e.run]?.device));
 
     render(
         header,
@@ -435,7 +452,7 @@ async function renderSuite(key) {
         errors.length ? el('div', { class: 'panel' },
             el('h2', {}, `Errors (${errors.length})`),
             el('ul', {}, errors.slice(-20).map(e => el('li', {},
-                `${formatDate(runs[e.run].startedAt)} · `, e.test ? testName(e.test) : 'suite', e.thread ? ` [${e.thread}]` : '', ': ', e.message
+                `${formatDate(runs[e.run].startedAt)} · ${runs[e.run].device} · `, e.test ? testName(e.test) : 'suite', e.thread ? ` [${e.thread}]` : '', ': ', e.message
             )))
         ) : null,
         codePanel(suite)
@@ -452,35 +469,51 @@ async function renderSuite(key) {
     };
 
     // trend: one line per test (and runtime)
+    // `series` merges all units of the model (per-OS chart); `unitSeries` has one line per unit (trend chart)
     const series = [];
-    for (const test of chartTests) {
-        for (const runtime of runtimes) {
+    const unitSeries = [];
+    chartTests.forEach((test, testIndex) => {
+        runtimes.forEach((runtime, runtimeIndex) => {
+            const colorIndex = testIndex * runtimes.length + runtimeIndex;
+            const label = runtimes.length > 1 ? `${test.name} (${runtime})` : test.name;
             const matching = devicePoints
                 .filter(p => p[P.test] === test.key && p[P.variant] === chartVariant && p[P.thread] === thread && p[P.runtime] === runtime)
                 .sort((a, b) => runs[a[P.run]].startedAt.localeCompare(runs[b[P.run]].startedAt));
-            if (matching.length) {
-                series.push({ label: runtimes.length > 1 ? `${test.name} (${runtime})` : test.name, points: matching });
+            if (!matching.length) {
+                return;
             }
-        }
-    }
+            series.push({ label, colorIndex, points: matching });
+            units.forEach((unit, unitIndex) => {
+                const unitPoints = matching.filter(p => runs[p[P.run]].device === unit);
+                if (unitPoints.length) {
+                    unitSeries.push({ label: units.length > 1 ? `${label} · ${unit}` : label, colorIndex, dash: UNIT_DASHES[unitIndex % UNIT_DASHES.length], points: unitPoints });
+                }
+            });
+        });
+    });
     const markers = [];
-    let previousRun;
-    for (const runIndex of [...new Set(devicePoints.map(p => p[P.run]))].sort((a, b) => runs[a].startedAt.localeCompare(runs[b].startedAt))) {
-        const run = runs[runIndex];
-        if (previousRun && previousRun.firmware.full !== run.firmware.full) {
-            markers.push({ x: Date.parse(run.startedAt), label: `OS ${run.firmware.version}.${run.firmware.build}` });
-        } else if (previousRun && previousRun.measurementVersion !== run.measurementVersion) {
-            markers.push({ x: Date.parse(run.startedAt), label: 'harness change' });
+    for (const unit of units) {
+        let previousRun;
+        const unitRuns = [...new Set(devicePoints.filter(p => runs[p[P.run]].device === unit).map(p => p[P.run]))].sort((a, b) => runs[a].startedAt.localeCompare(runs[b].startedAt));
+        for (const runIndex of unitRuns) {
+            const run = runs[runIndex];
+            const prefix = units.length > 1 ? `${unit}: ` : '';
+            if (previousRun && previousRun.firmware.full !== run.firmware.full) {
+                markers.push({ x: Date.parse(run.startedAt), label: `${prefix}OS ${run.firmware.version}.${run.firmware.build}` });
+            } else if (previousRun && previousRun.measurementVersion !== run.measurementVersion) {
+                markers.push({ x: Date.parse(run.startedAt), label: `${prefix}harness change` });
+            }
+            previousRun = run;
         }
-        previousRun = run;
     }
     charts.push(new Chart(document.getElementById('trend'), {
         type: 'line',
         data: {
-            datasets: series.map((s, i) => ({
+            datasets: unitSeries.map((s) => ({
                 label: s.label,
-                borderColor: color(i),
-                backgroundColor: color(i),
+                borderColor: color(s.colorIndex),
+                backgroundColor: color(s.colorIndex),
+                borderDash: s.dash,
                 tension: 0.2,
                 data: s.points.map((p, j) => ({
                     x: Date.parse(runs[p[P.run]].startedAt),
@@ -511,7 +544,7 @@ async function renderSuite(key) {
                         afterLabel: (item) => {
                             const p = item.raw.point;
                             const run = runs[p[P.run]];
-                            return `Roku OS ${firmwareLabel(run.firmware)} · ±${formatNumber(p[P.cv])}% · ${run.commit ? run.commit.substring(0, 7) : ''}`;
+                            return `${run.device} · Roku OS ${firmwareLabel(run.firmware)} · ±${formatNumber(p[P.cv])}% · ${run.commit ? run.commit.substring(0, 7) : ''}`;
                         }
                     }
                 },
@@ -526,9 +559,9 @@ async function renderSuite(key) {
             type: 'bar',
             data: {
                 labels: firmwares.map(f => `${f.version}.${f.build}`),
-                datasets: series.map((s, i) => ({
+                datasets: series.map((s) => ({
                     label: s.label,
-                    backgroundColor: color(i),
+                    backgroundColor: color(s.colorIndex),
                     data: firmwares.map(f => toMetric(median(s.points.filter(p => runs[p[P.run]].firmware.full === f.full).map(p => p[P.us])), metric) ?? null)
                 }))
             },
@@ -537,15 +570,15 @@ async function renderSuite(key) {
     }
 
     if (devicePanel) {
-        const latestByDevice = deviceKeys.map(d => {
-            const dp = points.filter(p => runs[p[P.run]].device === d);
+        const latestByDevice = modelKeys.map(m => {
+            const dp = points.filter(p => modelOf(runs[p[P.run]]) === m);
             const dfw = uniqueFirmwares(dp.map(p => runs[p[P.run]].firmware)).pop();
-            return { device: d, fw: dfw, points: dp.filter(p => runs[p[P.run]].firmware.full === dfw.full) };
+            return { model: m, fw: dfw, points: dp.filter(p => runs[p[P.run]].firmware.full === dfw.full) };
         });
         charts.push(new Chart(document.getElementById('by-device'), {
             type: 'bar',
             data: {
-                labels: latestByDevice.map(x => `${deviceLabel(x.device)} · OS ${x.fw.version}`),
+                labels: latestByDevice.map(x => `${modelLabel(x.model)} · OS ${x.fw.version}`),
                 datasets: chartTests.flatMap((test, i) => runtimes.map((runtime, r) => ({
                     label: runtimes.length > 1 ? `${test.name} (${runtime})` : test.name,
                     backgroundColor: color(i * runtimes.length + r),
@@ -653,35 +686,34 @@ function orderThreads(threads, preferred = []) {
 function renderDevices() {
     const { query } = parseHash();
     const focus = query.get('device');
+    const models = index.models ?? [];
     render(
         el('h1', {}, 'Devices'),
-        el('p', { class: 'muted' }, 'Every device slot that has reported results, and the Roku OS versions it has run. A device slot is a CI runner label; serial numbers and device ids are never stored.'),
-        index.devices.length === 0 ? el('div', { class: 'panel empty' }, 'No runs yet.') : null,
-        index.devices.map(device => el('div', { class: 'panel', id: `device-${device.key}`, style: focus === device.key ? 'outline: 2px solid var(--accent)' : '' },
-            el('h2', {}, deviceLabel(device.key)),
-            el('p', { class: 'muted small' },
-                [
-                    `key: ${device.key}`,
-                    device.modelNumber && `model ${device.modelNumber}`,
-                    device.uiResolution,
-                    device.isTv ? 'TV' : device.isStick ? 'stick' : 'box',
-                    device.fingerprint && `unit ${device.fingerprint}`
-                ].filter(x => x).join(' · ')
-            ),
+        el('p', { class: 'muted' }, 'Hardware models that have reported results, the Roku OS versions each has run, and the device units behind them. A unit is a CI runner label (for example one unit locked to each Roku OS version). Serial numbers and device ids are never stored.'),
+        models.length === 0 ? el('div', { class: 'panel empty' }, 'No runs yet.') : null,
+        models.map(model => el('div', { class: 'panel', id: `model-${model.modelNumber}` },
+            el('h2', {}, modelLabel(model.modelNumber)),
+            el('p', { class: 'muted small' }, [model.isTv ? 'TV' : model.isStick ? 'stick' : 'box', `${model.devices.length} unit${model.devices.length === 1 ? '' : 's'}`].join(' · ')),
             el('div', { class: 'table-wrap' }, el('table', {},
-                el('thead', {}, el('tr', {}, el('th', {}, 'Roku OS'), el('th', {}, 'Build number'), el('th', {}, 'First seen'), el('th', {}, 'Last seen'), el('th', { class: 'num' }, 'Runs'))),
-                el('tbody', {}, [...device.firmwares].reverse().map(fw => el('tr', {},
-                    el('td', {}, firmwareLabel(fw)),
-                    el('td', { class: 'muted' }, fw.buildNumber ?? ''),
-                    el('td', {}, formatDate(fw.firstSeen)),
-                    el('td', {}, formatDate(fw.lastSeen)),
-                    el('td', { class: 'num' }, fw.runCount)
-                )))
+                el('thead', {}, el('tr', {}, el('th', {}, 'Unit'), el('th', {}, 'Current Roku OS'), el('th', {}, 'OS history'), el('th', { class: 'num' }, 'Runs'), el('th', {}, 'Last run'))),
+                el('tbody', {}, model.devices.map(key => {
+                    const device = index.devices.find(d => d.key === key);
+                    const current = device.firmwares[device.firmwares.length - 1];
+                    return el('tr', { id: `device-${key}`, style: focus === key ? 'outline: 2px solid var(--accent)' : '' },
+                        el('td', {}, key, device.fingerprint ? el('div', { class: 'muted small' }, `unit ${device.fingerprint}`) : null),
+                        el('td', {}, firmwareLabel(current), current.buildNumber ? el('div', { class: 'muted small' }, current.buildNumber) : null),
+                        el('td', { class: 'small' }, [...device.firmwares].reverse().map(fw => el('div', {},
+                            `${firmwareLabel(fw)} `, el('span', { class: 'muted' }, `${formatDate(fw.firstSeen)} – ${formatDate(fw.lastSeen)} · ${fw.runCount} run${fw.runCount === 1 ? '' : 's'}`)
+                        ))),
+                        el('td', { class: 'num' }, device.runCount),
+                        el('td', {}, formatDate(device.lastRun))
+                    );
+                }))
             ))
         ))
     );
     if (focus) {
-        document.getElementById(`device-${focus}`)?.scrollIntoView({ block: 'start' });
+        document.getElementById(`device-${focus}`)?.scrollIntoView({ block: 'center' });
     }
 }
 

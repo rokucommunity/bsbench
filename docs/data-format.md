@@ -26,6 +26,14 @@ A measurement is identified by:
 Keys are derived from names with `toKey()` (`scripts/src/results/schema.ts`), so cosmetic renames (`Push And Join` →
 `push and join`) don't change identity. The compiler rejects two tests in a suite with the same key.
 
+### Models vs. units
+
+The website groups by **hardware model** (`device.modelNumber`) first, then Roku OS version. The device key is a
+**unit**: one physical device in the pool. Several units can share a model, e.g. one 4900X locked to Roku OS 15 and
+another locked to 16. Name their runner labels so they stay distinct (`roku-4900x-os15`, `roku-4900x-os16`). The
+"By Roku OS version" chart then compares OS 15 and OS 16 on the same hardware, and the trend chart draws one line
+style per unit. Use a label that names the slot, not the OS, if a unit will be upgraded over time.
+
 Serial numbers, device ids, MAC addresses and network names are never stored. `device.fingerprint` is a one-way hash
 of the UDN, so two physical units of the same model can be told apart.
 

@@ -42,6 +42,7 @@ export function buildSite(options: BuildSiteOptions) {
         status: run.status,
         trigger: run.trigger,
         device: run.device.key,
+        model: run.device.modelNumber ?? run.device.key,
         firmware: {
             version: run.firmware.version,
             build: run.firmware.build,
@@ -163,9 +164,29 @@ export function buildSite(options: BuildSiteOptions) {
     }
     suites.sort((a, b) => a.name.localeCompare(b.name));
 
+    //hardware models. Several device slots can share a model (e.g. one unit locked to each Roku OS version)
+    const models = new Map<string, any>();
+    for (const device of devices.values()) {
+        const key = device.modelNumber ?? device.key;
+        const model = models.get(key) ?? { modelNumber: key, modelName: device.modelName, friendlyModelName: device.friendlyModelName, isTv: device.isTv, isStick: device.isStick, devices: [], firmwares: new Map() };
+        model.devices.push(device.key);
+        for (const fw of device.firmwares.values()) {
+            const existing = model.firmwares.get(fw.full);
+            model.firmwares.set(fw.full, existing
+                ? { ...existing, firstSeen: [existing.firstSeen, fw.firstSeen].sort()[0], lastSeen: [existing.lastSeen, fw.lastSeen].sort()[1], runCount: existing.runCount + fw.runCount, devices: [...existing.devices, device.key] }
+                : { ...fw, devices: [device.key] });
+        }
+        models.set(key, model);
+    }
+
     writeJson(path.join(dataOut, 'index.json'), {
         generatedAt: new Date().toISOString(),
         runs: runs,
+        models: [...models.values()].map(m => ({
+            ...m,
+            devices: m.devices.sort(),
+            firmwares: [...m.firmwares.values()].sort((a, b) => compareFirmware(a, b))
+        })).sort((a, b) => a.modelNumber.localeCompare(b.modelNumber)),
         devices: [...devices.values()].map(d => ({
             ...d,
             firmwares: [...d.firmwares.values()].sort((a, b) => compareFirmware(a, b))

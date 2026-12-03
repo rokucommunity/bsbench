@@ -4,8 +4,9 @@ name: nightly-benchmarks
 # and publishes the results website to GitHub Pages.
 #
 # Setup (one time):
-#  - Repo variable BSBENCH_DEVICES: JSON array of runner labels, one per unique device, e.g.
-#      ["roku-4850x", "roku-3941x", "roku-tv-c000x"]
+#  - Repo variable BSBENCH_DEVICES: JSON array of runner labels, one per physical device, e.g.
+#      ["roku-4850x", "roku-4900x-os15", "roku-4900x-os16", "roku-tv-c000x"]
+#    Several units may share a model (e.g. one locked to each Roku OS version); the site groups them by model.
 #    Each label must match exactly one self-hosted runner, which exposes ROKU_HOST and ROKU_PASSWORD for its Roku
 #    (the same convention the other rokucommunity on-device workflows use).
 #  - Settings > Pages > Source: "GitHub Actions"
