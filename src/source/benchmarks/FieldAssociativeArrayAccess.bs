@@ -1,4 +1,4 @@
-@suite()
+@suite({ category: "scenegraph", title: "Reading an AA: local vs. m vs. node field", description: "How much slower is reading an associative array from `m` or a node field than from a local variable?" })
 namespace FieldAssociativeArrayAccess
     sub setup()
         theVar = { name: "Big Buck Bunny", runtime: 23, mediaType: "movie" }

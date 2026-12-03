@@ -87,9 +87,10 @@ const config = {
                 //white text on the purple bar in both color modes (the color itself is set in custom.css)
                 style: 'dark',
                 items: [
-                    { to: '/results', label: 'Results', position: 'left' },
-                    { to: '/results/devices', label: 'Devices', position: 'left' },
-                    { to: '/results/runs', label: 'Runs', position: 'left' },
+                    { to: '/', label: 'Dashboard', position: 'left', activeBaseRegex: '^/bsbench/?$' },
+                    { to: '/benchmarks', label: 'Benchmarks', position: 'left' },
+                    { to: '/devices', label: 'Devices', position: 'left' },
+                    { to: '/runs', label: 'Runs', position: 'left' },
                     { to: '/docs', label: 'Docs', position: 'left', activeBasePath: '/docs' },
                     { href: repoUrl, label: 'GitHub', position: 'right' }
                 ]
@@ -100,7 +101,8 @@ const config = {
                     {
                         title: 'bsbench',
                         items: [
-                            { label: 'Results', to: '/results' },
+                            { label: 'Dashboard', to: '/' },
+                            { label: 'All benchmarks', to: '/benchmarks' },
                             { label: 'Running benchmarks', to: '/docs/running' },
                             { label: 'Writing benchmarks', to: '/docs/writing-benchmarks' }
                         ]

@@ -3,7 +3,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { DataStore } from '../data/DataStore';
 import { Catalog, computeCatalogHash, getRunFilePath, RunFile } from '../results/schema';
-import { buildYear, downsampleWeekly, getCachedYears, publishSiteData, TrendPoint, updateYearCaches } from './rollup';
+import { buildYear, computeHeadline, downsampleWeekly, getCachedYears, publishSiteData, TrendPoint, updateYearCaches } from './rollup';
 
 const tempDir = path.join(__dirname, '../../../.tmp/rollup-spec');
 const dataDir = path.join(tempDir, 'data');
@@ -122,6 +122,39 @@ describe('rollup', () => {
         //jan 1 2024 is a monday: two full weeks
         expect(old.series[0].points.map(p => p[1])).to.eql([4, 11]);
         expect(readJson('suites/math/trend-2026.json').resolution).to.equal('daily');
+    });
+
+    it('computes the dashboard overview: speed index and Roku OS changes', () => {
+        //one unit: 2 runs on 15.x at 2 µs/op, then 2 runs on 16.x at 1 µs/op (twice as fast)
+        writeRun(catalog, '2026-01-01T07:00:00.000Z', 'u', '4850X', '15.1.2', 2);
+        writeRun(catalog, '2026-01-02T07:00:00.000Z', 'u', '4850X', '15.1.2', 2);
+        writeRun(catalog, '2026-01-03T07:00:00.000Z', 'u', '4850X', '16.1.4', 1);
+        writeRun(catalog, '2026-01-04T07:00:00.000Z', 'u', '4850X', '16.1.4', 1);
+        publishSiteData({ dataDir, outDir, currentYear: 2026, log: () => { } });
+        const overview = readJson('overview.json');
+
+        const index = overview.speedIndex[0];
+        expect(index.baseFirmware).to.equal('15.1.2.100');
+        expect(index.points.map(p => p[1])).to.eql([1, 1, 2, 2]);
+
+        const change = overview.osChanges[0];
+        expect(change).to.include({ model: '4850X', from: '15.1.2.100', to: '16.1.4.100', overall: 2, fasterCount: 1, slowerCount: 0 });
+        expect(change.faster[0]).to.include({ suite: 'math', testName: 'add', change: 2 });
+    });
+
+    it('computes a headline finding per suite on its newest hardware and OS', () => {
+        const groups: any[] = [
+            //older model: ignored
+            ['a', '', 'main', 'brightscript', 'OLD', '15.0.0.1', 1, 1, 1, 1, 0, 100, ['old']],
+            ['a', '', 'main', 'brightscript', 'NEW', '16.0.0.1', 2, 2, 2, 1, 0, 200, ['new']],
+            ['b', '', 'main', 'brightscript', 'NEW', '16.0.0.1', 8, 8, 8, 1, 0, 200, ['new']],
+            //other threads: ignored, main is preferred
+            ['b', '', 'task', 'brightscript', 'NEW', '16.0.0.1', 1, 1, 1, 1, 0, 200, ['new']]
+        ];
+        const headline = computeHeadline(groups, [{ key: 'a', name: 'Alpha' }, { key: 'b', name: 'Beta' }], [{ key: '' }]);
+        expect(headline).to.include({ model: 'NEW', fw: '16.0.0.1', thread: 'main', ratio: 4, testCount: 2 });
+        expect(headline.fastest.name).to.equal('Alpha');
+        expect(headline.slowest.name).to.equal('Beta');
     });
 
     it('downsamples by monday-start weeks', () => {

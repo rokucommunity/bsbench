@@ -3,7 +3,7 @@
 '   - lazy: scope-capturing IIFE (alternate is only evaluated when `value` is invalid)
 ' In this suite `value` is invalid, so both forms evaluate the alternate.
 ' See CoalesceEagerVsLazySkipped for the suite where the alternate is skipped.
-@suite()
+@suite({ category: "language", title: "Null-coalescing when the fallback is used", description: "Two ways to compile `a ?? b` when `a` is invalid, for fallbacks of different kinds (variables, literals, regex, templates...)." })
 namespace CoalesceEagerVsLazyUsed
     sub setup()
         value = invalid

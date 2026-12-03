@@ -55,6 +55,35 @@ async function downloadGrammar() {
 }
 
 /**
+ * Render a suite article (markdown from the comment block above `@suite`) to html, highlighting its code blocks
+ */
+async function renderArticle(markdown) {
+    const { Marked } = await import('marked');
+    const blocks = [];
+    const marked = new Marked({
+        renderer: {
+            //leave a placeholder, since marked's renderer is synchronous and shiki isn't
+            code({ text, lang }) {
+                blocks.push({ text, lang: lang || 'brightscript' });
+                return `<!--code:${blocks.length - 1}-->`;
+            }
+        }
+    });
+    let html = await marked.parse(markdown);
+    for (let i = 0; i < blocks.length; i++) {
+        let code;
+        try {
+            code = await highlightCode(blocks[i].text, blocks[i].lang);
+        } catch {
+            //(a language shiki doesn't know)
+            code = await highlightCode(blocks[i].text, 'text');
+        }
+        html = html.replace(`<!--code:${i}-->`, `<div class="shiki-code-block"><div class="shiki-code-block__body">${code}</div></div>`);
+    }
+    return html;
+}
+
+/**
  * Add highlighted html for the benchmark code in each suite's summary.json (setupHtml, teardownHtml, tests[].codeHtml).
  * Done here rather than in the browser so visitors don't have to download shiki
  */
@@ -78,6 +107,10 @@ async function highlightSiteData() {
         }
         if (summary.teardownCode) {
             summary.teardownHtml = await highlightCode(summary.teardownCode);
+        }
+        //the suite's write-up (the comment block above @suite) is markdown. Code blocks in it get the same highlighting
+        if (summary.article) {
+            summary.articleHtml = await renderArticle(summary.article);
         }
         for (const test of summary.tests ?? []) {
             if (test.code) {

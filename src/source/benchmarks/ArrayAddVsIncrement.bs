@@ -1,4 +1,4 @@
-@suite()
+@suite({ category: "numbers", title: "Updating an array item", description: "`a[0] = a[0] + b[0]` vs. `a[0] += b[0]` vs. building a new array." })
 namespace ArrayAddVsIncrement
     sub setup()
     end sub

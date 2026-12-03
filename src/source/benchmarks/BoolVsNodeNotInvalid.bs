@@ -1,4 +1,4 @@
-@suite()
+@suite({ category: "scenegraph", title: "Boolean field vs. node field check", description: "Is reading a boolean field faster than checking whether a node field is `invalid`, on nodes and on AAs?" })
 namespace BoolVsNodeNotInvalid
 
     interface NodeWithExtras extends roSGNode

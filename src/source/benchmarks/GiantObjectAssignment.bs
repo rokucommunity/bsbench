@@ -1,4 +1,4 @@
-@suite()
+@suite({ category: "objects", title: "Assigning a big object", description: "Does assigning a huge array of objects to a variable cost more than a tiny one? (It's a reference, so it shouldn't.)" })
 namespace GiantObjectAssignment
     sub setup()
         tinyArray = []

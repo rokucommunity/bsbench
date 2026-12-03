@@ -1,4 +1,12 @@
+' BrightScript has no built-in "is this a number?" check, so libraries roll their own. A number can be an `Integer`,
+' `LongInteger`, `Float` or `Double`, boxed or not, so the obvious version compares `type()` against a long list of names.
+'
+' Each approach runs twice: once with a number (`1`) and once with a string (`"a"`). Some checks are fast when the answer
+' is yes and slow when it's no (try/catch especially), so look at both before picking one.
 @suite({
+    category: "types"
+    title: "Is it a number?"
+    description: "Type checks, `GetInterface()`, `instr` tricks and try/catch for telling numbers apart from strings."
     variants: {
         value: [1, "a"]
     }

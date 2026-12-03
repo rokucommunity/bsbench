@@ -11,7 +11,7 @@ Benchmarks are written in [BrighterScript](https://github.com/rokucommunity/brig
 
 ## Results
 
-The full suite runs every night on every device in the RokuCommunity device pool. The [results pages](/results) show each benchmark per hardware model and per Roku OS build, how it changed over time, and how Roku OS versions and devices compare.
+The full suite runs every night on every device in the RokuCommunity device pool. The [dashboard](/) and [benchmark pages](/benchmarks) show each benchmark per hardware model and per Roku OS build, how it changed over time, and how Roku OS versions and devices compare.
 
 ## Getting started
 

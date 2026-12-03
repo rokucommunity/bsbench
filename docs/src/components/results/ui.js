@@ -75,6 +75,56 @@ export function HighlightedCode({ code, html }) {
     return <pre>{code ?? '(code not available)'}</pre>;
 }
 
+/**
+ * Text with `inline code` (descriptions in @suite annotations use backticks for code)
+ */
+export function InlineMarkdown({ text }) {
+    if (!text) {
+        return null;
+    }
+    return String(text).split(/(`[^`]+`)/g).map((part, i) => part.startsWith('`') && part.endsWith('`') && part.length > 2
+        ? <code key={i}>{part.slice(1, -1)}</code>
+        : <React.Fragment key={i}>{part}</React.Fragment>);
+}
+
+/**
+ * "3.2x faster", "45% faster", "about the same"
+ */
+export function describeRatio(ratio) {
+    if (!ratio || ratio < 1.05) {
+        return 'about the same speed as';
+    }
+    if (ratio < 2) {
+        return `${Math.round((ratio - 1) * 100)}% faster than`;
+    }
+    return `${ratio >= 10 ? Math.round(ratio) : ratio.toFixed(1)}x faster than`;
+}
+
+/**
+ * "+12%" / "−8%" for a speed change (1.12 = 12% faster)
+ */
+export function formatChange(change) {
+    const pct = (change - 1) * 100;
+    if (Math.abs(pct) < 0.5) {
+        return '±0%';
+    }
+    return `${pct > 0 ? '+' : '−'}${Math.abs(pct) >= 10 ? Math.round(Math.abs(pct)) : Math.abs(pct).toFixed(1)}%`;
+}
+
+/**
+ * A category label that links to the library filtered to that category. Pass `asText` inside other links
+ */
+export function CategoryBadge({ index, category, asText }) {
+    const label = index?.categories?.find(c => c.key === category)?.label;
+    if (!label) {
+        return null;
+    }
+    if (asText) {
+        return <span className={`results-category results-category--${category}`}>{label}</span>;
+    }
+    return <Link className={`results-category results-category--${category}`} to={`/benchmarks?category=${category}`}>{label}</Link>;
+}
+
 export function Badge({ kind, children }) {
     return <span className={`results-badge ${kind ? `results-badge--${kind}` : ''}`}>{children}</span>;
 }

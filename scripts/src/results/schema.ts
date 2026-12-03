@@ -140,6 +140,12 @@ export interface Catalog {
 export interface CatalogSuite {
     key: string;
     name: string;
+    /** display title from `@suite({ title })`. Falls back to `name` */
+    title?: string;
+    /** one of the keys in categories.ts */
+    category?: string;
+    /** markdown from the comment block above the suite */
+    article?: string;
     /** Former keys for this suite. Results stored under these keys are shown under this suite */
     aliases: string[];
     description?: string;

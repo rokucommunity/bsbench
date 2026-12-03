@@ -1,4 +1,4 @@
-@suite()
+@suite({ category: "scenegraph", title: "subtype() vs. reading a field", description: "Is `node.subtype()` faster than reading a built-in or custom field?" })
 namespace SubtypeVsBoolean
     sub setup()
         node = createObject("roSGNode", "Rectangle")

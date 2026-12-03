@@ -1,4 +1,4 @@
-@suite()
+@suite({ category: "platform", title: "Creating ro* objects", description: "How long `CreateObject()` takes for every built-in BrightScript object type." })
 namespace BrightScriptObjectCreations
 
     sub setup()

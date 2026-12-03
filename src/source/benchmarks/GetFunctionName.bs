@@ -1,4 +1,4 @@
-@suite()
+@suite({ category: "strings", title: "Getting a function's name", description: "Pulling a function's name out of its string form with `tokenize` vs. `mid`, for short and long names." })
 namespace GetFunctionName
 
     sub setup()

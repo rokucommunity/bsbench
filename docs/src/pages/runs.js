@@ -3,8 +3,8 @@
  */
 import React from 'react';
 import useDocusaurusContext from '@docusaurus/useDocusaurusContext';
-import { useIndex, useData, useQuery, formatDate, firmwareLabel, modelLabel } from '../../components/results/data';
-import { ResultsLayout, Panel, Select, Badge, DataState } from '../../components/results/ui';
+import { useIndex, useData, useQuery, formatDate, firmwareLabel, modelLabel } from '../components/results/data';
+import { ResultsLayout, Panel, Select, Badge, DataState } from '../components/results/ui';
 
 export default function RunsPage() {
     const indexState = useIndex();

@@ -3,6 +3,7 @@ import { SourceNode } from 'source-map';
 import * as fs from 'fs';
 import * as path from 'path';
 import { Catalog, CatalogSuite, CURRENT_CATALOG_SCHEMA_VERSION, computeCatalogHash, hash, normalizeCode, toKey } from './results/schema';
+import { CATEGORIES } from './results/categories';
 
 /**
  * Options passed to the plugin through the bsconfig (`bsbenchOptions`). All optional.
@@ -59,6 +60,15 @@ class BsBenchPlugin implements CompilerPlugin {
 
     beforeFileValidate(event: BeforeFileValidateEvent) {
         for (const suite of this.findSuites(event.file)) {
+            const category = suite.config.category;
+            if (category !== undefined && !CATEGORIES.some(x => x.key === category)) {
+                event.program.diagnostics.register({
+                    location: suite.annotation.location,
+                    severity: DiagnosticSeverity.Warning,
+                    code: 'bsbench-unknown-category',
+                    message: `Unknown category "${category}". Use one of: ${CATEGORIES.map(x => x.key).join(', ')} (see scripts/src/results/categories.ts)`
+                });
+            }
             //test keys are the stable identity of a test in stored results, so they must be unique within the suite
             const seenKeys = new Map<string, string>();
             for (const test of this.findTests(suite)) {
@@ -227,7 +237,10 @@ class BsBenchPlugin implements CompilerPlugin {
             key: suite.key,
             name: suite.name,
             aliases: suite.aliases,
-            description: typeof suite.config.description === 'string' ? suite.config.description : undefined,
+            title: typeof suite.config.title === 'string' ? suite.config.title.replace(/""/g, '"') : undefined,
+            description: typeof suite.config.description === 'string' ? suite.config.description.replace(/""/g, '"') : undefined,
+            category: typeof suite.config.category === 'string' ? suite.config.category : undefined,
+            article: this.getArticle(suite),
             runtime: 'brightscript',
             file: path.relative(cwd, suite.file.srcPath).replace(/\\/g, '/'),
             threads: suite.config.supportedThreads,
@@ -256,6 +269,30 @@ class BsBenchPlugin implements CompilerPlugin {
                 };
             })
         };
+    }
+
+    /**
+     * The comment block directly above a suite's annotations, as markdown. This is where a suite's longer write-up goes:
+     * ```
+     * ' Template strings are transpiled to concatenation, so...
+     * '
+     * ' ## When it matters
+     * @suite({ category: "strings", description: "..." })
+     * namespace StringConcatenation
+     * ```
+     */
+    private getArticle(suite: Suite) {
+        const lines = suite.file.fileContents.split(/\r?\n/);
+        const collected: string[] = [];
+        for (let i = suite.annotation.location.range.start.line - 1; i >= 0; i--) {
+            const match = /^\s*(?:'|rem\b)(.*)$/i.exec(lines[i]);
+            if (!match || /^\s*bs:/i.test(match[1])) {
+                break;
+            }
+            collected.unshift(match[1].replace(/^ /, ''));
+        }
+        const text = collected.join('\n').trim();
+        return text || undefined;
     }
 
     /**
@@ -517,6 +554,7 @@ class BsBenchPlugin implements CompilerPlugin {
 
                 const name = this.getNameFromAnnotation(x);
                 const suite: Suite = {
+                    annotation: suiteAnnotation,
                     namespaceStatement: x,
                     config: config,
                     name: name,
@@ -746,6 +784,8 @@ interface Suite {
     /** Former keys of this suite (from `@suite({ aliases: [...] })`), so renamed suites keep their history */
     aliases: string[];
     namespaceStatement: NamespaceStatement;
+    /** the `@suite()` annotation */
+    annotation: AnnotationExpression;
     /**
      * The configuration for this suite
      */
@@ -777,7 +817,12 @@ interface Suite {
         key?: string;
         /** former keys or names of this suite */
         aliases?: string[];
+        /** display title, e.g. "Add vs. increment". Defaults to the namespace name */
+        title?: string;
+        /** one or two sentences on what the suite compares and why it matters */
         description?: string;
+        /** one of the keys in scripts/src/results/categories.ts */
+        category?: string;
     };
     file: BrsFile;
 }

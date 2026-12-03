@@ -1,4 +1,4 @@
-@suite()
+@suite({ category: "language", title: "Optional chaining vs. a path helper", description: "`a?.b?.c` vs. a loop that walks the path, for hits and misses, shallow and deep." })
 namespace OptionalChainVsLoopGet
     sub setup()
         aa = {

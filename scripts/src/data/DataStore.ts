@@ -72,7 +72,8 @@ export class DataStore {
     }
 
     /**
-     * Catalogs ordered by when they were first used (oldest first). Catalogs no run references go last.
+     * Catalogs ordered by when they were first used (oldest first). Catalogs no run references (leftovers from runs that
+     * were never stored) are ignored, unless no run references any catalog yet, in which case they're all used
      */
     public getCatalogsInOrder() {
         const firstUse = new Map<string, string>();
@@ -81,7 +82,8 @@ export class DataStore {
                 firstUse.set(run.catalogHash, run.startedAt);
             }
         }
-        return [...this.catalogs.values()].sort((a, b) => {
+        const referenced = [...this.catalogs.values()].filter(c => firstUse.has(c.hash));
+        return (referenced.length > 0 ? referenced : [...this.catalogs.values()]).sort((a, b) => {
             return (firstUse.get(a.hash) ?? '9999').localeCompare(firstUse.get(b.hash) ?? '9999');
         });
     }

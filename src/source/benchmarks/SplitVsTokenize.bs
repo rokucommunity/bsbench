@@ -1,4 +1,4 @@
-@suite()
+@suite({ category: "strings", title: "split vs. tokenize", description: "`.split()` vs. `.tokenize().toArray()` on lists of 3, 50 and 100 items." })
 namespace SplitVsTokenize
 
     sub setup()

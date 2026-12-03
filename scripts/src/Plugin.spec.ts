@@ -129,6 +129,43 @@ describe('Plugin', () => {
         expect(changed).not.to.equal(first);
     });
 
+    it('reads title, category and the article comment above @suite', async () => {
+        program.setFile('source/benchmarks/Meta.bs', [
+            `'bs:disable-next-line`,
+            `' Some **intro**.`,
+            `'`,
+            `' A second paragraph with \`code\`.`,
+            `@suite({ title: "Fancy ""title""", category: "strings", description: "Does a thing" })`,
+            `namespace Meta`,
+            `    @test("t")`,
+            `    sub _()`,
+            `    end sub`,
+            `end namespace`
+        ].join('\n'));
+        const { catalog } = await build();
+        expect(diagnostics()).to.eql([]);
+        expect(catalog.suites[0]).to.include({
+            title: 'Fancy "title"',
+            category: 'strings',
+            description: 'Does a thing',
+            //(stops at bs: directive comments)
+            article: 'Some **intro**.\n\nA second paragraph with `code`.'
+        });
+    });
+
+    it('warns about unknown categories', async () => {
+        program.setFile('source/benchmarks/Bad.bs', `
+            @suite({ category: "nope" })
+            namespace Bad
+                @test("t")
+                sub _()
+                end sub
+            end namespace
+        `);
+        await program.validate();
+        expect(diagnostics().join('\n')).to.include('Unknown category "nope"');
+    });
+
     it('flags duplicate test keys', async () => {
         program.setFile('source/benchmarks/Dup.bs', `
             @suite()

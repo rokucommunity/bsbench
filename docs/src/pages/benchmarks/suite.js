@@ -11,7 +11,7 @@ import {
     useIndex, useData, useQuery, median, toMetric, metricLabel, formatNumber, formatDate, compareFirmware,
     firmwareLabel, modelLabel, color, UNIT_DASHES, orderThreads
 } from '../../components/results/data';
-import { ResultsLayout, Panel, Select, Segmented, Badge, DataState, HighlightedCode } from '../../components/results/ui';
+import { ResultsLayout, Panel, Select, Segmented, Badge, DataState, HighlightedCode, InlineMarkdown, describeRatio } from '../../components/results/ui';
 import ChartCanvas from '../../components/results/ChartCanvas';
 
 //summary.groups columns (see publishSiteData in scripts/src/site/rollup.ts)
@@ -40,7 +40,7 @@ export default function SuitePage() {
         return (
             <ResultsLayout title="Not found">
                 <h1>Not found</h1>
-                <p>No benchmark suite with key "{key}". <Link to="/results">Browse all benchmarks</Link>.</p>
+                <p>No benchmark suite with key "{key}". <Link to="/benchmarks">Browse all benchmarks</Link>.</p>
             </ResultsLayout>
         );
     }
@@ -58,7 +58,9 @@ function Suite({ index, summary, file }) {
         lastAtByModel[g[G.model]] = Math.max(lastAtByModel[g[G.model]] ?? 0, g[G.lastAt]);
     }
     const modelKeys = Object.keys(lastAtByModel).sort();
-    const newestModel = modelKeys.slice().sort((a, b) => lastAtByModel[b] - lastAtByModel[a])[0];
+    //default to the same hardware the benchmark's headline finding (on cards and the dashboard) uses
+    const headlineModel = index.suites.find(s => s.key === summary.key)?.headline?.model;
+    const newestModel = modelKeys.includes(headlineModel) ? headlineModel : modelKeys.slice().sort((a, b) => lastAtByModel[b] - lastAtByModel[a])[0];
     const model = modelKeys.includes(query.get('model')) ? query.get('model') : newestModel;
     const modelGroups = groups.filter(g => g[G.model] === model);
     const firmwares = Array.from(new Set(modelGroups.map(g => g[G.fw]))).sort(compareFirmware);
@@ -82,23 +84,35 @@ function Suite({ index, summary, file }) {
     const variantName = (variantKey) => summary.variants.find(v => v.key === variantKey)?.name?.trim() || variantKey;
     const chartTests = summary.tests.filter(t => modelGroups.some(g => g[G.test] === t.key));
 
+    const category = index.categories?.find(c => c.key === summary.category);
+    const title = summary.title ?? summary.name;
     const header = (
-        <div>
-            <p className="results-small"><Link to="/results">← All benchmarks</Link></p>
-            <h1>{summary.name} {summary.retired && <Badge kind="warn">retired</Badge>}</h1>
-            {summary.description && <p>{summary.description}</p>}
+        <div className="suite-header">
+            <p className="suite-breadcrumb results-small">
+                <Link to="/benchmarks">Benchmarks</Link>
+                {category && <> / <Link to={`/benchmarks?category=${category.key}`}>{category.label}</Link></>}
+            </p>
+            <h1>{title} {summary.retired && <Badge kind="warn">retired</Badge>}</h1>
+            {summary.description && <p className="suite-description"><InlineMarkdown text={summary.description} /></p>}
             <p className="results-muted results-small">
-                {summary.file && <><a href={`${siteConfig.customFields.repoUrl}/blob/master/${summary.file}`} target="_blank" rel="noopener noreferrer">{summary.file}</a> · </>}
-                key: {summary.key}
+                {summary.tests.length} test{summary.tests.length === 1 ? '' : 's'}
+                {summary.variants.filter(v => v.key).length > 0 && ` · ${summary.variants.filter(v => v.key).length} variants`}
+                {summary.file && <> · <a href={`${siteConfig.customFields.repoUrl}/blob/master/${summary.file}`} target="_blank" rel="noopener noreferrer">{summary.file}</a></>}
                 {summary.aliases?.length > 0 && ` · formerly: ${summary.aliases.join(', ')}`}
             </p>
         </div>
     );
+    const article = summary.articleHtml && (
+        <Panel title="About this benchmark">
+            <div className="markdown suite-article" dangerouslySetInnerHTML={{ __html: summary.articleHtml }} />
+        </Panel>
+    );
 
     if (groups.length === 0) {
         return (
-            <ResultsLayout title={summary.name}>
+            <ResultsLayout title={title}>
                 {header}
+                {article}
                 <Panel><div className="results-empty">This suite has not been run yet.</div></Panel>
                 <CodePanel summary={summary} />
             </ResultsLayout>
@@ -112,10 +126,18 @@ function Suite({ index, summary, file }) {
         beginAtZero: !logScale
     };
 
+    //the selection everything up top is about: one model + OS build + thread + variant
+    const selected = modelGroups
+        .filter(g => g[G.fw] === fw && g[G.thread] === thread && g[G.variant] === chartVariant && g[G.median] > 0)
+        .sort((a, b) => a[G.median] - b[G.median]);
+
     return (
-        <ResultsLayout title={summary.name} description={summary.description}>
+        <ResultsLayout title={title} description={summary.description}>
             {header}
-            <div className="results-controls">
+
+            <KeyFinding {...{ selected, testName, index, model, fw, thread, chartVariant, variantName, runtimes }} />
+
+            <div className="results-controls suite-toolbar">
                 <Select label="Hardware" value={model} onChange={value => setQuery({ model: value, fw: '' })}
                     options={modelKeys.map(m => ({ value: m, label: modelLabel(index, m) }))} />
                 <Select label="Roku OS" value={fw} onChange={value => setQuery({ fw: value === latestFw ? '' : value })}
@@ -130,12 +152,16 @@ function Suite({ index, summary, file }) {
                     <Select label="Variant" value={variant} onChange={value => setQuery({ variant: value })}
                         options={[...variants.map(v => ({ value: v.key, label: v.name.trim() || v.key })), { value: '*', label: 'All variants (table only)' }]} />
                 )}
-                {threads.length > 1 && <Segmented label="Thread (charts)" value={thread} onChange={value => setQuery({ thread: value })} options={threads.map(t => ({ value: t, label: t }))} />}
+                {threads.length > 1 && <Segmented label="Thread" value={thread} onChange={value => setQuery({ thread: value })} options={threads.map(t => ({ value: t, label: t }))} />}
                 <Segmented label="Metric" value={metric} onChange={value => setQuery({ metric: value === 'ops' ? '' : value })} options={[{ value: 'ops', label: 'ops/sec' }, { value: 'us', label: 'µs/op' }]} />
                 <Segmented label="Scale" value={logScale ? '1' : '0'} onChange={value => setQuery({ log: value === '1' ? '1' : '' })} options={[{ value: '0', label: 'linear' }, { value: '1', label: 'log' }]} />
             </div>
 
-            <ResultsTable {...{ summary, modelGroups, fw, threads, runtimes, variants, variant, metric, testName, variantName, model, index, unitsOn, modelUnits }} />
+            <Panel title="Results" note={`${modelLabel(index, model)} · Roku OS ${firmwareLabel(fw)} · ${thread} thread${chartVariant ? ` · ${variantName(chartVariant)}` : ''} · ${metric === 'ops' ? 'longer is faster' : 'shorter is faster'}`}>
+                <LatestBars {...{ selected, testName, metric, logScale, runtimes }} />
+            </Panel>
+
+            {article}
 
             <TrendPanel {...{ summary, file, model, modelUnits, chartTests, runtimes, chartVariant, thread, metric, yAxis, range, setQuery, index, variantName }} />
 
@@ -156,10 +182,86 @@ function Suite({ index, summary, file }) {
                 </Panel>
             )}
 
+            <ResultsTable {...{ summary, modelGroups, fw, threads, runtimes, variants, variant, metric, testName, variantName, model, index, unitsOn, modelUnits }} />
+
             <ErrorsPanel summary={summary} units={modelUnits} testName={testName} />
             <CodePanel summary={summary} />
         </ResultsLayout>
     );
+}
+
+/**
+ * The one-sentence takeaway for the current selection
+ */
+function KeyFinding({ selected, testName, index, model, fw, thread, chartVariant, variantName, runtimes }) {
+    if (selected.length === 0) {
+        return null;
+    }
+    const label = (g) => testName(g[G.test]) + (runtimes.length > 1 ? ` (${g[G.runtime]})` : '');
+    const fastest = selected[0];
+    const slowest = selected[selected.length - 1];
+    const where = `${modelLabel(index, model)}, Roku OS ${fw.split('.').slice(0, 3).join('.')}, ${thread} thread${chartVariant ? `, ${variantName(chartVariant)}` : ''}`;
+    if (selected.length === 1) {
+        return (
+            <div className="suite-finding">
+                <strong>{label(fastest)}</strong> runs {formatNumber(1_000_000 / fastest[G.median])} times per second
+                <div className="suite-finding__where">{where}</div>
+            </div>
+        );
+    }
+    const runnerUp = selected[1];
+    return (
+        <div className="suite-finding">
+            <strong>{label(fastest)}</strong> is the fastest: {describeRatio(slowest[G.median] / fastest[G.median])} <strong>{label(slowest)}</strong>
+            {selected.length > 2 && <>, and {describeRatio(runnerUp[G.median] / fastest[G.median])} the runner-up, <strong>{label(runnerUp)}</strong></>}.
+            <div className="suite-finding__where">{where}</div>
+        </div>
+    );
+}
+
+/**
+ * Horizontal bars for the current selection, fastest first
+ */
+function LatestBars({ selected, testName, metric, logScale, runtimes }) {
+    const config = useMemo(() => {
+        const fastestUs = selected[0]?.[G.median];
+        return {
+            type: 'bar',
+            data: {
+                labels: selected.map(g => testName(g[G.test]) + (runtimes.length > 1 ? ` (${g[G.runtime]})` : '')),
+                datasets: [{
+                    label: metricLabel(metric),
+                    data: selected.map(g => toMetric(g[G.median], metric)),
+                    backgroundColor: selected.map((g, i) => i === 0 ? '#1a9e5c' : 'rgba(108, 63, 197, 0.75)'),
+                    borderRadius: 4,
+                    barPercentage: 0.8,
+                    categoryPercentage: 0.9,
+                    raw: selected
+                }]
+            },
+            options: {
+                indexAxis: 'y',
+                scales: {
+                    x: { type: logScale ? 'logarithmic' : 'linear', beginAtZero: !logScale, ticks: { callback: (v) => formatNumber(v) }, title: { display: true, text: metricLabel(metric) } },
+                    y: { grid: { display: false }, ticks: { autoSkip: false } }
+                },
+                plugins: {
+                    legend: { display: false },
+                    tooltip: {
+                        callbacks: {
+                            label: (item) => {
+                                const g = selected[item.dataIndex];
+                                const slower = g[G.median] / fastestUs;
+                                return `${formatNumber(item.parsed.x)} ${metricLabel(metric)}${item.dataIndex > 0 ? ` · ${slower.toFixed(2)}x the time of the fastest` : ' · fastest'} · ${g[G.count]} run(s)`;
+                            }
+                        }
+                    }
+                }
+            }
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [JSON.stringify(selected.map(g => [g[G.test], g[G.runtime], g[G.median]])), metric, logScale]);
+    return <ChartCanvas config={config} height={Math.max(120, 44 + selected.length * 30)} />;
 }
 
 function groupByMajor(firmwares) {
@@ -214,7 +316,7 @@ function ResultsTable({ summary, modelGroups, fw, threads, runtimes, variants, v
     const testOf = (testKey) => summary.tests.find(t => t.key === testKey);
 
     return (
-        <Panel title={`Results on ${modelLabel(index, model)}, Roku OS ${firmwareLabel(fw)}`}
+        <Panel title={`All numbers · ${modelLabel(index, model)}, Roku OS ${firmwareLabel(fw)}`}
             note={`median of ${runCount} run${runCount === 1 ? '' : 's'}${modelUnits.length > 1 ? ` from ${units.join(', ')}` : ''} · ${metricLabel(metric)} · ${metric === 'ops' ? 'higher' : 'lower'} is better`}>
             <div className="results-table-wrap">
                 <table className="results-table">

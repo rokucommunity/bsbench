@@ -1,4 +1,7 @@
 @suite({
+    category: "types"
+    title: "Is it an array?"
+    description: "Checking for an array with `type()`, `GetInterface()` and `findMemberFunction()`."
     variants: {
         value: [1, [], {}]
     }

@@ -1,4 +1,4 @@
-@suite()
+@suite({ category: "strings", title: "Building AA keys", description: "Reading an AA member by a fixed key, by a concatenated key, or through a nested lookup." })
 namespace StringConcatVsMarshalling
     sub setup()
         result = invalid

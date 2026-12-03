@@ -54,13 +54,36 @@ end namespace
 
 Several variant keys produce every combination of their values.
 
+## Describing a suite
+
+The website shows each suite as a card in the benchmark library and on its own page, so give it a title, a category and a one-line description:
+
+```brighterscript
+' Template strings are transpiled to concatenation, so this is really comparing ways
+' of building the same string.
+'
+' Markdown works here, including `code` and lists.
+@suite({
+    title: "Joining strings"
+    category: "strings"
+    description: "Ten ways to join 26 strings: `+`, `join`, `.format()` and more."
+})
+namespace StringConcatenation
+```
+
+- **`title`**: what the suite is called on the site. Defaults to the namespace name.
+- **`category`**: one of `strings`, `arrays`, `objects`, `types`, `numbers`, `functions`, `scenegraph`, `errors`, `language`, `platform` (see `scripts/src/results/categories.ts`). The build warns about anything else.
+- **`description`**: one or two sentences on what's being compared. Use backticks for code.
+- **The comment block directly above `@suite`** is the suite's write-up: markdown shown under "About this benchmark". Explain why the comparison matters or what's surprising, not the numbers, which the site shows for you.
+
+Tests can have descriptions too: `@test({ name: "push and join", description: "..." })`.
+
 ## Other suite options
 
 | Option | Example | What it does |
 |---|---|---|
 | `supportedThreads` | `["main", "render"]` | Threads to run on. Default: `main`, `render` and `task` |
 | `componentExtends` + `depth` | `"Group"`, `4` | Run the suite inside a generated chain of components that many levels deep (for `m.top` and inheritance costs) |
-| `description` | `"..."` | Shown on the results pages |
 | `key`, `aliases` | see below | Keep results history across renames |
 
 ## Names, keys and renames

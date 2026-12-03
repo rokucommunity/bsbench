@@ -1,4 +1,7 @@
 @suite({
+    category: "types"
+    title: "Is it an integer?"
+    description: "Several ways to check for an integer, run against integers, floats, strings and booleans."
     variants: {
         value: [1, 1&, 1.1, "1.1", true, false, invalid]
     }

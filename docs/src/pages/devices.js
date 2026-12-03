@@ -2,8 +2,8 @@
  * Hardware models, the device units behind each one, and the Roku OS versions each unit has run
  */
 import React from 'react';
-import { useIndex, formatDate, firmwareLabel, modelLabel } from '../../components/results/data';
-import { ResultsLayout, Panel, DataState } from '../../components/results/ui';
+import { useIndex, formatDate, firmwareLabel, modelLabel } from '../components/results/data';
+import { ResultsLayout, Panel, DataState } from '../components/results/ui';
 
 export default function DevicesPage() {
     const state = useIndex();

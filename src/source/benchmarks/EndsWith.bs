@@ -1,4 +1,4 @@
-@suite()
+@suite({ category: "strings", title: "endsWith vs. instr", description: "Is the built-in `.endsWith()` faster than doing it with `instr`?" })
 namespace EndsWith
     sub setup()
         smallString = "Lorem ipsum dolor sit amet, consectetur adipiscing elit. ALMOST_END THE_END"
