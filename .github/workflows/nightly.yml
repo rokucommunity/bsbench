@@ -1,0 +1,119 @@
+name: nightly-benchmarks
+
+# Runs the full benchmark suite on every device in the pool, stores the results on the `data` branch,
+# and publishes the results website to GitHub Pages.
+#
+# Setup (one time):
+#  - Repo variable BSBENCH_DEVICES: JSON array of runner labels, one per unique device, e.g.
+#      ["roku-4850x", "roku-3941x", "roku-tv-c000x"]
+#    Each label must match exactly one self-hosted runner, which exposes ROKU_HOST and ROKU_PASSWORD for its Roku
+#    (the same convention the other rokucommunity on-device workflows use).
+#  - Settings > Pages > Source: "GitHub Actions"
+
+on:
+  schedule:
+    # 07:00 UTC = 2-3am US Eastern, when the shared device runners are idle
+    - cron: '0 7 * * *'
+  workflow_dispatch:
+    inputs:
+      devices:
+        description: 'JSON array of runner labels (defaults to the BSBENCH_DEVICES repo variable)'
+        required: false
+      only:
+        description: 'Only run suites matching this regex (filtered runs are stored but flagged)'
+        required: false
+      store:
+        description: 'Store the results on the data branch'
+        type: boolean
+        default: true
+
+env:
+  NODE_VERSION: '18.20.4'
+
+concurrency:
+  group: nightly-benchmarks
+  cancel-in-progress: false
+
+jobs:
+  benchmark:
+    name: benchmark (${{ matrix.device }})
+    strategy:
+      fail-fast: false
+      matrix:
+        device: ${{ fromJSON(inputs.devices || vars.BSBENCH_DEVICES || '["roku-latest"]') }}
+    runs-on: [self-hosted, '${{ matrix.device }}', enabled]
+    # the full suite takes roughly 3 hours per device
+    timeout-minutes: 600
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - run: npm ci
+      - name: Run benchmarks
+        # exit code 2 = partial run (results are still saved and uploaded)
+        run: >
+          npm run benchmark --
+          --host "$ROKU_HOST" --password "$ROKU_PASSWORD"
+          --device-key "${{ matrix.device }}"
+          --trigger "${{ github.event_name == 'schedule' && 'nightly' || 'manual' }}"
+          --out-dir results
+          ${{ inputs.only && format('--only "{0}"', inputs.only) || '' }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: results-${{ matrix.device }}
+          path: results/
+          if-no-files-found: warn
+          retention-days: 30
+
+  publish:
+    needs: benchmark
+    # publish whatever devices succeeded, even if one failed
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Checkout data branch
+        uses: actions/checkout@v4
+        with:
+          ref: data
+          path: data-branch
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - run: npm ci --ignore-scripts
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: results-*
+          path: incoming
+      - name: Ingest results
+        if: ${{ github.event_name == 'schedule' || inputs.store }}
+        run: npm run data:ingest -- --data-dir data-branch/data --from incoming
+      - name: Commit results to the data branch
+        if: ${{ github.event_name == 'schedule' || inputs.store }}
+        working-directory: data-branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data
+          if git diff --cached --quiet; then
+            echo "No new results"
+          else
+            git commit -m "Benchmark results $(date -u +%Y-%m-%d)"
+            git push origin data
+          fi
+      - name: Build site
+        run: npm run site:build -- --data-dir data-branch/data --out-dir out/site
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: out/site
+      - id: deploy
+        uses: actions/deploy-pages@v4

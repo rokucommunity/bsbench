@@ -8,11 +8,25 @@ import { Runner } from './Runner';
 let argv = yargs
     .usage('$0', 'bsbench, a benchmarking tool for Roku\'s BrightScript language')
     .help('help', 'View help information about this tool.')
-    .option('host', { type: 'string', description: 'The hostname for the roku to test against', demandOption: true })
-    .option('password', { type: 'string', description: 'The password for the roku to test against', demandOption: true })
+    .option('host', { type: 'string', description: 'The hostname for the roku to test against. Defaults to the ROKU_HOST env variable' })
+    .option('password', { type: 'string', description: 'The password for the roku to test against. Defaults to the ROKU_PASSWORD env variable' })
     .option('only', { type: 'array', alias: ['grep'], string: true, description: 'Run only suites whose names match one of the given patterns (regex)' })
     .option('threads', { type: 'array', string: true, description: 'Run only the specified thread(s): main, render, task' })
     .option('microseconds', { type: 'boolean', alias: 'microsecond', description: 'Display results in microseconds per operation (µs) instead of ops/sec' })
+    .option('out-dir', { type: 'string', description: 'Folder to write the results file into (same layout as the data branch)', default: 'results' })
+    .option('device-key', { type: 'string', description: 'Stable id for this device slot (in CI: the runner hardware label). Defaults to the model number. Env: BSBENCH_DEVICE_KEY' })
+    .option('trigger', { type: 'string', description: 'What started this run (nightly, manual, ...)', default: 'manual' })
+    .option('idle-timeout', { type: 'number', description: 'Abort (saving partial results) if the device prints nothing for this many minutes', default: 10 })
+    .option('timeout', { type: 'number', description: 'Abort (saving partial results) after this many minutes', default: 600 })
+    .option('save', { type: 'boolean', description: 'Write a results file. Use --no-save to skip', default: true })
+    .check((args) => {
+        args.host ??= process.env.ROKU_HOST;
+        args.password ??= process.env.ROKU_PASSWORD;
+        if (!args.host || !args.password) {
+            throw new Error('--host and --password are required (or set ROKU_HOST and ROKU_PASSWORD)');
+        }
+        return true;
+    })
     .argv;
 
 async function main() {
@@ -39,14 +53,31 @@ async function main() {
         only = selected.length ? [`^(${selected.join('|')})$`] : undefined;
     }
 
-    const options = { ...argv, only: only?.length ? only : undefined };
-    const runner = new Runner(options);
-    runner.run().catch(e => {
-        console.error(e);
-        process.exit(1);
-    }).finally(() => {
-        runner.dispose();
+    const runner = new Runner({
+        host: argv.host,
+        password: argv.password,
+        only: only?.length ? only : undefined,
+        threads: argv.threads as string[],
+        microseconds: argv.microseconds,
+        outDir: argv['out-dir'],
+        deviceKey: argv['device-key'] ?? process.env.BSBENCH_DEVICE_KEY,
+        trigger: argv.trigger,
+        idleTimeoutMinutes: argv['idle-timeout'],
+        timeoutMinutes: argv.timeout,
+        noSave: argv.save === false
     });
+    try {
+        const result = await runner.run();
+        //exit code 2 means the run did not finish (results were still saved)
+        process.exitCode = result && result.run.status !== 'complete' ? 2 : 0;
+    } catch (e) {
+        console.error(e);
+        process.exitCode = 1;
+    } finally {
+        runner.dispose();
+        //the telnet socket and promise timers can keep node alive
+        setTimeout(() => process.exit(), 100);
+    }
 }
 
 function discoverSuiteNames(): string[] {

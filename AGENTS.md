@@ -48,6 +48,14 @@ Runs on the Roku device:
 - `Runner.ts` — builds, zips, sideloads via `roku-deploy`, listens on telnet, parses `bsbenchStatus:` JSON lines
 - `TelnetMonitor.ts` — wraps a Node.js socket connecting to Roku's debug port 8085, emits buffered lines
 
+### 5. Results storage and website
+- Device prints `bsbench:<start|result|error|done> <json>` lines (see `reportEvent` in `bsbench.bs`); every line carries the build-time `runId`. Use `data["key"]` (bracket) when adding fields — dot assignment lowercases AA keys in the JSON.
+- `Runner.ts` writes `results/runs/<yyyy>/<mm>/<date>_<device>_<runId8>.json` plus a content-addressed `results/catalog/<hash>.json` (names, keys, source code) built by the plugin.
+- `scripts/src/results/schema.ts` — file types, `toKey()`, versioned readers (`readRun`/`readCatalog`) and migrations. Never edit `scripts/src/results/fixtures/*`; add a new fixture + migration for breaking changes.
+- `scripts/src/data/` — `DataStore` (loads a data dir, applies aliases) and `ingest.ts` (merges CI artifacts into the `data` branch).
+- `scripts/src/site/buildSite.ts` builds `site/` + derived JSON into `out/site`. The site is vanilla JS + Chart.js (no build step).
+- Suite/test keys are the identity of stored history. When renaming, add `aliases`. See `docs/data-format.md`.
+
 ### Component Library (`complib/`)
 A separate Roku component library (`BrsComponent`, `XmlComponent`) used by the `ComponentCreation` benchmark. Has its own `complib/bsconfig.json`.
 

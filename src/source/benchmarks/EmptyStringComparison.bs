@@ -6,7 +6,7 @@ namespace EmptyStringComparison
         nonemptyVar = "nonempty"
     end sub
 
-    @test(""""" = """"")
+    @test({ name: """"" = """"", key: "empty-literal-eq-empty-literal" })
     sub _()
         result = "" = ""
     end sub

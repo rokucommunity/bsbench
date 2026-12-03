@@ -1,0 +1,44 @@
+name: site
+
+# Rebuild the results website when the site code changes on master (data comes from the `data` branch).
+on:
+  push:
+    branches:
+      - master
+    paths:
+      - 'site/**'
+      - 'scripts/src/site/**'
+      - 'scripts/src/data/**'
+      - 'scripts/src/results/**'
+  workflow_dispatch:
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: data
+          path: data-branch
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '18.20.4'
+      - run: npm ci --ignore-scripts
+      - run: npm run site:build -- --data-dir data-branch/data --out-dir out/site
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: out/site
+      - id: deploy
+        uses: actions/deploy-pages@v4

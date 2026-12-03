@@ -40,3 +40,26 @@ npm run benchmark -- --host ROKU_IP_ADDRESS --password ROKU_DEV_PASSWORD --only 
 # Match all Field* suites OR all String* suites
 npm run benchmark -- --host ROKU_IP_ADDRESS --password ROKU_DEV_PASSWORD --only "^Field" "^String"
 ```
+
+## Saved results
+Every CLI run writes a results file to `./results/runs/...` (use `--out-dir` to change it, `--no-save` to skip). The file records the device model, Roku OS version and build, the bsbench commit, and the raw samples for every test.
+
+## Results website
+```bash
+npm run site:build -- --data-dir results   # build ./out/site from your local results
+npm run site:serve                         # http://localhost:4173
+```
+
+## Nightly runs
+`.github/workflows/nightly.yml` runs the full suite every night on each device listed in the `BSBENCH_DEVICES` repo variable (a JSON array of self-hosted runner labels, one per unique device), commits the results to the `data` branch, and publishes the website to GitHub Pages. See [docs/data-format.md](docs/data-format.md) for the storage format, how renames are handled, and the backwards-compatibility rules.
+
+### Renaming a benchmark
+Results are keyed by suite/test name, so add the old name as an alias when renaming, or the old history is orphaned:
+```brighterscript
+@suite({ aliases: ["OldSuiteName"] })
+namespace NewSuiteName
+    @test({ name: "new name", aliases: ["old name"] })
+    sub _()
+    end sub
+end namespace
+```
