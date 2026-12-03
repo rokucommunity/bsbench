@@ -1,0 +1,4 @@
+import "pkg:/source/bsbench.bs"
+
+sub init()
+end sub

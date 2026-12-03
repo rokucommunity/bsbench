@@ -1,106 +1,33 @@
-import {
-    standardizePath as s,
-    AfterFileAddEvent,
-    AfterProgramCreateEvent,
-    AfterProgramValidateEvent,
-    AfterWriteProgramEvent,
-    ArrayLiteralExpression,
-    AssignmentStatement,
-    BeforeBuildProgramEvent,
-    BeforeFileValidateEvent,
-    BrsFile,
-    BscFile,
-    CompilerPlugin,
-    ConstStatement,
-    Editor,
-    ForStatement,
-    FunctionParameterExpression,
-    FunctionStatement,
-    NamespaceStatement,
-    ParseMode,
-    Parser,
-    ReturnStatement,
-    TypeExpression,
-    createIdentifier,
-    createVariableExpression,
-    isArrayLiteralExpression,
-    isBrsFile,
-    isConstStatement,
-    isFunctionStatement,
-    isNamespaceStatement,
-    createVisitor,
-    VariableExpression,
-    AstNode,
-    util,
-    BrsTranspileState,
-    Program,
-    AALiteralExpression,
-    Location,
-    AnnotationExpression
-} from "brighterscript";
-import * as fsExtra from 'fs-extra';
-import { suiteCatalogPath, SuiteInfo } from "./common";
-import { TextDocument } from 'vscode-languageserver-textdocument';
-import { SourceNode } from "source-map";
-
+import { AALiteralExpression, AAMemberExpression, AfterFileAddEvent, AfterProgramCreateEvent, AfterProgramValidateEvent, AnnotationExpression, ArrayLiteralExpression, AssignmentStatement, BeforeBuildProgramEvent, BeforeFileValidateEvent, BrsFile, BrsTranspileState, BscFile, CompilerPlugin, ConstStatement, DiagnosticSeverity, Editor, Expression, ForStatement, FunctionParameterExpression, FunctionStatement, NamespaceStatement, ParseMode, Parser, Program, ReturnStatement, TokenKind, TypeExpression, WalkMode, XmlFile, createIdentifier, createSGScript, createToken, createVariableExpression, createVisitor, isAALiteralExpression, isArrayLiteralExpression, isBrsFile, isConstStatement, isFunctionStatement, isNamespaceStatement, isTemplateStringExpression, isVariableExpression, isXmlFile } from "brighterscript";
+import { SourceNode } from 'source-map';
 
 class BsBenchPlugin implements CompilerPlugin {
     name = 'bsbench';
 
-    /**
-     * After the program is written to disk,
-     * @param event
-     */
-    afterWriteProgram(event: AfterWriteProgramEvent) {
-        fsExtra.outputJsonSync(suiteCatalogPath, this.suiteCatalog, { spaces: 2 });
-    }
-
-    private suiteCatalog = {} as Record<string, SuiteInfo>;
+    // Maps suiteName -> generated leaf component name, populated in afterProgramValidate
+    private generatedComponentNames = new Map<string, string>();
+    // XML dest paths of all generated d1 (root) components, for injectSuiteImports
+    private generatedRootXmlPaths: string[] = [];
 
     afterProgramCreate(event: AfterProgramCreateEvent) {
     }
 
-    /**
-     * Converts a name into a key that can be used safely in URls and such
-     * @param name
-     */
-    private getKey(name: string) {
-        return name
-            .replace(/[^a-zA-Z0-9]/g, '-') // Remove non-alphanumeric characters
-            .replace(/([a-z])([A-Z])/g, '$1-$2') // Replace pascalCase with pascal-case
-            .replace(/-+/g, '-') // Replace multiple hyphens with a single hyphen
-            .replace(/-$/g, '') // Remove trailing hyphens
-            .toLowerCase();
-    }
 
     afterFileAdd(event: AfterFileAddEvent<BscFile>) {
         if (isBrsFile(event.file)) {
             for (const suite of this.findSuites(event.file)) {
-
                 //inject a `variant` parameter
-                const setupFunction = this.findFunction(suite, 'setup');
-                setupFunction?.func.parameters.push(new FunctionParameterExpression({
+                this.findFunction(suite, 'setup')?.func.parameters.push(new FunctionParameterExpression({
                     name: createIdentifier('variant')
                 }));
                 //inject a `variant` parameter
-                const teardownFunction = this.findFunction(suite, 'teardown')
-                teardownFunction?.func.parameters.push(new FunctionParameterExpression({
+                this.findFunction(suite, 'teardown')?.func.parameters.push(new FunctionParameterExpression({
                     name: createIdentifier('variant')
                 }));
-
-                const suiteInfo = this.suiteCatalog[suite.key] = {
-                    key: suite.key,
-                    name: suite.name,
-                    description: suite.description,
-                    setupCode: this.getTextAtRange(event.file, setupFunction?.func?.body),
-                    teardownCode: this.getTextAtRange(event.file, teardownFunction?.func?.body),
-                    tests: []
-                };
 
                 const tests = this.findTests(suite);
                 for (let i = 0; i < tests.length; i++) {
                     const test = tests[i];
-
                     //if the function is named `_`, give it an auto-generated name instead to prevent collisions
                     if (test.functionStatement.tokens.name.text === '_') {
                         test.functionStatement.tokens.name.text = `test${i}`;
@@ -109,96 +36,94 @@ class BsBenchPlugin implements CompilerPlugin {
                     test.functionStatement.func.parameters.push(new FunctionParameterExpression({
                         name: createIdentifier('variant')
                     }));
+                }
+            }
+        }
+    }
 
-                    suiteInfo.tests.push({
-                        key: test.key,
-                        name: test.name,
-                        description: test.description,
-                        setupCode: undefined,
-                        code: this.getTextAtRange(event.file, test.functionStatement?.func?.body),
-                        teardownCode: undefined
+    beforeFileValidate(event: BeforeFileValidateEvent) {
+        for (const suite of this.findSuites(event.file)) {
+            for (const test of this.findTests(suite)) {
+                const userParams = test.functionStatement.func.parameters.filter(p => !!p.location?.uri);
+                if (userParams.length > 0) {
+                    event.program.diagnostics.register({
+                        location: userParams[0].location,
+                        severity: DiagnosticSeverity.Error,
+                        code: 'bsbench-test-params',
+                        message: `@test functions may not define parameters`
                     });
                 }
             }
         }
-    }
-
-    /**
-     * Get the text at the given range
-     * @param file
-     * @param node
-     * @returns
-     */
-    private getTextAtRange(file: BrsFile, node: AstNode): string {
-        if (!file || !node) {
-            return;
-        }
-        const d = TextDocument.create(node.location.uri, 'brightscript', 0, file.fileContents);
-        return d.getText(node.location.range);
-    }
-
-    beforeFileValidate(event: BeforeFileValidateEvent) {
-        event.program.diagnostics.clearByFilter({
-            tag: 'bsbench',
-            fileUri: util.pathToUri(event.file.srcPath)
-        })
 
         //add all the setup variables to each method in the suite
         for (const suite of this.findSuites(event.file)) {
             const setupFunction = this.findFunction(suite, 'setup');
-
-            this.validateName(event.program, suite);
+            //if there's no setup method, skip this suite
+            if (!setupFunction) {
+                return;
+            }
 
             for (const test of this.findTests(suite)) {
-                this.validateName(event.program, test);
-
-                //add symbols if we HAVE a setup function this test isn't the setup function
-                if (setupFunction && test.functionStatement !== setupFunction) {
-                    //add every variable from the setup method to this method
-                    test.functionStatement.func.body.getSymbolTable().addSibling(
-                        setupFunction.func.body.getSymbolTable()
-                    );
+                //skip adding setup symbols to itself
+                if (test.functionStatement === setupFunction) {
+                    continue;
                 }
+                //add every variable from the setup method to this method
+                test.functionStatement.func.body.getSymbolTable().addSibling(
+                    setupFunction.func.body.getSymbolTable()
+                );
             }
-        }
-    }
-
-    private validateName(program: Program, item: Suite | Test) {
-        //don't allow certain chars in the suite name
-        if (/["\r\n]/.test(item.name)) {
-            program.diagnostics.register({
-                location: item.nameLocation,
-                message: 'Name cannot contain quotes or newlines',
-                code: 'invalid-name'
-            }, {
-                tags: ['bsbench']
-            });
         }
     }
 
     afterProgramValidate(event: AfterProgramValidateEvent) {
+        this.generatedComponentNames.clear();
+        this.generatedRootXmlPaths = [];
         for (const file of Object.values(event.program.files)) {
             for (const suite of this.findSuites(file)) {
                 const setupFunction = this.findFunction(suite, 'setup');
-                //if there's no setup method, skip this suite
-                if (!setupFunction) {
-                    return;
+                if (setupFunction) {
+                    for (const test of this.findTests(suite)) {
+                        if (test.functionStatement === setupFunction) {
+                            continue;
+                        }
+                        test.functionStatement.func.body.getSymbolTable().addSibling(
+                            setupFunction.func.body.getSymbolTable()
+                        );
+                    }
                 }
 
-                for (const test of this.findTests(suite)) {
-                    //skip adding setup symbols to itself
-                    if (test.functionStatement === setupFunction) {
-                        continue;
-                    }
-                    //add every variable from the setup method to this method
-                    test.functionStatement.func.body.getSymbolTable().addSibling(
-                        setupFunction.func.body.getSymbolTable()
-                    );
+                const { componentExtends, depth } = suite.config ?? {};
+                if (!componentExtends || !depth || depth < 1) {
+                    continue;
                 }
+                const slug = suite.name.replace(/[^a-zA-Z0-9]/g, '_');
+                let parentName = componentExtends;
+                for (let i = 1; i <= depth; i++) {
+                    const componentName = `__bsbench_${slug}_d${i}`;
+                    const xmlPath = `components/bsbench_generated/${componentName}.xml`;
+                    if (i === 1) {
+                        // d1 gets the runTest interface + companion script; suite scripts injected later by injectSuiteImports.
+                        const xml = `
+                            <component name="${componentName}" extends="${parentName}">
+                                <script type="text/brightscript" uri="pkg:/source/bsbench.bs" />
+                                <interface>
+                                    <function name="runRenderThreadTest" />
+                                </interface>
+                            </component>`.trim()
+                        event.program.setFile(xmlPath, xml);
+                        this.generatedRootXmlPaths.push(xmlPath);
+                    } else {
+                        const xml = `<component name="${componentName}" extends="${parentName}">\n</component>\n`;
+                        event.program.setFile(xmlPath, xml);
+                    }
+                    parentName = componentName;
+                }
+                this.generatedComponentNames.set(suite.name, parentName);
             }
         }
     }
-
 
     beforeBuildProgram(event: BeforeBuildProgramEvent) {
         const allSuites: Suite[] = [];
@@ -214,7 +139,47 @@ class BsBenchPlugin implements CompilerPlugin {
             }
         }
 
+        this.applyGeneratedComponentNames(allSuites);
         this.injectSuiteData(event, allSuites);
+        this.injectSuiteImports(event, allSuites);
+    }
+
+    private applyGeneratedComponentNames(allSuites: Suite[]) {
+        for (const suite of allSuites) {
+            const leafName = this.generatedComponentNames.get(suite.name);
+            if (leafName) {
+                suite.config.generatedComponentName = leafName;
+            }
+        }
+    }
+
+    private injectSuiteImports(event: BeforeBuildProgramEvent, allSuites: Suite[]) {
+        for (const xmlPath of ['components/MainScene.xml', 'components/TestTask.xml', ...this.generatedRootXmlPaths]) {
+            const xmlFile = event.program.getFile<XmlFile>(xmlPath);
+            if (!isXmlFile(xmlFile)) {
+                continue;
+            }
+            const elements = xmlFile.ast.componentElement.elements;
+            const alreadyImported = new Set(
+                xmlFile.ast.componentElement.scriptElements.map(s => s.getAttribute('uri')?.value)
+            );
+            let lastScriptIdx = -1;
+            for (let i = 0; i < elements.length; i++) {
+                if ((elements[i] as any).tokens?.startTagName?.text?.toLowerCase() === 'script') {
+                    lastScriptIdx = i;
+                }
+            }
+            let insertIndex = lastScriptIdx + 1;
+            for (const suite of allSuites) {
+                const uri = 'pkg:/' + suite.file.destPath.replace(/\.bs$/, '.brs').replace(/\\/g, '/');
+                if (alreadyImported.has(uri)) {
+                    continue;
+                }
+                const script = createSGScript({ type: 'text/brightscript', uri });
+                event.editor.arraySplice(elements, insertIndex++, 0, script);
+                alreadyImported.add(uri);
+            }
+        }
     }
 
     private injectSuiteData(event: BeforeBuildProgramEvent, allSuites: Suite[]) {
@@ -226,45 +191,120 @@ class BsBenchPlugin implements CompilerPlugin {
             return isConstStatement(x) && x.name.toLowerCase() === 'allsuites';
         })?.findChild(isArrayLiteralExpression) as ArrayLiteralExpression;
 
-        let atOnlySuites = allSuites.filter(x => x.namespaceStatement.annotations?.find(x => x.name.toLowerCase() === 'only'));
-        let suitesToRun = atOnlySuites.length > 0 ? atOnlySuites : allSuites;
+        const filterPatterns: string[] = (event.program.options as any)?.bsbenchOptions?.only ?? [];
+        const threadFilter: string[] = (event.program.options as any)?.bsbenchOptions?.threads ?? [];
+        const microseconds: boolean = (event.program.options as any)?.bsbenchOptions?.microseconds ?? false;
 
+        // inject the usesMicroseconds const value
+        const usesMicrosecondsConst = bsbenchFile.ast.findChild<ConstStatement>((x) => {
+            return isConstStatement(x) && x.name.toLowerCase() === 'usesmicroseconds';
+        });
+        if (usesMicrosecondsConst) {
+            const boolExpr = (Parser.parse(`x = ${microseconds ? 'true' : 'false'}`).ast.statements[0] as AssignmentStatement).value;
+            event.editor.setProperty(usesMicrosecondsConst, 'value', boolExpr);
+        }
+        let atOnlySuites = allSuites.filter(x => x.namespaceStatement.annotations?.find(x => x.name.toLowerCase() === 'only'));
+        let suitesToRun = atOnlySuites.length > 0 ? atOnlySuites
+            : filterPatterns.length > 0 ? allSuites.filter(x => filterPatterns.some(p => new RegExp(p, 'i').test(x.name)))
+                : allSuites;
+
+        if (atOnlySuites.length > 0) {
+            console.log(`[bsbench] Running ${suitesToRun.length} of ${allSuites.length} suites (@only):\n${suitesToRun.map(x => `  - ${x.name}`).join('\n')}`);
+        } else if (filterPatterns.length > 0) {
+            console.log(`[bsbench] Running ${suitesToRun.length} of ${allSuites.length} suites (--only: ${filterPatterns.map(p => `/${p}/i`).join(', ')}):\n${suitesToRun.map(x => `  - ${x.name}`).join('\n')}`);
+        }
+        if (suitesToRun.length === 0) {
+            throw new Error('[bsbench] No suites matched — nothing to run');
+        }
         if (allSuitesConstArray) {
-            //create an AA for every variation of every suite
             const suitesAst = suitesToRun.map(suite => {
                 const variants = this.getVariants(suite);
-                let statements = [];
-                for (const variant of variants) {
+                const threads = threadFilter.length > 0
+                    ? suite.config.supportedThreads.filter(t => threadFilter.includes(t))
+                    : suite.config.supportedThreads;
+
+                // build the variants array entries: one AA per variant combination
+                const variantEntries = variants.map(variant => {
+                    const variantValues = Object.fromEntries(
+                        Object.entries(variant).map(([key, value]) => {
+                            return [
+                                key,
+                                new SourceNode(
+                                    null,
+                                    null,
+                                    suite.file.srcPath,
+                                    value.transpile(new BrsTranspileState(suite.file)) as any,
+                                ).toString().replace(/^"/, "'").replace(/"$/, "'")
+                            ];
+                        })
+                    );
+
                     const variantText = Object.keys(variant).length > 0
-                        ? ' (' + Object.keys(variant).map(x => `${x}: ${JSON.stringify(variant[x])}`).join(', ') + ')'
+                        ? ' (' + Object.keys(variant).map(k => `${k}: ${variantValues[k]}`).join(', ') + ')'
                         : '';
-                    const code = `
-                        aa = {
-                            name: ${variantText ? `"${suite.name}" + "${variantText}"` : `"${suite.name}"`}
-                            key: "${suite.key}"
-                            variant: ${JSON.stringify(variant)}
-                            tests: [
-                                ${this.findTests(suite).map((test) => `{
-                                    name: "${test.name}"
-                                    key: "${test.key}"
-                                    func: ${test.functionName}
-                                }`).join(', ')}
-                            ]
-                        }
-                    `;
-                    const parser = Parser.parse(code);
-                    if (parser.diagnostics.length > 0) {
-                        throw new Error('Failed to parse suite data: \n' + parser.diagnostics.map(x => x.message).join('\n') + '\nRaw code: \n' + code);
+
+                    // parse a placeholder AA, then replace its elements with the real expressions
+                    const variantCode = `v = { __name: "${variantText}" }`;
+                    const variantParser = Parser.parse(variantCode);
+                    const variantAA = variantParser.ast.findChild<AALiteralExpression>(isAALiteralExpression);
+                    (variantAA.elements[0].value as any) = new AALiteralExpression({ elements: [] }); // clear placeholder
+                    (variantAA as any).elements = [
+                        new AAMemberExpression({ key: createToken(TokenKind.StringLiteral, '__name'), value: Parser.parse(`s = "${variantText}"`).ast.statements[0]['value'] }),
+                        ...Object.keys(variant).map(key => new AAMemberExpression({
+                            key: createToken(TokenKind.StringLiteral, key),
+                            value: variant[key]
+                        }))
+                    ];
+                    return (variantParser.ast.statements[0] as AssignmentStatement).value;
+                });
+
+                const componentNameField = suite.config.generatedComponentName
+                    ? `componentName: "${suite.config.generatedComponentName}",`
+                    : '';
+                const code = `
+                    aa = {
+                        name: "${suite.name}",
+                        ${componentNameField}
+                        allowedThreads: [${threads.map(t => `"${t}"`).join(', ')}],
+                        variants: [],
+                        tests: [
+                            ${this.findTests(suite).map((test) => `{
+                                name: ${this.toBrsString(test.name)}
+                                func: ${test.functionName}
+                            }`).join(', ')}
+                        ]
                     }
-                    const ast = (parser.ast.statements[0] as AssignmentStatement).value;
-                    statements.push(ast);
+                `;
+                const parser = Parser.parse(code);
+                if (parser.diagnostics.length > 0) {
+                    throw new Error('Failed to parse suite data: \n' + parser.diagnostics.map(x => x.message).join('\n') + '\nRaw code: \n' + code);
                 }
-                return statements;
-            }).flat();
+                // replace the empty variants array with the real variant expressions
+                const suiteAA = parser.ast.findChild<AALiteralExpression>(isAALiteralExpression);
+                const variantsElement = suiteAA.elements.find(e => e.tokens?.key?.text === 'variants');
+                event.editor.arrayPush((variantsElement.value as ArrayLiteralExpression).elements, ...variantEntries);
+
+                return (parser.ast.statements[0] as AssignmentStatement).value;
+            });
 
             //push suite data to the allSuites array
             event.editor.arrayPush(allSuitesConstArray.elements, ...suitesAst);
         }
+    }
+
+    /**
+     * Convert a string to a brightscript-safe string (including the leading and trailing quotemarks).
+     * This will escape quotes, encode newline chars, etc
+     */
+    private toBrsString(text: string) {
+        const parser = Parser.parse(`s = \`${text}\``);
+        const chunks = parser.ast.findChild(isTemplateStringExpression).transpile(
+            new BrsTranspileState(
+                new BrsFile({ srcPath: '', destPath: '', program: new Program({}) })
+            )
+        );
+        const result = new SourceNode(null, null, null, chunks as any).toString();
+        return result;
     }
 
     /**
@@ -274,7 +314,7 @@ class BsBenchPlugin implements CompilerPlugin {
      */
     private getVariants(suite: Suite) {
         // Start with an initial list containing an empty object
-        let currentCombinations = [{}];
+        let currentCombinations: Array<Record<string, Expression>> = [{}];
 
         // Process each key in the variant map
         for (const key of Object.keys(suite.config.variants)) {
@@ -311,30 +351,67 @@ class BsBenchPlugin implements CompilerPlugin {
         }
         return file.ast.findChildren<NamespaceStatement>((node) => {
             return isNamespaceStatement(node) && !!node.annotations?.find(x => x.name.toLowerCase() === 'suite');
-        }).map(namespaceStatement => {
+        }).map(x => {
             try {
                 let config = {} as any;
-                const arg0 = namespaceStatement.annotations?.find(x => x.name.toLowerCase() === 'suite').getArguments()[0];
+                const suiteAnnotation = x.annotations?.find(x => x.name.toLowerCase() === 'suite');
+                const arg0 = suiteAnnotation.getArguments()[0];
                 if (typeof arg0 === 'string') {
                     config.name = arg0;
-                } else if (arg0 && typeof arg0 === 'object') {
+                } else if (typeof arg0 === 'object') {
                     config = arg0;
                 }
-                config.variants ??= {};
-
-                const info = this.getSuiteOrTestInfo(namespaceStatement);
 
                 const suite: Suite = {
-                    key: this.getKey(info.name),
-                    namespaceStatement: namespaceStatement,
+                    namespaceStatement: x,
                     config: config,
-                    name: info.name,
-                    nameLocation: info.nameLocation,
-                    description: info.description,
+                    name: this.getNameFromAnnotation(x),
                     file: file
                 };
 
+                //transform the variants object to contain the original expressions for each variant
+                const variants = (suiteAnnotation.call.args[0] as AALiteralExpression)?.elements?.find(x => x?.tokens?.key?.text === 'variants')?.value;
+                if (isAALiteralExpression(variants)) {
+                    suite.config.variants = {};
+                    for (const element of variants.elements) {
+                        const key = element.tokens.key.text;
+                        const value = element.value;
+
+                        suite.config.variants[key] = [];
+
+                        if (isArrayLiteralExpression(value)) {
+                            for (const item of value.elements) {
+                                suite.config.variants[key].push(item);
+                            }
+                        } else {
+                            console.error('Unsupported variant type');
+                        }
+                    }
+                }
+
                 suite.config.variants ??= {};
+
+                //parse supportedThreads from annotation, default to all three
+                const supportedThreadsArg = (suiteAnnotation.call.args[0] as AALiteralExpression)?.elements?.find(x => x?.tokens?.key?.text === 'supportedThreads')?.value;
+                if (isArrayLiteralExpression(supportedThreadsArg)) {
+                    suite.config.supportedThreads = supportedThreadsArg.elements.map(e => {
+                        return new SourceNode(null, null, suite.file.srcPath, e.transpile(new BrsTranspileState(suite.file)) as any).toString().replace(/^["']|["']$/g, '');
+                    });
+                } else {
+                    suite.config.supportedThreads = ['main', 'render', 'task'];
+                }
+
+                //parse componentExtends and depth from annotation
+                const annotationAA = suiteAnnotation.call.args[0] as AALiteralExpression;
+                const componentExtendsArg = annotationAA?.elements?.find(x => x?.tokens?.key?.text === 'componentExtends')?.value;
+                if (componentExtendsArg) {
+                    suite.config.componentExtends = new SourceNode(null, null, suite.file.srcPath, componentExtendsArg.transpile(new BrsTranspileState(suite.file)) as any).toString().replace(/^["']|["']$/g, '');
+                }
+                const depthArg = annotationAA?.elements?.find(x => x?.tokens?.key?.text === 'depth')?.value;
+                if (depthArg) {
+                    suite.config.depth = parseInt(new SourceNode(null, null, suite.file.srcPath, depthArg.transpile(new BrsTranspileState(suite.file)) as any).toString(), 10);
+                }
+
                 return suite;
             } catch (e) {
                 console.log(e);
@@ -347,56 +424,31 @@ class BsBenchPlugin implements CompilerPlugin {
         return suite.namespaceStatement.findChild<FunctionStatement>(x => isFunctionStatement(x) && x.tokens.name.text.toLowerCase() === name.toLowerCase());
     }
 
-    /**
-     * Find all the information about a suite or a test based on its annotation
-     * @returns
-     */
-    private getSuiteOrTestInfo(node: FunctionStatement | NamespaceStatement) {
-        //find the @suite or @test annotation
-        const annotation = node.annotations?.find(x => {
-            return ['suite', 'test'].includes(x.name.toLowerCase())
-        });
-        //get the first argument from the annotation (if there is one)
+    private getNameFromAnnotation(node: FunctionStatement | NamespaceStatement) {
+        const annotation = node.annotations?.find(x => x.name.toLowerCase() === 'test');
         const arg0 = annotation?.getArguments()[0] as string | Record<string, any> | undefined;
-        let name: string;
-        let nameLocation: Location;
-
-        //if the first argument is a string, then this is the name of the test
+        let result = '';
+        //get the name of the test (either the string from the `@test` annotation or the function name)
         if (typeof arg0 === 'string') {
-            name = arg0;
-            nameLocation = annotation.call.args[0].location;
+            result = arg0;
         } else if (typeof arg0?.name === 'string') {
-            name = arg0.name;
-            nameLocation = (annotation.call.args[0] as AALiteralExpression).elements.find(x => x.tokens.key.text.toLowerCase() === 'name').location;
-        } else if (isNamespaceStatement(node)) {
-            name = node.getName(ParseMode.BrighterScript);
-            nameLocation = node.nameExpression.location;
-        } else if (isFunctionStatement(node)) {
-            name = node.tokens.name.text;
-            nameLocation = node.tokens.name.location;
+            result = arg0.name;
+        } else {
+            result = node.getName(ParseMode.BrightScript);
         }
-
-        return {
-            name: name,
-            nameLocation: nameLocation,
-            //if we have an annotation object param with a `description` prop, use it. otherwise undefined
-            description: (arg0 as any)?.description?.toString() ?? undefined
-        };
+        return result;
     }
 
-    private findTests(suite: Suite): Test[] {
+    private findTests(suite: Suite) {
         return suite.namespaceStatement.body
             .findChildren<FunctionStatement>(isFunctionStatement)
             .map(func => {
                 const annotation = func.annotations?.find(x => x.name.toLowerCase() === 'test');
-                const info = this.getSuiteOrTestInfo(func);
+
                 return {
-                    key: this.getKey(info.name),
                     functionStatement: func,
                     annotation: annotation,
-                    name: info.name,
-                    nameLocation: info.nameLocation,
-                    description: info.description,
+                    name: this.getNameFromAnnotation(func),
                     functionName: func.getName(ParseMode.BrightScript)
                 }
             })
@@ -440,16 +492,16 @@ class BsBenchPlugin implements CompilerPlugin {
             }));
 
             //wrap the entire body of the function in a for loop
-            const forLoop = Parser.parse('for __bsbench_i = 0 to iterations\nend for').ast.statements[0] as ForStatement;
+            const forLoop = Parser.parse('for __bsbench_i = 0 to iterations - 1\nend for').ast.statements[0] as ForStatement;
             editor.setProperty(forLoop.body, 'statements', test.functionStatement.func.body.statements);
             editor.setProperty(test.functionStatement.func.body, 'statements', [forLoop]);
 
-            //insert new date before the loop
-            const startTimeAssignment = Parser.parse(`__benchmarkStartTime = CreateObject("roDateTime")`).ast.statements[0] as AssignmentStatement;
+            //insert timespan immediately before the loop; Mark() is called automatically on creation
+            const startTimeAssignment = Parser.parse(`__benchmarkTimeSpan = CreateObject("roTimeSpan")`).ast.statements[0] as AssignmentStatement;
             editor.arrayUnshift(test.functionStatement.func.body.statements, startTimeAssignment);
 
-            //insert new date after the loop
-            const endTimeAssignment = Parser.parse(`__benchmarkEndTime = CreateObject("roDateTime")`).ast.statements[0] as AssignmentStatement;
+            //capture elapsed microseconds after the loop
+            const endTimeAssignment = Parser.parse(`__benchmarkElapsedMicroseconds = __benchmarkTimeSpan.TotalMicroseconds()`).ast.statements[0] as AssignmentStatement;
             editor.arrayPush(test.functionStatement.func.body.statements, endTimeAssignment);
 
             //prepend the setup body to the top of the function body
@@ -468,24 +520,57 @@ class BsBenchPlugin implements CompilerPlugin {
                 );
             }
 
+            //suppress unused variable warnings for all locals and parameters in this function.
+            //collect every variable name assigned anywhere in the function body, plus all parameters
+            const assignedNames = new Set<string>();
+            test.functionStatement.func.body.walk(createVisitor({
+                AssignmentStatement: (node) => { assignedNames.add(node.tokens.name.text); },
+                CatchStatement: (node) => {
+                    if (isVariableExpression(node.exceptionVariableExpression)) {
+                        assignedNames.add(node.exceptionVariableExpression.tokens.name.text);
+                    }
+                }
+            }), { walkMode: WalkMode.visitStatements });
+            for (const param of test.functionStatement.func.parameters) {
+                assignedNames.add(param.tokens.name.text);
+            }
+            //remove bsbench-internal vars that don't need suppression
+            assignedNames.delete('__bsbench_i');
+            assignedNames.delete('__benchmarkTimeSpan');
+            assignedNames.delete('__benchmarkElapsedMicroseconds');
+            if (assignedNames.size > 0) {
+                const suppressStatement = Parser.parse(
+                    `__bsbench_suppressVarWarnings = [${[...assignedNames].join(', ')}]`
+                ).ast.statements[0] as AssignmentStatement;
+                editor.arrayPush(test.functionStatement.func.body.statements, suppressStatement);
+            }
+
             //append a statement that returns the test results
             const returnStatement = Parser.parse(`return {
-                startTime: __benchmarkStartTime
-                endTime: __benchmarkEndTime
+                elapsedMicroseconds: __benchmarkElapsedMicroseconds
                 iterations: iterations
-                testKey: "${test.key}"
-                suiteKey: "${suite.key}"
+                name: "${test.name}"
+                suiteName: "${suite.name}"
             }`).ast.statements[0] as ReturnStatement;
             editor.arrayPush(test.functionStatement.func.body.statements, returnStatement);
+        }
+
+        //remove setup/teardown from the output — they've been inlined into each test
+        //and emitting them standalone only produces unused variable warnings
+        const stmts = suite.namespaceStatement.body.statements;
+        if (setupFunction) {
+            const idx = stmts.indexOf(setupFunction);
+            if (idx >= 0) { editor.arraySplice(stmts, idx, 1); }
+        }
+        if (teardownFunction) {
+            const idx = stmts.indexOf(teardownFunction);
+            if (idx >= 0) { editor.arraySplice(stmts, idx, 1); }
         }
     }
 }
 
 interface Suite {
-    key: string;
     name: string;
-    nameLocation: Location;
-    description: string;
     namespaceStatement: NamespaceStatement;
     /**
      * The configuration for this suite
@@ -494,19 +579,28 @@ interface Suite {
         /**
          * Every entry is the name of a local variable, with an array of values (each value is one variant of the benchmark suite)
          */
-        variants: Record<string, any[]>
+        variants: Record<string, Expression[]>;
+        /**
+         * The threads this suite should run on. Defaults to ["main", "render", "task"]
+         */
+        supportedThreads: string[];
+        /**
+         * The SGNode type this suite's component should extend (e.g. "Group"). When set alongside `depth`,
+         * a chain of generated components is created and the suite runs inside the leaf.
+         */
+        componentExtends?: string;
+        /**
+         * How many levels deep the generated component inheritance chain should be.
+         * Requires `componentExtends`. A depth of 4 produces Alpha->Beta->Charlie->Delta,
+         * where the suite runs inside Delta (created via CreateObject("roSGNode", "Delta")).
+         */
+        depth?: number;
+        /**
+         * The name of the leaf component generated for this suite (set during beforeBuildProgram).
+         */
+        generatedComponentName?: string;
     };
     file: BrsFile;
-}
-
-interface Test {
-    key: string;
-    functionStatement: FunctionStatement;
-    annotation: AnnotationExpression;
-    name: string;
-    nameLocation: Location;
-    description: string;
-    functionName: string;
 }
 
 export default () => {

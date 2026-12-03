@@ -1,14 +1,3 @@
-' import "bsbench.bs"
-
-namespace bsbench2
-    sub runSync(options)
-    end sub
-end namespace
-
-sub test2()
-    bsbench2.runSync({})
-end sub
-
 sub main()
     screen = createObject("roSGScreen")
     m.port = createObject("roMessagePort")
@@ -17,18 +6,17 @@ sub main()
     screen.show()
     m.global = screen.getGlobalNode()
 
-    'generate a unqiue ID for this run
-    runID = CreateObject("roDeviceInfo").GetRandomUUID()
+    promises.setMessagePort(m.port)
 
-    bsbench2.runSync({
-        runId: runID
-    } as dynamic)
+    promises.onCatch(bsbench.runAsync(), function(error, ctx) as object
+        print "bsbench FATAL ERROR:"
+        print error
+        return promises.resolve(invalid)
+    end function, {})
 
-    ' bsbench.runSync({
-    '     runId: runID
-    ' } as RunOptions)
-    'small sleep so we can finish printing the results
-    sleep(2000)
+    while true
+        promises.wait2(0, m.port)
+    end while
 end sub
 
 sub runAllTests(iterations = 1)
@@ -1209,37 +1197,6 @@ end sub
 '     end function)
 ' end sub
 
-' sub intTypeCheck()
-'     runTest("type call each time - equality", function(opCount)
-'         text = m.longText
-'         for i = 0 to opCount
-'             result = type(text) = "Integer" or type(text) = "roInt"
-'         end for
-'     end function)
-
-'     runTest("lifted type call - equality", function(opCount)
-'         text = m.longText
-'         for i = 0 to opCount
-'             valueType = type(text)
-'             result = valueType = "Integer" or valueType = "roInt"
-'         end for
-'     end function)
-
-'     runTest("type call each time - instr", function(opCount)
-'         text = m.longText
-'         for i = 0 to opCount
-'             result = instr(1, type(text), "Integer") or type(text) = "roInt"
-'         end for
-'     end function)
-
-'     runTest("lifted type call - instr", function(opCount)
-'         text = m.longText
-'         for i = 0 to opCount
-'             valueType = type(text)
-'             result = instr(1, valueType, "Integer") or valueType = "roInt"
-'         end for
-'     end function)
-' end sub
 
 ' ' Test various ways of running `type` to see which is fastest
 ' sub typePerf()
