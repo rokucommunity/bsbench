@@ -13,7 +13,7 @@ let argv = yargs
     .option('only', { type: 'array', alias: ['grep'], string: true, description: 'Run only suites whose names match one of the given patterns (regex)' })
     .option('threads', { type: 'array', string: true, description: 'Run only the specified thread(s): main, render, task' })
     .option('microseconds', { type: 'boolean', alias: 'microsecond', description: 'Display results in microseconds per operation (µs) instead of ops/sec' })
-    .option('out-dir', { type: 'string', description: 'Folder to write the results file into (same layout as the data branch)', default: 'results' })
+    .option('out-dir', { type: 'string', description: 'Folder to write the results file into (same layout as the bsbench-results repo)', default: 'results' })
     .option('device-key', { type: 'string', description: 'Stable id for this device slot (in CI: the runner hardware label). Defaults to the model number. Env: BSBENCH_DEVICE_KEY' })
     .option('trigger', { type: 'string', description: 'What started this run (nightly, manual, ...)', default: 'manual' })
     .option('idle-timeout', { type: 'number', description: 'Abort (saving partial results) if the device prints nothing for this many minutes', default: 10 })

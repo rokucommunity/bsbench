@@ -1,0 +1,18 @@
+# Keeps GitHub Actions and the website's dependencies current, so the nightly workflow doesn't break when GitHub retires
+# an old action version. Updates arrive as grouped PRs once a month.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ['*']
+  - package-ecosystem: npm
+    directory: /docs
+    schedule:
+      interval: monthly
+    groups:
+      website:
+        patterns: ['*']

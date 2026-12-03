@@ -1,7 +1,7 @@
 /**
  * The on-disk formats for bsbench results.
  *
- * Compatibility rules (see docs/data-format.md):
+ * Compatibility rules (see docs/results-format.md):
  *  - Raw run files and catalogs are append-only. Once written they are never rewritten.
  *  - Additive changes (new optional fields) do NOT bump `schemaVersion`. Readers must ignore unknown fields
  *    and tolerate missing optional ones.

@@ -16,7 +16,7 @@ export interface RunnerOptions {
     threads?: string[];
     microseconds?: boolean;
     /**
-     * Folder to write results into. Uses the same layout as the data branch (`runs/` and `catalog/`).
+     * Folder to write results into. Uses the same layout as the bsbench-results repo (`runs/` and `catalog/`).
      * Defaults to `./results`
      */
     outDir?: string;

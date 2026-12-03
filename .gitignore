@@ -7,3 +7,6 @@ coverage
 .env
 /results
 /.tmp
+/docs/build
+/docs/.docusaurus
+/docs/static/data

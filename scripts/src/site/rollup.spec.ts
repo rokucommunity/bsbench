@@ -1,0 +1,137 @@
+import { expect } from 'chai';
+import * as fs from 'fs';
+import * as path from 'path';
+import { DataStore } from '../data/DataStore';
+import { Catalog, computeCatalogHash, getRunFilePath, RunFile } from '../results/schema';
+import { buildYear, downsampleWeekly, getCachedYears, publishSiteData, TrendPoint, updateYearCaches } from './rollup';
+
+const tempDir = path.join(__dirname, '../../../.tmp/rollup-spec');
+const dataDir = path.join(tempDir, 'data');
+const outDir = path.join(tempDir, 'out');
+
+function makeCatalog(): Catalog {
+    const catalog: Catalog = {
+        kind: 'bsbench-catalog',
+        schemaVersion: 1,
+        hash: undefined,
+        suites: [{
+            key: 'math', name: 'Math', aliases: [], runtime: 'brightscript', file: 'src/Math.bs', threads: ['main'],
+            variants: [{ key: '', name: '', values: {} }],
+            tests: [{ key: 'add', name: 'add', aliases: ['plus'], code: 'x = x + 1', codeHash: 'aaaaaaaaaaaa' }]
+        }]
+    };
+    catalog.hash = computeCatalogHash(catalog);
+    return catalog;
+}
+
+let counter = 0;
+function writeRun(catalog: Catalog, startedAt: string, unit: string, model: string, version: string, usPerOp: number, testKey = 'add') {
+    counter++;
+    const run: RunFile = {
+        kind: 'bsbench-run', schemaVersion: 1, runId: `${String(counter).padStart(8, '0')}-x`, status: 'complete',
+        startedAt, finishedAt: startedAt, trigger: 'nightly',
+        harness: { commit: 'abc', measurementVersion: 1 },
+        device: { key: unit, modelNumber: model, modelName: 'Ultra' },
+        firmware: { version, build: '100' },
+        runtimes: {}, catalogHash: catalog.hash,
+        benchmarks: [{ suite: 'math', name: 'Math', tests: [{ key: testKey, name: testKey, codeHash: 'aaaaaaaaaaaa' }], variants: [{ key: '', name: '' }] }],
+        results: [{ suite: 'math', test: testKey, variant: '', thread: 'main', runtime: 'brightscript', usPerOp, samples: [[100, usPerOp * 100], [100, usPerOp * 100]] }],
+        errors: []
+    };
+    const file = path.join(dataDir, getRunFilePath(run));
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, JSON.stringify(run));
+}
+
+function readJson(file: string) {
+    return JSON.parse(fs.readFileSync(path.join(outDir, file)).toString());
+}
+
+describe('rollup', () => {
+    let catalog: Catalog;
+    beforeEach(() => {
+        fs.rmSync(tempDir, { recursive: true, force: true });
+        catalog = makeCatalog();
+        fs.mkdirSync(path.join(dataDir, 'catalog'), { recursive: true });
+        fs.writeFileSync(path.join(dataDir, 'catalog', `${catalog.hash}.json`), JSON.stringify(catalog));
+    });
+    afterEach(() => {
+        fs.rmSync(tempDir, { recursive: true, force: true });
+    });
+
+    it('builds one series per unit and applies renames', () => {
+        writeRun(catalog, '2026-01-01T07:00:00.000Z', 'roku-4900x-os15', '4900X', '15.1.2', 2, 'plus');
+        writeRun(catalog, '2026-01-02T07:00:00.000Z', 'roku-4900x-os15', '4900X', '15.1.2', 2.2);
+        writeRun(catalog, '2026-01-01T07:00:00.000Z', 'roku-4900x-os16', '4900X', '16.1.4', 1);
+        const rollup = buildYear(new DataStore(dataDir).load(), 2026);
+        const suite = rollup.suites.get('math');
+        expect(suite.series.map(s => [s.test, s.unit, s.points.length])).to.eql([
+            ['add', 'roku-4900x-os15', 2],
+            ['add', 'roku-4900x-os16', 1]
+        ]);
+        expect(suite.firmwares).to.eql(['15.1.2.100', '16.1.4.100']);
+        expect(rollup.runs).to.have.length(3);
+    });
+
+    it('caches finished years only, and the current year always comes from raw runs', () => {
+        writeRun(catalog, '2025-06-01T07:00:00.000Z', 'u', '4850X', '15.0.0', 5);
+        writeRun(catalog, '2026-06-01T07:00:00.000Z', 'u', '4850X', '16.0.0', 4);
+        const store = new DataStore(dataDir).load();
+        expect(updateYearCaches(store, 'missing', 2026)).to.eql([2025]);
+        expect(getCachedYears(dataDir)).to.eql([2025]);
+        //already cached
+        expect(updateYearCaches(new DataStore(dataDir).load(), 'missing', 2026)).to.eql([]);
+
+        //simulate the nightly job's sparse checkout: 2025's raw runs aren't there, only its cache
+        fs.rmSync(path.join(dataDir, 'runs', '2025'), { recursive: true });
+        writeRun(catalog, '2026-06-02T07:00:00.000Z', 'u', '4850X', '16.0.0', 3);
+        publishSiteData({ dataDir, outDir, currentYear: 2026, log: () => { } });
+
+        const index = readJson('index.json');
+        expect(index.years).to.eql([2025, 2026]);
+        expect(index.runCount).to.equal(3);
+        expect(readJson('suites/math/trend-2025.json').series[0].points).to.have.length(1);
+        expect(readJson('suites/math/trend-2026.json').series[0].points).to.have.length(2);
+        expect(readJson('runs-2025.json').runs).to.have.length(1);
+    });
+
+    it('summarizes medians per model and firmware, merging units', () => {
+        writeRun(catalog, '2026-01-01T07:00:00.000Z', 'roku-4900x-os15', '4900X', '15.1.2', 2);
+        writeRun(catalog, '2026-01-02T07:00:00.000Z', 'roku-4900x-os15', '4900X', '15.1.2', 4);
+        writeRun(catalog, '2026-01-03T07:00:00.000Z', 'roku-4900x-os15', '4900X', '15.1.2', 3);
+        writeRun(catalog, '2026-01-01T07:00:00.000Z', 'roku-4900x-os16', '4900X', '16.1.4', 1);
+        publishSiteData({ dataDir, outDir, currentYear: 2026, log: () => { } });
+        const summary = readJson('suites/math/summary.json');
+        const byFirmware = Object.fromEntries(summary.groups.map(g => [g[5], { median: g[6], count: g[9], units: g[12] }]));
+        expect(byFirmware['15.1.2.100']).to.eql({ median: 3, count: 3, units: ['roku-4900x-os15'] });
+        expect(byFirmware['16.1.4.100']).to.eql({ median: 1, count: 1, units: ['roku-4900x-os16'] });
+
+        const index = readJson('index.json');
+        expect(index.models.map(m => [m.modelNumber, m.units])).to.eql([['4900X', ['roku-4900x-os15', 'roku-4900x-os16']]]);
+        expect(index.suites[0]).to.include({ key: 'math', testCount: 1 });
+    });
+
+    it('publishes older years at weekly resolution', () => {
+        for (let day = 1; day <= 14; day++) {
+            writeRun(catalog, `2024-01-${String(day).padStart(2, '0')}T07:00:00.000Z`, 'u', '4850X', '14.0.0', day);
+        }
+        writeRun(catalog, '2026-01-01T07:00:00.000Z', 'u', '4850X', '16.0.0', 1);
+        publishSiteData({ dataDir, outDir, currentYear: 2026, log: () => { } });
+        const old = readJson('suites/math/trend-2024.json');
+        expect(old.resolution).to.equal('weekly');
+        //jan 1 2024 is a monday: two full weeks
+        expect(old.series[0].points.map(p => p[1])).to.eql([4, 11]);
+        expect(readJson('suites/math/trend-2026.json').resolution).to.equal('daily');
+    });
+
+    it('downsamples by monday-start weeks', () => {
+        const day = (d: number) => Date.UTC(2026, 0, d) / 1000;
+        //jan 5 2026 is a monday
+        const points: TrendPoint[] = [[day(4), 10, 1, 0, 0], [day(5), 1, 1, 0, 0], [day(6), 3, 1, 1, 0], [day(11), 2, 1, 1, 0], [day(12), 7, 1, 1, 0]];
+        expect(downsampleWeekly(points)).to.eql([
+            [day(29 - 31), 10, 1, 0, 0],
+            [day(5), 2, 1, 1, 0],
+            [day(12), 7, 1, 1, 0]
+        ]);
+    });
+});

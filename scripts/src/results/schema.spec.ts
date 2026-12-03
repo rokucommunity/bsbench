@@ -53,7 +53,7 @@ describe('schema', () => {
 
     describe('backwards compatibility', () => {
         //Every historical schema version gets a frozen fixture in ./fixtures. Never edit or delete these:
-        //they prove that files already stored on the data branch still load.
+        //they prove that files already stored in bsbench-results still load.
         const fixtureDir = path.join(__dirname, 'fixtures');
         const fixtures = fs.readdirSync(fixtureDir).filter(x => x.endsWith('.json'));
 

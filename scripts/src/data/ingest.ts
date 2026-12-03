@@ -145,7 +145,7 @@ function walk(dir: string): string[] {
 
 if (require.main === module) {
     const argv = yargs
-        .option('data-dir', { type: 'string', demandOption: true, description: 'The data folder to merge into (a checkout of the data branch)' })
+        .option('data-dir', { type: 'string', demandOption: true, description: 'The data folder to merge into (a checkout of bsbench-results)' })
         .option('from', { type: 'array', string: true, demandOption: true, description: 'Folder(s) or file(s) containing new results' })
         .option('policy', { choices: ['always', 'changed'] as const, default: 'always' as const, description: 'Whether to store runs where nothing changed' })
         .option('heartbeat-days', { type: 'number', default: 7, description: 'With --policy changed, still store an unchanged run if the last one is older than this' })

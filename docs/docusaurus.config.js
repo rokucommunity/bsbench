@@ -1,0 +1,132 @@
+// @ts-check
+import { themes as prismThemes } from 'prism-react-renderer';
+import { docsDir, strictLinks, siteUrl, baseUrl, editBranch, repoUrl, resultsRepoUrl } from './config.mjs';
+import remarkGithubAlerts from './remark-github-alerts.mjs';
+
+const title = 'bsbench';
+
+/**
+ * See scripts/site.mjs for how the site gets built and served.
+ * @type {import('@docusaurus/types').Config}
+ */
+const config = {
+    title: title,
+    tagline: 'Benchmarks for BrightScript and SceneGraph on real Roku hardware',
+    favicon: 'img/logo.svg',
+    url: siteUrl,
+    baseUrl: baseUrl,
+    trailingSlash: false,
+
+    organizationName: 'rokucommunity',
+    projectName: 'bsbench',
+
+    onBrokenLinks: strictLinks ? 'throw' : 'warn',
+    onBrokenAnchors: 'warn',
+
+    markdown: {
+        //treat .md files as plain CommonMark (not MDX) so regular README-style markdown just works
+        format: 'detect',
+        hooks: {
+            onBrokenMarkdownLinks: strictLinks ? 'throw' : 'warn'
+        }
+    },
+
+    //values the results pages need at runtime
+    customFields: {
+        repoUrl: repoUrl,
+        resultsRepoUrl: resultsRepoUrl
+    },
+
+    presets: [
+        [
+            'classic',
+            /** @type {import('@docusaurus/preset-classic').Options} */
+            ({
+                docs: {
+                    path: docsDir,
+                    routeBasePath: '/docs',
+                    //the docs folder is also the site tooling's folder, so skip everything that isn't a page
+                    exclude: ['**/_*.{js,jsx,ts,tsx,md,mdx}', '**/_*/**', 'README.md', 'src/**', 'static/**', 'scripts/**', 'node_modules/**', 'build/**', '.docusaurus/**'],
+                    sidebarPath: './sidebars.js',
+                    //must run before docusaurus' own admonitions plugin, which turns the result into admonitions
+                    beforeDefaultRemarkPlugins: [remarkGithubAlerts],
+                    editUrl: ({ docPath }) => `${repoUrl}/edit/${editBranch}/docs/${docPath}`
+                },
+                blog: false,
+                //the landing page and the results pages (src/pages)
+                pages: {},
+                theme: {
+                    customCss: './src/css/custom.css'
+                }
+            })
+        ]
+    ],
+
+    themeConfig:
+        /** @type {import('@docusaurus/preset-classic').ThemeConfig} */
+        ({
+            metadata: [
+                { name: 'description', content: 'bsbench measures the speed of BrightScript and SceneGraph patterns nightly on real Roku devices, across Roku OS versions.' }
+            ],
+            colorMode: {
+                defaultMode: 'light',
+                respectPrefersColorScheme: true
+            },
+            docs: {
+                sidebar: {
+                    hideable: true
+                }
+            },
+            navbar: {
+                title: title,
+                logo: { alt: title, src: 'img/logo.svg' },
+                //white text on the purple bar in both color modes (the color itself is set in custom.css)
+                style: 'dark',
+                items: [
+                    { to: '/results', label: 'Results', position: 'left' },
+                    { to: '/results/devices', label: 'Devices', position: 'left' },
+                    { to: '/results/runs', label: 'Runs', position: 'left' },
+                    { to: '/docs', label: 'Docs', position: 'left', activeBasePath: '/docs' },
+                    { href: repoUrl, label: 'GitHub', position: 'right' }
+                ]
+            },
+            footer: {
+                style: 'dark',
+                links: [
+                    {
+                        title: 'bsbench',
+                        items: [
+                            { label: 'Results', to: '/results' },
+                            { label: 'Running benchmarks', to: '/docs/running' },
+                            { label: 'Writing benchmarks', to: '/docs/writing-benchmarks' }
+                        ]
+                    },
+                    {
+                        title: 'Community',
+                        items: [
+                            { label: 'RokuCommunity', href: 'https://rokucommunity.github.io' },
+                            { label: 'Issues', href: `${repoUrl}/issues` },
+                            { label: 'Roku Developers Slack', href: 'https://join.slack.com/t/rokudevelopers/shared_invite/zt-4vw7rg6v-NH46oY7hTktpRIBM_zGvwA' }
+                        ]
+                    },
+                    {
+                        title: 'More',
+                        items: [
+                            { label: 'GitHub', href: repoUrl },
+                            { label: 'Raw results', href: resultsRepoUrl },
+                            { label: 'Edit these docs', href: `${repoUrl}/tree/${editBranch}/docs` }
+                        ]
+                    }
+                ],
+                copyright: `Copyright © ${new Date().getFullYear()} RokuCommunity. Built with Docusaurus.`
+            },
+            prism: {
+                theme: prismThemes.vsLight,
+                darkTheme: prismThemes.vsDark,
+                //BrightScript is close enough to Visual Basic for highlighting
+                additionalLanguages: ['visual-basic', 'powershell', 'bash', 'json']
+            }
+        })
+};
+
+export default config;

@@ -11,8 +11,10 @@
     "build-complib": "roku-deploy zip --stagingDir ./complib --outDir ./dist/componentLibraries --outFile complib.zip",
     "test": "mocha",
     "data:ingest": "ts-node scripts/src/data/ingest.ts",
-    "site:build": "ts-node scripts/src/site/buildSite.ts",
-    "site:serve": "ts-node scripts/src/site/serve.ts"
+    "data:rollup": "ts-node scripts/src/site/rollup.ts cache",
+    "site:data": "ts-node scripts/src/site/rollup.ts publish",
+    "docs": "npm install --prefix docs && npm run start --prefix docs",
+    "build-docs": "npm install --prefix docs && npm run build --prefix docs"
   },
   "mocha": {
     "spec": "scripts/src/**/*.spec.ts",

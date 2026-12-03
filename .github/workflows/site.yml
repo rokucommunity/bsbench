@@ -1,19 +1,21 @@
 name: site
 
-# Rebuild the results website when the site code changes on master (data comes from the `data` branch).
+# Redeploy the website (docs + results) when the docs or site code change on master. Results data comes from
+# rokucommunity/bsbench-results (read-only here, it's public). The nightly workflow also deploys after every run.
 on:
   push:
     branches:
       - master
     paths:
-      - 'site/**'
+      - 'docs/**'
       - 'scripts/src/site/**'
       - 'scripts/src/data/**'
       - 'scripts/src/results/**'
+      - 'scripts/ci/**'
   workflow_dispatch:
 
 concurrency:
-  group: pages
+  group: site
   cancel-in-progress: true
 
 jobs:
@@ -27,18 +29,27 @@ jobs:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
-          ref: data
-          path: data-branch
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '18.20.4'
+          node-version: '22'
       - run: npm ci --ignore-scripts
-      - run: npm run site:build -- --data-dir data-branch/data --out-dir out/site
-      - uses: actions/upload-pages-artifact@v3
+      - name: Check out bsbench-results (partial, read-only)
+        uses: actions/checkout@v7
         with:
-          path: out/site
+          repository: rokucommunity/bsbench-results
+          path: results-repo
+          filter: blob:none
+          sparse-checkout: |
+            catalog
+            rollups
+      - run: bash scripts/ci/sparse-results.sh results-repo
+      - name: Build the website
+        run: |
+          npm run site:data -- --data-dir results-repo
+          npm run build-docs
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: docs/build
       - id: deploy
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5

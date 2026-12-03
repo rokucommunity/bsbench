@@ -1,14 +1,15 @@
 name: nightly-benchmarks
 
-# Runs the full benchmark suite on every device in the pool, stores the results on the `data` branch,
-# and publishes the results website to GitHub Pages.
+# Runs the full benchmark suite on every device in the pool, stores the raw results in rokucommunity/bsbench-results,
+# and publishes the website (docs + results) to GitHub Pages.
 #
 # Setup (one time):
 #  - Repo variable BSBENCH_DEVICES: JSON array of runner labels, one per physical device, e.g.
 #      ["roku-4850x", "roku-4900x-os15", "roku-4900x-os16", "roku-tv-c000x"]
+#    Each label must match exactly one self-hosted runner that exposes ROKU_HOST and ROKU_PASSWORD for its Roku.
 #    Several units may share a model (e.g. one locked to each Roku OS version); the site groups them by model.
-#    Each label must match exactly one self-hosted runner, which exposes ROKU_HOST and ROKU_PASSWORD for its Roku
-#    (the same convention the other rokucommunity on-device workflows use).
+#  - Secret BSBENCH_RESULTS_DEPLOY_KEY: the private half of a deploy key with write access on bsbench-results
+#    (deploy keys never expire and can only touch that one repo).
 #  - Settings > Pages > Source: "GitHub Actions"
 
 on:
@@ -24,12 +25,16 @@ on:
         description: 'Only run suites matching this regex (filtered runs are stored but flagged)'
         required: false
       store:
-        description: 'Store the results on the data branch'
+        description: 'Store the results in bsbench-results'
         type: boolean
         default: true
+      rebuild:
+        description: 'Rebuild every year of rolled-up data from raw runs (normally done on the 1st of each month)'
+        type: boolean
+        default: false
 
 env:
-  NODE_VERSION: '18.20.4'
+  NODE_VERSION: '22'
 
 concurrency:
   group: nightly-benchmarks
@@ -46,8 +51,8 @@ jobs:
     # the full suite takes roughly 3 hours per device
     timeout-minutes: 600
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: ${{ env.NODE_VERSION }}
       - run: npm ci
@@ -60,7 +65,7 @@ jobs:
           --trigger "${{ github.event_name == 'schedule' && 'nightly' || 'manual' }}"
           --out-dir results
           ${{ inputs.only && format('--only "{0}"', inputs.only) || '' }}
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: results-${{ matrix.device }}
@@ -74,47 +79,71 @@ jobs:
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     permissions:
-      contents: write
+      contents: read
       pages: write
       id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v4
-      - name: Checkout data branch
-        uses: actions/checkout@v4
-        with:
-          ref: data
-          path: data-branch
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: ${{ env.NODE_VERSION }}
       - run: npm ci --ignore-scripts
-      - uses: actions/download-artifact@v4
+
+      - name: Check out bsbench-results (partial)
+        uses: actions/checkout@v7
+        with:
+          repository: rokucommunity/bsbench-results
+          path: results-repo
+          ssh-key: ${{ secrets.BSBENCH_RESULTS_DEPLOY_KEY }}
+          # history without file contents; only the folders below are downloaded
+          filter: blob:none
+          sparse-checkout: |
+            catalog
+            rollups
+      - id: rebuild
+        # a full rebuild of every year's rolled-up data on the 1st of each month (or on request), so renames added
+        # later also apply to old years and any cache mistake heals itself
+        run: |
+          if [ "${{ inputs.rebuild }}" = "true" ] || { [ "${{ github.event_name }}" = "schedule" ] && [ "$(date -u +%d)" = "01" ]; }; then
+            echo "all=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "all=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Widen the checkout to the years this build needs
+        run: bash scripts/ci/sparse-results.sh results-repo ${{ steps.rebuild.outputs.all == 'true' && '--all' || '' }}
+
+      - uses: actions/download-artifact@v8
         with:
           pattern: results-*
           path: incoming
       - name: Ingest results
         if: ${{ github.event_name == 'schedule' || inputs.store }}
-        run: npm run data:ingest -- --data-dir data-branch/data --from incoming
-      - name: Commit results to the data branch
+        run: npm run data:ingest -- --data-dir results-repo --from incoming
+      - name: Update rolled-up data for finished years
+        run: npm run data:rollup -- --data-dir results-repo ${{ steps.rebuild.outputs.all == 'true' && '--all' || '--closed-years' }}
+      - name: Commit to bsbench-results
         if: ${{ github.event_name == 'schedule' || inputs.store }}
-        working-directory: data-branch
+        working-directory: results-repo
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data
+          git add --sparse -A
           if git diff --cached --quiet; then
-            echo "No new results"
+            echo "Nothing new to store"
           else
             git commit -m "Benchmark results $(date -u +%Y-%m-%d)"
-            git push origin data
+            git push origin HEAD
           fi
-      - name: Build site
-        run: npm run site:build -- --data-dir data-branch/data --out-dir out/site
-      - uses: actions/upload-pages-artifact@v3
+
+      - name: Build the website
+        run: |
+          npm run site:data -- --data-dir results-repo
+          npm run build-docs
+      - uses: actions/upload-pages-artifact@v5
         with:
-          path: out/site
+          path: docs/build
       - id: deploy
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
