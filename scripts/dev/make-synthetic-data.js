@@ -59,14 +59,32 @@ const benchmarks = catalog.suites.map(s => ({
     variants: s.variants.map(v => ({ key: v.key, name: v.name }))
 }));
 
-//fake device pool. speed: relative to the 4850X. firmwares: [version, build, how much faster overall than the first]
+//fake device pool. speed: relative to the 4850X. firmwares: [version, build]. Roku OS updates don't speed everything up:
+//see `osChange` below
 const devices = [
-    { key: 'roku-4850x', modelNumber: '4850X', modelName: 'Ultra', speed: 1, days: 730, everyDays: 3, firmwares: [['15.1.2', '4120', 1], ['16.0.1', '1050', 1.04], ['16.1.4', '1210', 1.07]] },
-    { key: 'roku-4900x-os15', modelNumber: '4900X', modelName: 'Ultra', speed: 1.18, days: 120, everyDays: 1, firmwares: [['15.1.2', '4120', 1]] },
-    { key: 'roku-4900x-os16', modelNumber: '4900X', modelName: 'Ultra', speed: 1.18, days: 120, everyDays: 1, firmwares: [['16.0.1', '1050', 1.05], ['16.1.4', '1210', 1.09]] },
-    { key: 'roku-3941x', modelNumber: '3941X', modelName: 'Express 4K', speed: 0.55, days: 200, everyDays: 2, firmwares: [['15.1.2', '4120', 1], ['16.1.4', '1210', 1.06]] },
-    { key: 'roku-d000x', modelNumber: 'D000X', modelName: 'Roku TV', speed: 0.7, isTv: true, days: 90, everyDays: 1, firmwares: [['16.1.4', '1210', 1]] }
+    { key: 'roku-4850x', modelNumber: '4850X', modelName: 'Ultra', speed: 1, days: 730, everyDays: 3, firmwares: [['15.1.2', '4120'], ['16.0.1', '1050'], ['16.1.4', '1210']] },
+    { key: 'roku-4900x-os15', modelNumber: '4900X', modelName: 'Ultra', speed: 1.18, days: 120, everyDays: 1, firmwares: [['15.1.2', '4120']] },
+    { key: 'roku-4900x-os16', modelNumber: '4900X', modelName: 'Ultra', speed: 1.18, days: 120, everyDays: 1, firmwares: [['16.0.1', '1050'], ['16.1.4', '1210']] },
+    { key: 'roku-3941x', modelNumber: '3941X', modelName: 'Express 4K', speed: 0.55, days: 200, everyDays: 2, firmwares: [['15.1.2', '4120'], ['16.1.4', '1210']] },
+    { key: 'roku-d000x', modelNumber: 'D000X', modelName: 'Roku TV', speed: 0.7, isTv: true, days: 90, everyDays: 1, firmwares: [['16.1.4', '1210']] }
 ];
+
+/**
+ * How much faster a test is on a Roku OS build than on 15.1.2, the oldest build here. Like real updates, most builds
+ * leave almost every test where it was: each build changes about 6% of tests (25% slower to 35% faster) and nudges the rest
+ * by well under 1%. Changes carry forward to later builds. Keyed by version (not device), so every device on a build agrees.
+ */
+const osVersions = ['15.1.2', '16.0.1', '16.1.4'];
+function osChange(s, version) {
+    let change = 1;
+    for (const v of osVersions.slice(1, osVersions.indexOf(version) + 1)) {
+        const id = [s.suite, s.test, s.variant, v].join('|');
+        change *= hash01(id + 'changed') < 0.06
+            ? 0.75 + hash01(id + 'amount') * 0.6
+            : 1 + (hash01(id + 'nudge') - 0.5) * 0.01;
+    }
+    return change;
+}
 
 const end = Date.UTC(2026, 11, 2, 7, 0, 0);
 let count = 0;
@@ -75,12 +93,11 @@ for (const device of devices) {
         const at = new Date(end - day * 86400000);
         const progress = 1 - day / device.days;
         const fwIndex = Math.min(device.firmwares.length - 1, Math.floor(progress * device.firmwares.length));
-        const [version, build, fwSpeed] = device.firmwares[fwIndex];
+        const [version, build] = device.firmwares[fwIndex];
         const runId = `synthetic-${String(++count).padStart(6, '0')}`;
         const results = shape.map(s => {
-            //each test reacts to each OS build differently (some get slower), plus nightly noise
-            const testShift = fwIndex === 0 ? 1 : 1 + (hash01(s.suite + s.test + s.variant + fwIndex) - 0.35) * 0.3;
-            const us = s.base / (device.speed * fwSpeed * testShift) * (1 + (Math.random() - 0.5) * 0.04);
+            //nightly noise of about ±2%, and whatever this test's Roku OS builds changed
+            const us = s.base / (device.speed * osChange(s, version)) * (1 + (Math.random() - 0.5) * 0.04);
             const iterations = Math.max(1, Math.round(500000 / us));
             const samples = Array.from({ length: 5 }, () => [iterations, Math.round(us * iterations * (1 + (Math.random() - 0.5) * 0.02))]);
             return { suite: s.suite, test: s.test, variant: s.variant, thread: s.thread, runtime: 'brightscript', usPerOp: Number(us.toPrecision(6)), samples };

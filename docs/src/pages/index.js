@@ -102,7 +102,13 @@ function SpeedIndex({ index, overview }) {
                 interaction: { mode: 'nearest', intersect: false },
                 scales: {
                     x: { type: 'linear', ticks: { callback: (v) => formatDate(v), maxTicksLimit: 8 } },
-                    y: { title: { display: true, text: '% faster than first Roku OS build' }, ticks: { callback: (v) => `${v > 0 ? '+' : ''}${Math.round(v)}%` } }
+                    //at least ±5%, so normal sub-1% drift between builds looks as small as it is instead of filling the chart
+                    y: {
+                        suggestedMin: -5,
+                        suggestedMax: 5,
+                        title: { display: true, text: '% faster than first Roku OS build' },
+                        ticks: { callback: (v) => `${v > 0 ? '+' : ''}${Number.isInteger(v) ? v : v.toFixed(1)}%` }
+                    }
                 },
                 plugins: {
                     tooltip: {
