@@ -11,7 +11,7 @@ import {
     useIndex, useData, useQuery, median, toMetric, metricLabel, formatNumber, formatDate, compareFirmware,
     firmwareLabel, modelLabel, color, UNIT_DASHES, orderThreads
 } from '../../components/results/data';
-import { ResultsLayout, Panel, Select, Segmented, Badge, DataState } from '../../components/results/ui';
+import { ResultsLayout, Panel, Select, Segmented, Badge, DataState, HighlightedCode } from '../../components/results/ui';
 import ChartCanvas from '../../components/results/ChartCanvas';
 
 //summary.groups columns (see publishSiteData in scripts/src/site/rollup.ts)
@@ -211,7 +211,7 @@ function ResultsTable({ summary, modelGroups, fw, threads, runtimes, variants, v
         }
         return next;
     });
-    const testCode = (testKey) => summary.tests.find(t => t.key === testKey)?.code;
+    const testOf = (testKey) => summary.tests.find(t => t.key === testKey);
 
     return (
         <Panel title={`Results on ${modelLabel(index, model)}, Roku OS ${firmwareLabel(fw)}`}
@@ -261,7 +261,7 @@ function ResultsTable({ summary, modelGroups, fw, threads, runtimes, variants, v
                                 {isOpen && (
                                     <tr className="results-code-row">
                                         <td colSpan={columns.length + 2}>
-                                            <pre>{testCode(row.test) ?? '(code not available)'}</pre>
+                                            <HighlightedCode code={testOf(row.test)?.code} html={testOf(row.test)?.codeHtml} />
                                         </td>
                                     </tr>
                                 )}
@@ -434,14 +434,14 @@ function CodePanel({ summary }) {
             <details>
                 <summary>Benchmark code</summary>
                 <p className="results-muted results-small">Each test body runs inside a timed loop. Setup and teardown run once per sample, outside the timer.</p>
-                {summary.setupCode && <><div className="results-muted results-small">setup (not timed)</div><pre>{summary.setupCode}</pre></>}
+                {summary.setupCode && <><div className="results-muted results-small">setup (not timed)</div><HighlightedCode code={summary.setupCode} html={summary.setupHtml} /></>}
                 {summary.tests.map(test => (
                     <div key={test.key}>
                         <div className="results-small"><strong>{test.name}</strong>{test.description && <span className="results-muted"> · {test.description}</span>}</div>
-                        <pre>{test.code ?? '(code not available)'}</pre>
+                        <HighlightedCode code={test.code} html={test.codeHtml} />
                     </div>
                 ))}
-                {summary.teardownCode && <><div className="results-muted results-small">teardown (not timed)</div><pre>{summary.teardownCode}</pre></>}
+                {summary.teardownCode && <><div className="results-muted results-small">teardown (not timed)</div><HighlightedCode code={summary.teardownCode} html={summary.teardownHtml} /></>}
                 {summary.variants.some(v => v.key) && <><div className="results-muted results-small">variants</div><pre>{summary.variants.filter(v => v.key).map(v => v.key).join('\n')}</pre></>}
             </details>
         </Panel>

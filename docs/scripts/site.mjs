@@ -7,11 +7,15 @@
  *
  * The results pages read rolled-up data from docs/static/data, which `npm run site:data` (in the repo root) generates
  * from a results folder. Without it, the results pages say there's no data yet.
+ *
+ * Before building, this downloads the latest BrightScript grammar and highlights the benchmark code in that data (see
+ * code-highlighting.mjs), so it looks the same as the code blocks in the docs.
  */
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { websiteDir, siteDataDir } from '../config.mjs';
+import { websiteDir, siteDataDir, repoDir } from '../config.mjs';
+import { grammarPath, fallbackGrammarPath, highlightCode } from '../code-highlighting.mjs';
 
 const buildDir = path.join(websiteDir, 'build');
 const docusaurusBin = path.join(websiteDir, 'node_modules', '@docusaurus', 'core', 'bin', 'docusaurus.mjs');
@@ -26,6 +30,69 @@ function docusaurus(args) {
     }
 }
 
+/**
+ * Download the latest BrightScript TextMate grammar from the vscode extension, so code is highlighted exactly like VS Code does.
+ * Falls back to the copy committed in grammars/ if the download fails (same as the brighterscript docs site)
+ */
+async function downloadGrammar() {
+    const url = 'https://raw.githubusercontent.com/rokucommunity/vscode-brightscript-language/master/syntaxes/brightscript.tmLanguage.json';
+    try {
+        const response = await fetch(url);
+        if (!response.ok) {
+            throw new Error(`HTTP ${response.status}`);
+        }
+        const grammar = await response.text();
+        //make sure we actually got a grammar before overwriting the last good copy
+        JSON.parse(grammar);
+        fs.mkdirSync(path.dirname(grammarPath), { recursive: true });
+        fs.writeFileSync(grammarPath, grammar);
+        console.log(`[site] downloaded brightscript grammar from ${url}`);
+    } catch (e) {
+        console.warn(`[site] WARNING: failed to download the brightscript grammar (${e.message}). Using the committed copy in ${path.relative(repoDir, fallbackGrammarPath)}`);
+        fs.mkdirSync(path.dirname(grammarPath), { recursive: true });
+        fs.copyFileSync(fallbackGrammarPath, grammarPath);
+    }
+}
+
+/**
+ * Add highlighted html for the benchmark code in each suite's summary.json (setupHtml, teardownHtml, tests[].codeHtml).
+ * Done here rather than in the browser so visitors don't have to download shiki
+ */
+async function highlightSiteData() {
+    const suitesDir = path.join(siteDataDir, 'suites');
+    if (!fs.existsSync(suitesDir)) {
+        return;
+    }
+    let count = 0;
+    for (const key of fs.readdirSync(suitesDir)) {
+        const file = path.join(suitesDir, key, 'summary.json');
+        if (!fs.existsSync(file)) {
+            continue;
+        }
+        const summary = JSON.parse(fs.readFileSync(file, 'utf8'));
+        if (summary.highlighted) {
+            continue;
+        }
+        if (summary.setupCode) {
+            summary.setupHtml = await highlightCode(summary.setupCode);
+        }
+        if (summary.teardownCode) {
+            summary.teardownHtml = await highlightCode(summary.teardownCode);
+        }
+        for (const test of summary.tests ?? []) {
+            if (test.code) {
+                test.codeHtml = await highlightCode(test.code);
+            }
+        }
+        summary.highlighted = true;
+        fs.writeFileSync(file, JSON.stringify(summary));
+        count++;
+    }
+    if (count) {
+        console.log(`[site] highlighted the benchmark code for ${count} suite(s)`);
+    }
+}
+
 function warnIfNoData() {
     if (!fs.existsSync(path.join(siteDataDir, 'index.json'))) {
         console.warn(`[site] WARNING: no results data in ${siteDataDir}. The results pages will be empty. Run \`npm run site:data\` in the repo root first.`);
@@ -34,6 +101,10 @@ function warnIfNoData() {
 
 const [command, ...rest] = process.argv.slice(2);
 try {
+    if (command === 'start' || command === 'build') {
+        await downloadGrammar();
+        await highlightSiteData();
+    }
     if (command === 'start') {
         warnIfNoData();
         docusaurus(['start', ...rest]);

@@ -128,6 +128,110 @@ code {
     box-shadow: none;
 }
 
+/* code blocks highlighted by shiki (see code-highlighting.mjs and src/components/ShikiCodeBlock.js) */
+.shiki-code-block {
+    margin-bottom: var(--ifm-leading);
+}
+
+.shiki-code-block pre {
+    margin: 0;
+    padding: var(--ifm-pre-padding);
+    border: 1px solid var(--ifm-color-emphasis-200);
+    border-radius: var(--ifm-code-border-radius);
+    font-size: var(--ifm-code-font-size);
+    line-height: var(--ifm-pre-line-height);
+}
+
+.shiki-code-block pre code {
+    padding: 0;
+    background: none;
+    font-size: inherit;
+}
+
+.shiki-code-block__body {
+    position: relative;
+}
+
+/* title="..." */
+.shiki-code-block__title {
+    padding: 0.5rem var(--ifm-pre-padding);
+    border: 1px solid var(--ifm-color-emphasis-200);
+    border-bottom: none;
+    border-radius: var(--ifm-code-border-radius) var(--ifm-code-border-radius) 0 0;
+    background: var(--ifm-color-emphasis-100);
+    font-family: var(--ifm-font-family-monospace);
+    font-size: var(--ifm-code-font-size);
+    font-weight: 600;
+}
+
+.shiki-code-block--titled pre {
+    border-top-left-radius: 0;
+    border-top-right-radius: 0;
+}
+
+/* highlighted lines ({2,4-6} or a `[!code highlight]` comment) stretch the full width of the block */
+.shiki .line.highlighted {
+    display: inline-block;
+    width: calc(100% + 2 * var(--ifm-pre-padding));
+    margin: 0 calc(-1 * var(--ifm-pre-padding));
+    padding: 0 var(--ifm-pre-padding);
+    background-color: var(--docusaurus-highlighted-code-line-bg) !important;
+    box-shadow: inset 3px 0 0 var(--ifm-color-primary);
+}
+
+/* showLineNumbers */
+.shiki.line-numbers code {
+    counter-reset: line;
+}
+
+.shiki.line-numbers .line::before {
+    counter-increment: line;
+    content: counter(line);
+    display: inline-block;
+    width: 1.5rem;
+    margin-right: 1.25rem;
+    text-align: right;
+    color: var(--ifm-color-emphasis-500) !important;
+    user-select: none;
+}
+
+/* dark mode uses the `--shiki-dark*` colors shiki puts on every token */
+[data-theme='dark'] .shiki,
+[data-theme='dark'] .shiki span {
+    color: var(--shiki-dark) !important;
+    font-style: var(--shiki-dark-font-style) !important;
+    font-weight: var(--shiki-dark-font-weight) !important;
+}
+
+/* only the block itself gets the background. css variables inherit, so applying it to spans too would paint over line highlights */
+[data-theme='dark'] .shiki {
+    background-color: var(--shiki-dark-bg) !important;
+}
+
+.shiki-code-block__copy {
+    position: absolute;
+    top: 0.5rem;
+    right: 0.5rem;
+    display: flex;
+    padding: 0.4rem;
+    border: 1px solid var(--ifm-color-emphasis-300);
+    border-radius: var(--ifm-global-radius);
+    background: var(--ifm-background-color);
+    color: var(--ifm-color-emphasis-700);
+    opacity: 0;
+    transition: opacity 150ms;
+}
+
+.shiki-code-block:hover .shiki-code-block__copy,
+.shiki-code-block__copy:focus-visible {
+    opacity: 1;
+}
+
+.shiki-code-block__copy svg {
+    width: 1.1rem;
+    height: 1.1rem;
+}
+
 /* ---------- Sidebar ---------- */
 .theme-doc-sidebar-item-category-level-1 > .menu__list-item-collapsible > .menu__link {
     font-family: var(--ifm-heading-font-family);
@@ -716,7 +820,26 @@ img {
 }
 
 /* width 0 + min-width 100% keeps the code cell from setting the table's width */
-.results-table tr.results-code-row td > pre {
+.results-table tr.results-code-row td > pre,
+.results-table tr.results-code-row td > .shiki-code-block {
     width: 0;
     min-width: calc(100% - 1em);
+}
+
+/* benchmark code on the results pages: shiki html from the data files (see HighlightedCode in src/components/results/ui.js) */
+.results .shiki-code-block {
+    margin: 0.25rem 0 0.75rem;
+}
+
+.results .shiki-code-block pre {
+    font-size: 0.8rem;
+}
+
+.results-table tr.results-code-row .shiki-code-block {
+    margin: 0 0 0.25rem 1em;
+}
+
+.results-table tr.results-code-row .shiki-code-block pre {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
 }

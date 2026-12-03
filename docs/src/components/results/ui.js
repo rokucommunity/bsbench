@@ -60,6 +60,21 @@ export function Segmented({ label, value, options, onChange }) {
     );
 }
 
+/**
+ * Benchmark code. `html` is shiki output added to the data files at build time (see highlightSiteData in
+ * scripts/site.mjs), so it matches the docs' code blocks. Falls back to plain text when it's missing.
+ */
+export function HighlightedCode({ code, html }) {
+    if (html) {
+        return (
+            <div className="shiki-code-block">
+                <div className="shiki-code-block__body" dangerouslySetInnerHTML={{ __html: html }} />
+            </div>
+        );
+    }
+    return <pre>{code ?? '(code not available)'}</pre>;
+}
+
 export function Badge({ kind, children }) {
     return <span className={`results-badge ${kind ? `results-badge--${kind}` : ''}`}>{children}</span>;
 }

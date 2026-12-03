@@ -10,3 +10,4 @@ coverage
 /docs/build
 /docs/.docusaurus
 /docs/static/data
+/docs/.grammars

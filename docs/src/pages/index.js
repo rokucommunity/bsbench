@@ -6,6 +6,9 @@ import Link from '@docusaurus/Link';
 import Layout from '@theme/Layout';
 import useDocusaurusContext from '@docusaurus/useDocusaurusContext';
 import { useIndex, formatDate } from '../components/results/data';
+//markdown, so its code block gets the same shiki highlighting as the docs. (It lives outside src/pages so only the docs
+//plugin compiles it: the docs plugin's content folder is all of docs/, and two plugins compiling one file breaks it)
+import LandingExample from '../components/LandingExample.md';
 
 function LiveStats() {
     const { data } = useIndex();
@@ -72,22 +75,7 @@ export default function Home() {
                 <div className="landing-example">
                     <h2>What a benchmark looks like</h2>
                     <p>A suite is a BrighterScript namespace. Each <code>@test</code> body runs in a timed loop; <code>setup()</code> runs outside the timer.</p>
-                    <pre className="landing-example__code">{`@suite()
-namespace StringConcatenation
-    sub setup()
-        name = "world"
-    end sub
-
-    @test("plus operator")
-    sub _()
-        result = "hello " + name
-    end sub
-
-    @test("template string")
-    sub _()
-        result = \`hello \${name}\`
-    end sub
-end namespace`}</pre>
+                    <LandingExample />
                     <p><Link to="/docs/writing-benchmarks">Writing benchmarks →</Link></p>
                 </div>
             </main>

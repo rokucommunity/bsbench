@@ -2,6 +2,7 @@
 import { themes as prismThemes } from 'prism-react-renderer';
 import { docsDir, strictLinks, siteUrl, baseUrl, editBranch, repoUrl, resultsRepoUrl } from './config.mjs';
 import remarkGithubAlerts from './remark-github-alerts.mjs';
+import { getRehypeCodeHighlighting } from './code-highlighting.mjs';
 
 const title = 'bsbench';
 
@@ -46,15 +47,18 @@ const config = {
                     path: docsDir,
                     routeBasePath: '/docs',
                     //the docs folder is also the site tooling's folder, so skip everything that isn't a page
-                    exclude: ['**/_*.{js,jsx,ts,tsx,md,mdx}', '**/_*/**', 'README.md', 'src/**', 'static/**', 'scripts/**', 'node_modules/**', 'build/**', '.docusaurus/**'],
+                    exclude: ['**/_*.{js,jsx,ts,tsx,md,mdx}', '**/_*/**', 'README.md', 'src/**', 'static/**', 'scripts/**', 'grammars/**', 'node_modules/**', 'build/**', '.docusaurus/**', '.grammars/**'],
                     sidebarPath: './sidebars.js',
                     //must run before docusaurus' own admonitions plugin, which turns the result into admonitions
                     beforeDefaultRemarkPlugins: [remarkGithubAlerts],
+                    rehypePlugins: [getRehypeCodeHighlighting()],
                     editUrl: ({ docPath }) => `${repoUrl}/edit/${editBranch}/docs/${docPath}`
                 },
                 blog: false,
                 //the landing page and the results pages (src/pages)
-                pages: {},
+                pages: {
+                    rehypePlugins: [getRehypeCodeHighlighting()]
+                },
                 theme: {
                     customCss: './src/css/custom.css'
                 }
@@ -120,6 +124,7 @@ const config = {
                 ],
                 copyright: `Copyright © ${new Date().getFullYear()} RokuCommunity. Built with Docusaurus.`
             },
+            //code blocks are highlighted by shiki (see code-highlighting.mjs). Prism only handles code in React pages
             prism: {
                 theme: prismThemes.vsLight,
                 darkTheme: prismThemes.vsDark,
