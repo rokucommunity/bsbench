@@ -82,6 +82,15 @@ Tests can have descriptions too: `@test({ name: "push and join", description: ".
 
 Mark the way most code does it today with `common: true`, for example `@test({ name: "multi type check", common: true })`. The home page's "Quick wins" lists the suites where the common way is much slower than the fastest approach, biggest gain first, so marking it is how a suite gets there. Only mark it when the tests are directly comparable (same input, same scenario).
 
+When the same approaches are measured in several scenarios that can't be variants (because the code itself differs, like spreading 2 vs. 32 literal elements), tag each test with the scenario (`case`) and the way of doing it (`approach`):
+
+```brighterscript
+@test({ case: "2 elements", approach: "push" })
+@test({ case: "2 elements", approach: "append literal" })
+```
+
+The name defaults to `"<case>: <approach>"`. Approaches are only compared within a case, and the site ranks them by their average across cases ("fastest in 17 of 22 cases"), with a chart and table per case. If one test in a suite is tagged, every non-baseline test must be, and every case needs at least two approaches; the build warns otherwise.
+
 A test that's only there for reference, like doing the work inline to show what a function call costs, can be marked as a baseline: `@test({ name: "1 + 1", baseline: true })`. The site still shows it, tagged "baseline", but it's never ranked or called the fastest, and the other tests are compared with each other, not with it.
 
 ## Other suite options

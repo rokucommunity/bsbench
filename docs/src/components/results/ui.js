@@ -157,20 +157,22 @@ export function RankingBars({ ranking, limit, showOsChanges = true, showSpeed = 
         return <div className="results-muted results-small">Not run yet</div>;
     }
     //with `codeFor(testKey) => { code, html }`, hovering (or focusing) a row shows its code; clicking calls `onSelect(testKey)`
+    //in a case suite a row is an approach; its code is the approach's first case
+    const codeKey = (t) => t.codeTest ?? t.test;
     const interactive = (t) => !codeFor ? {} : {
         role: 'button',
         tabIndex: 0,
         'aria-label': `${t.name}: show its code`,
-        onClick: () => onSelect?.(t.test),
+        onClick: () => onSelect?.(codeKey(t)),
         onKeyDown: (e) => {
             if (e.key === 'Enter' || e.key === ' ') {
                 e.preventDefault();
-                onSelect?.(t.test);
+                onSelect?.(codeKey(t));
             }
         }
     };
     const popover = (t) => {
-        const code = codeFor?.(t.test);
+        const code = codeFor?.(codeKey(t));
         if (!code?.code && !code?.html) {
             return null;
         }
@@ -185,7 +187,8 @@ export function RankingBars({ ranking, limit, showOsChanges = true, showSpeed = 
     const shown = limit ? ranking.tests.slice(0, limit) : ranking.tests;
     const hidden = ranking.tests.length - shown.length;
     //typical speed (geometric mean across models) as one badge, in the metric picked in the navbar
-    const stats = (t) => !showSpeed ? null : (
+    //(approaches in a case suite have no single speed: it depends on the case)
+    const stats = (t) => !showSpeed || !t.us ? null : (
         <div className="ranking__speed" title="Typical speed: geometric mean across Roku models, each on its latest Roku OS">
             <SpeedValue us={t.us} metric={metric} chip />
         </div>
@@ -196,6 +199,9 @@ export function RankingBars({ ranking, limit, showOsChanges = true, showSpeed = 
                 <div key={t.test} className={rowClass(i === 0 ? 'ranking__row--winner' : '')} {...interactive(t)}>
                     <div className="ranking__label">
                         <span className="ranking__name">{t.name}</span>
+                        {ranking.byCase && t.cases < ranking.caseCount && (
+                            <span className="ranking__coverage" title="Only measured in some cases, so its score covers just those">in {t.cases} of {ranking.caseCount} cases</span>
+                        )}
                         {showOsChanges && <OsChangeNote osChange={t.osChange} />}
                     </div>
                     {stats(t)}
@@ -274,6 +280,12 @@ export function rankingAgreement(ranking) {
     const winner = ranking?.tests[0];
     if (!winner || ranking.modelCount === 0) {
         return '';
+    }
+    if (ranking.byCase) {
+        //wins are counted among the cases the approach was actually measured in
+        const cases = winner.cases ?? ranking.caseCount;
+        const where = cases === ranking.caseCount ? `${cases} cases` : `the ${cases} cases it's in`;
+        return `fastest in ${winner.fastestOn === cases ? 'all' : winner.fastestOn + ' of'} ${where}, on ${ranking.modelCount} Roku model${ranking.modelCount === 1 ? '' : 's'}`;
     }
     if (ranking.modelCount === 1) {
         return 'measured on 1 Roku model';

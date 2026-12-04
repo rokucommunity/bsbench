@@ -11,7 +11,7 @@ import {
     useIndex, useData, useQuery, useMetricPreference, median, toMetric, metricLabel, formatNumber, formatDate, compareFirmware,
     firmwareLabel, modelLabel, color, UNIT_DASHES, orderThreads
 } from '../../components/results/data';
-import { ResultsLayout, Panel, Select, Segmented, Badge, DataState, HighlightedCode, InlineMarkdown, describeRatio, RankingBars, rankingAgreement, describeVsFastest, formatChange } from '../../components/results/ui';
+import { ResultsLayout, Panel, Select, Segmented, Badge, DataState, HighlightedCode, InlineMarkdown, describeRatio, RankingBars, rankingAgreement, describeVsFastest, formatChange, describeSlower, SpeedValue } from '../../components/results/ui';
 import ChartCanvas from '../../components/results/ChartCanvas';
 
 //summary.groups columns (see publishSiteData in scripts/src/site/rollup.ts)
@@ -140,6 +140,7 @@ function Suite({ index, summary, file }) {
             {header}
 
             <PlatformAnswer ranking={ranking} variantName={variantName} summary={summary} />
+            {ranking?.byCase && <CasesPanel ranking={ranking} metric={metric} yAxis={yAxis} />}
 
             <h2 className="suite-subhead">By device</h2>
             <KeyFinding {...{ selected: selected.filter(g => !isBaseline(g[G.test])), testName, index, model, fw, thread, chartVariant, variantName, runtimes }} />
@@ -217,6 +218,84 @@ function PlatformAnswer({ ranking, variantName, summary }) {
                 Speeds shown are typical across models (geometric mean); pick a device below for its exact numbers.
                 Changes are flagged only when an approach got more than 5% faster or slower on the latest Roku OS update, on every model.
             </p>
+        </Panel>
+    );
+}
+
+/**
+ * A case suite (`@test({ case, approach })`): each approach's speed in every case, as a line per approach (where the
+ * lines cross is where the best choice changes) and a table with the winner of each case. Approaches are only compared
+ * within a case
+ */
+function CasesPanel({ ranking, metric, yAxis }) {
+    const approaches = ranking.tests.map(t => t.name);
+    const config = useMemo(() => ({
+        type: 'line',
+        data: {
+            labels: ranking.cases.map(c => c.case),
+            datasets: approaches.map((approach, i) => ({
+                label: approach,
+                borderColor: color(i),
+                backgroundColor: color(i),
+                borderWidth: 2,
+                pointRadius: 3,
+                spanGaps: true,
+                data: ranking.cases.map(c => toMetric(c.tests.find(t => t.approach === approach)?.us, metric) ?? null)
+            }))
+        },
+        options: {
+            interaction: { mode: 'index', intersect: false },
+            scales: { x: { grid: { display: false }, ticks: { autoSkip: true, maxRotation: 50 } }, y: yAxis },
+            plugins: {
+                tooltip: {
+                    callbacks: {
+                        label: (item) => {
+                            const c = ranking.cases[item.dataIndex].tests;
+                            const t = c.find(x => x.approach === item.dataset.label);
+                            const verdict = t === c[0] ? 'fastest' : describeSlower(t.relative);
+                            return `${item.dataset.label}: ${formatNumber(item.parsed.y)} ${metricLabel(metric)} · ${verdict}`;
+                        }
+                    }
+                }
+            }
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }), [ranking, metric, yAxis.type]);
+    return (
+        <Panel title={`By case · ${ranking.caseCount} cases`} note={`${ranking.modelCount} Roku model${ranking.modelCount === 1 ? '' : 's'}, each on its latest Roku OS · approaches are only compared within a case`}>
+            <ChartCanvas config={config} />
+            <div className="results-table-wrap">
+                <table className="results-table cases-table">
+                    <thead>
+                        <tr>
+                            <th>Case</th>
+                            {approaches.map(a => <th key={a} className="num">{a}</th>)}
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {ranking.cases.map(c => (
+                            <tr key={c.case}>
+                                <td>{c.case}</td>
+                                {approaches.map(a => {
+                                    const t = c.tests.find(x => x.approach === a);
+                                    if (!t) {
+                                        return <td key={a} className="num results-muted">–</td>;
+                                    }
+                                    const winner = t === c.tests[0];
+                                    return (
+                                        <td key={a} className={`num ${winner ? 'cases-table__winner' : ''}`}>
+                                            <button type="button" className="results-link-button" title="Show this test's code" onClick={() => jumpToCode(t.test)}>
+                                                <SpeedValue us={t.us} metric={metric} chip />
+                                            </button>
+                                            <div className="results-small">{winner ? 'fastest' : describeSlower(t.relative)}</div>
+                                        </td>
+                                    );
+                                })}
+                            </tr>
+                        ))}
+                    </tbody>
+                </table>
+            </div>
         </Panel>
     );
 }

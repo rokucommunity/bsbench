@@ -53,6 +53,20 @@ for (const suite of catalog.suites) {
         }
     }
 }
+//case suites (`@test({ case, approach })`): time grows with the number in the case name ("16 elements"), and each
+//approach has its own fixed cost and per-item cost, so lines can cross like real ones
+const testsByKey = new Map(catalog.suites.flatMap(suite => suite.tests.map(t => [`${suite.key}|${t.key}`, t])));
+for (const s of shape) {
+    const test = testsByKey.get(`${s.suite}|${s.test}`);
+    if (!test?.case || !test.approach || s.isReal) {
+        continue;
+    }
+    const n = parseInt((test.case.match(/\d+/) ?? ['1'])[0], 10);
+    const suiteBase = Math.pow(10, hash01(s.suite) * 3 - 1.3);
+    const fixed = 0.5 + hash01(`${s.suite}|${test.approach}|fixed`) * 2;
+    const perItem = 0.05 + hash01(`${s.suite}|${test.approach}|item`) * 0.3;
+    s.base = suiteBase * (fixed + perItem * n) * (1 + (hash01(`${s.suite}|${test.case}|case`) - 0.5) * 0.2);
+}
 //baselines (`@test({ baseline: true })`) do the same work with less overhead, so make them 2-5x faster than the fastest
 //approach next to them (same suite, variant and thread), unless a real measurement exists
 for (const s of shape) {

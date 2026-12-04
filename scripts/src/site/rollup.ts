@@ -424,7 +424,7 @@ export function publishSiteData(options: PublishOptions) {
         });
         const suite = definition?.suite;
         const title = suite?.title ?? suite?.name ?? key;
-        const tests = (suite?.tests ?? []).map(t => ({ key: t.key, name: t.name, baseline: t.baseline, common: t.common }));
+        const tests = (suite?.tests ?? []).map(t => ({ key: t.key, name: t.name, baseline: t.baseline, common: t.common, case: t.case, approach: t.approach }));
         const variants = (suite?.variants ?? []).map(v => ({ key: v.key, name: v.name }));
         allGroups.push({ key, title, question: suite?.question, tests, variants, groups: summaryGroups });
         write(`suites/${fileKey}/summary.json`, {
@@ -445,7 +445,7 @@ export function publishSiteData(options: PublishOptions) {
             depth: suite?.depth,
             setupCode: suite?.setupCode,
             teardownCode: suite?.teardownCode,
-            tests: (suite?.tests ?? []).map(t => ({ key: t.key, name: t.name, description: t.description, baseline: t.baseline, common: t.common, code: t.code, aliases: t.aliases })),
+            tests: (suite?.tests ?? []).map(t => ({ key: t.key, name: t.name, description: t.description, baseline: t.baseline, common: t.common, case: t.case, approach: t.approach, code: t.code, aliases: t.aliases })),
             variants: (suite?.variants ?? []).map(v => ({ key: v.key, name: v.name })),
             years: yearsWithData.map(r => r.year),
             //[test, variant, thread, runtime, model, firmware, median, p25, p75, count, medianCv, lastAtEpoch, units]
@@ -543,6 +543,10 @@ export interface RankedTest {
     fastestOn: number;
     /** `@test({ common: true })`: the way most people write it */
     common?: boolean;
+    /** in a case suite: the test whose code represents this approach (its first case). Otherwise the test itself */
+    codeTest?: string;
+    /** in a case suite: how many cases this approach was measured in (`fastestOn` counts wins among those) */
+    cases?: number;
     /**
      * How this test changed on the most recent Roku OS update, across the platform: geometric mean of (previous / latest)
      * time per op over the models that have both. 1.2 means 20% faster. `consistent` is false when models disagree
@@ -550,17 +554,147 @@ export interface RankedTest {
     osChange?: { change: number; models: number; consistent: boolean };
 }
 
+/** one case of a case suite: each approach's time relative to the fastest approach in that case */
+export interface CaseResult {
+    case: string;
+    tests: Array<{ approach: string; test: string; relative: number; us: number }>;
+}
+
 export interface Ranking {
     thread: string;
     variant: string;
     modelCount: number;
-    /** the approaches being compared, fastest first */
+    /**
+     * The approaches being compared, fastest first. In a case suite (`byCase`), one entry per approach: `test` is the
+     * approach name, `relative` is its average across cases, `fastestOn` is how many cases it won, and `us` is 0
+     */
     tests: RankedTest[];
     /**
      * `@test({ baseline: true })` tests: reference points, not approaches. Not ranked, and never the "fastest"; their
      * `relative` is against the fastest approach (0.5 = takes half the time of the fastest approach)
      */
     baselines: RankedTest[];
+    /** `@test({ case, approach })` suites: approaches compared within each case, then scored across cases */
+    byCase?: boolean;
+    caseCount?: number;
+    /** per case, in the order the suite declares them */
+    cases?: CaseResult[];
+}
+
+type RankingTest = { key: string; name: string; baseline?: boolean; common?: boolean; case?: string; approach?: string };
+
+/** the thread and variant a ranking uses: main (or the first thread), first variant */
+function selectForRanking(groups: SummaryGroup[], variants: Array<{ key: string }>) {
+    const bs = groups.filter(g => g[3] === 'brightscript' && g[6] > 0);
+    if (bs.length === 0) {
+        return undefined;
+    }
+    const threads = [...new Set(bs.map(g => g[2]))];
+    const thread = threads.includes('main') ? 'main' : threads[0];
+    const variant = variants.map(v => v.key).find(v => bs.some(g => g[1] === v && g[2] === thread)) ?? bs.find(g => g[2] === thread)[1];
+    const selected = bs.filter(g => g[2] === thread && g[1] === variant);
+    return { thread, variant, selected, models: [...new Set(selected.map(g => g[4]))].sort() };
+}
+
+function osChangeOf(changes: number[]) {
+    if (!changes.length) {
+        return undefined;
+    }
+    const change = geomean(changes);
+    return {
+        change: round(change, 4),
+        models: changes.length,
+        //every model moved the same way (or stayed flat)
+        consistent: changes.every(c => Math.abs(Math.log(c)) < Math.log(1 + OS_CHANGE_THRESHOLD) || Math.sign(Math.log(c)) === Math.sign(Math.log(change)))
+    };
+}
+
+/**
+ * Ranking for a suite whose tests are tagged `@test({ case, approach })`. Approaches are only ever compared within a case
+ * ("4 elements: push" vs. "4 elements: append literal"), on each model's latest Roku OS. Each test's time relative to
+ * the fastest approach in its case is averaged across models; an approach's overall score is the average of that across
+ * every case with at least two approaches. Cases with a single approach have nothing to compare and are left out
+ */
+export function computeCaseRanking(groups: SummaryGroup[], tests: RankingTest[], variants: Array<{ key: string }>): Ranking | undefined {
+    const selection = selectForRanking(groups, variants);
+    if (!selection) {
+        return undefined;
+    }
+    const { thread, variant, selected, models } = selection;
+    const tagged = tests.filter(t => !t.baseline && t.case !== undefined && t.approach !== undefined);
+    const tagOf = new Map(tagged.map(t => [t.key, t]));
+    const caseOrder = [...new Set(tagged.map(t => t.case))];
+
+    //per test: ratio to the fastest approach in its case, per model; plus raw µs and OS changes
+    const perTest = new Map<string, { ratios: number[]; us: number[]; changes: number[] }>();
+    for (const model of models) {
+        const modelGroups = selected.filter(g => g[4] === model && tagOf.has(g[0]));
+        const firmwares = [...new Set(modelGroups.map(g => g[5]))].sort(compareFirmwareFull);
+        const latest = modelGroups.filter(g => g[5] === firmwares[firmwares.length - 1]);
+        const previous = firmwares.length > 1 ? modelGroups.filter(g => g[5] === firmwares[firmwares.length - 2]) : [];
+        for (const caseName of caseOrder) {
+            const inCase = latest.filter(g => tagOf.get(g[0]).case === caseName);
+            if (inCase.length < 2) {
+                continue;
+            }
+            const fastest = Math.min(...inCase.map(g => g[6]));
+            for (const g of inCase) {
+                const entry = perTest.get(g[0]) ?? { ratios: [], us: [], changes: [] };
+                entry.ratios.push(g[6] / fastest);
+                entry.us.push(g[6]);
+                const before = previous.find(p => p[0] === g[0]);
+                if (before) {
+                    entry.changes.push(before[6] / g[6]);
+                }
+                perTest.set(g[0], entry);
+            }
+        }
+    }
+
+    const cases: CaseResult[] = [];
+    const perApproach = new Map<string, { relatives: number[]; wins: number; changes: number[]; codeTest: string; common: boolean }>();
+    for (const caseName of caseOrder) {
+        const inCase = tagged.filter(t => t.case === caseName && perTest.has(t.key));
+        if (inCase.length < 2) {
+            continue;
+        }
+        const relOf = (key: string) => geomean(perTest.get(key).ratios);
+        //models can disagree on the winner: re-normalize so the case's best approach is exactly 1
+        const best = Math.min(...inCase.map(t => relOf(t.key)));
+        const caseTests = inCase
+            .map(t => ({ approach: t.approach, test: t.key, relative: round(relOf(t.key) / best, 4), us: round(geomean(perTest.get(t.key).us), 4) }))
+            .sort((a, b) => a.relative - b.relative);
+        cases.push({ case: caseName, tests: caseTests });
+        for (const ct of caseTests) {
+            const test = tagOf.get(ct.test);
+            const entry = perApproach.get(ct.approach) ?? { relatives: [], wins: 0, changes: [], codeTest: ct.test, common: false };
+            entry.relatives.push(ct.relative);
+            entry.wins += ct === caseTests[0] ? 1 : 0;
+            entry.changes.push(...perTest.get(ct.test).changes);
+            entry.common = entry.common || !!test.common;
+            perApproach.set(ct.approach, entry);
+        }
+    }
+    if (perApproach.size === 0) {
+        return undefined;
+    }
+    const approaches: RankedTest[] = [...perApproach.entries()].map(([approach, e]) => ({
+        test: approach,
+        name: approach,
+        relative: round(geomean(e.relatives), 4),
+        us: 0,
+        fastestOn: e.wins,
+        cases: e.relatives.length,
+        common: e.common || undefined,
+        codeTest: e.codeTest,
+        osChange: osChangeOf(e.changes)
+    }));
+    const best = Math.min(...approaches.map(t => t.relative));
+    for (const t of approaches) {
+        t.relative = round(t.relative / best, 4);
+    }
+    approaches.sort((a, b) => a.relative - b.relative);
+    return { thread, variant, modelCount: models.length, tests: approaches, baselines: [], byCase: true, caseCount: cases.length, cases };
 }
 
 /** changes smaller than this are treated as noise */
@@ -575,16 +709,16 @@ export const OS_CHANGE_THRESHOLD = 0.05;
  *
  * Baseline tests are measured against the fastest approach the same way, but kept out of the ranking.
  */
-export function computeRanking(groups: SummaryGroup[], tests: Array<{ key: string; name: string; baseline?: boolean; common?: boolean }>, variants: Array<{ key: string }>): Ranking | undefined {
-    const bs = groups.filter(g => g[3] === 'brightscript' && g[6] > 0);
-    if (bs.length === 0) {
+export function computeRanking(groups: SummaryGroup[], tests: RankingTest[], variants: Array<{ key: string }>): Ranking | undefined {
+    //suites tagged with @test({ case, approach }) compare approaches within each case instead
+    if (tests.some(t => !t.baseline && t.case !== undefined && t.approach !== undefined)) {
+        return computeCaseRanking(groups, tests, variants);
+    }
+    const selection = selectForRanking(groups, variants);
+    if (!selection) {
         return undefined;
     }
-    const threads = [...new Set(bs.map(g => g[2]))];
-    const thread = threads.includes('main') ? 'main' : threads[0];
-    const variant = variants.map(v => v.key).find(v => bs.some(g => g[1] === v && g[2] === thread)) ?? bs.find(g => g[2] === thread)[1];
-    const selected = bs.filter(g => g[2] === thread && g[1] === variant);
-    const models = [...new Set(selected.map(g => g[4]))].sort();
+    const { thread, variant, selected, models } = selection;
     //a suite of nothing but baselines is ranked as usual
     const baselineKeys = new Set(tests.filter(t => t.baseline).map(t => t.key));
     if (selected.every(g => baselineKeys.has(g[0]))) {
@@ -617,23 +751,15 @@ export function computeRanking(groups: SummaryGroup[], tests: Array<{ key: strin
         }
     }
     const name = (key: string) => tests.find(t => t.key === key)?.name ?? key;
-    const ranked: RankedTest[] = [...perTest.entries()].map(([test, e]) => {
-        const change = geomean(e.changes);
-        return {
-            test,
-            name: name(test),
-            relative: round(geomean(e.ratios), 4),
-            us: round(geomean(e.us), 4),
-            fastestOn: e.fastestOn,
-            common: tests.find(t => t.key === test)?.common || undefined,
-            osChange: e.changes.length ? {
-                change: round(change, 4),
-                models: e.changes.length,
-                //every model moved the same way (or stayed flat)
-                consistent: e.changes.every(c => Math.abs(Math.log(c)) < Math.log(1 + OS_CHANGE_THRESHOLD) || Math.sign(Math.log(c)) === Math.sign(Math.log(change)))
-            } : undefined
-        };
-    });
+    const ranked: RankedTest[] = [...perTest.entries()].map(([test, e]) => ({
+        test,
+        name: name(test),
+        relative: round(geomean(e.ratios), 4),
+        us: round(geomean(e.us), 4),
+        fastestOn: e.fastestOn,
+        common: tests.find(t => t.key === test)?.common || undefined,
+        osChange: osChangeOf(e.changes)
+    }));
     const approaches = ranked.filter(t => !baselineKeys.has(t.test));
     const baselines = ranked.filter(t => baselineKeys.has(t.test));
     //models can disagree on the winner, so re-normalize so the best approach overall is exactly 1

@@ -92,7 +92,39 @@ class BsBenchPlugin implements CompilerPlugin {
                     }
                 }
             }
-            for (const test of this.findTests(suite)) {
+            //case/approach tagging: approaches are compared within each case, so a suite is either all tagged or not at all
+            const tests = this.findTests(suite);
+            const tagged = tests.filter(t => t.case !== undefined || t.approach !== undefined);
+            if (tagged.length > 0) {
+                for (const test of tests) {
+                    if (test.baseline) {
+                        continue;
+                    }
+                    if (test.case === undefined || test.approach === undefined) {
+                        event.program.diagnostics.register({
+                            location: test.annotation.location,
+                            severity: DiagnosticSeverity.Warning,
+                            code: 'bsbench-partial-case',
+                            message: `Other tests in suite "${suite.name}" use case/approach, so this one needs both too: @test({ case: "...", approach: "..." }) (or mark it baseline: true)`
+                        });
+                    }
+                }
+                const approachesByCase = new Map<string, Set<string>>();
+                for (const test of tagged.filter(t => t.case !== undefined && t.approach !== undefined)) {
+                    approachesByCase.set(test.case, (approachesByCase.get(test.case) ?? new Set()).add(test.approach));
+                }
+                for (const [caseName, approaches] of approachesByCase) {
+                    if (approaches.size < 2) {
+                        event.program.diagnostics.register({
+                            location: suite.annotation.location,
+                            severity: DiagnosticSeverity.Warning,
+                            code: 'bsbench-single-approach-case',
+                            message: `Case "${caseName}" in suite "${suite.name}" has only one approach ("${[...approaches][0]}"), so there's nothing to compare it with`
+                        });
+                    }
+                }
+            }
+            for (const test of tests) {
                 const userParams = test.functionStatement.func.parameters.filter(p => !!p.location?.uri);
                 if (userParams.length > 0) {
                     event.program.diagnostics.register({
@@ -259,6 +291,8 @@ class BsBenchPlugin implements CompilerPlugin {
                     description: test.description,
                     baseline: test.baseline,
                     common: test.common,
+                    case: test.case,
+                    approach: test.approach,
                     code: code,
                     codeHash: hash([
                         normalizeCode(setupCode),
@@ -638,6 +672,9 @@ class BsBenchPlugin implements CompilerPlugin {
             result = arg0.replace(/""/g, '"');
         } else if (typeof arg0?.name === 'string') {
             result = arg0.name.replace(/""/g, '"');
+        } else if (typeof arg0?.case === 'string' && typeof arg0?.approach === 'string') {
+            //@test({ case: "2 elements", approach: "push" }) is named "2 elements: push"
+            result = `${arg0.case}: ${arg0.approach}`.replace(/""/g, '"');
         } else {
             result = node.getName(ParseMode.BrightScript);
         }
@@ -662,6 +699,8 @@ class BsBenchPlugin implements CompilerPlugin {
                     description: typeof config.description === 'string' ? config.description.replace(/""/g, '"') : undefined,
                     baseline: config.baseline === true ? true : undefined,
                     common: config.common === true ? true : undefined,
+                    case: typeof config.case === 'string' ? config.case.replace(/""/g, '"') : undefined,
+                    approach: typeof config.approach === 'string' ? config.approach.replace(/""/g, '"') : undefined,
                     functionName: func.getName(ParseMode.BrightScript)
                 }
             })

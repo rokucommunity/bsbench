@@ -178,6 +178,12 @@ export interface CatalogTest {
      * fastest approach in the suite
      */
     common?: boolean;
+    /**
+     * From `@test({ case, approach })`: the scenario held equal ("2 elements") and the way of doing it ("push").
+     * Approaches are compared within each case, then scored across cases
+     */
+    case?: string;
+    approach?: string;
     code: string;
     /**
      * Hash of everything that affects what is timed (setup + code + teardown + component config).

@@ -194,6 +194,33 @@ describe('rollup', () => {
         expect(ranking.baselines.map(t => [t.test, t.relative, t.fastestOn])).to.eql([['inline', 0.25, 0]]);
     });
 
+    it('compares approaches only within a case, then scores them across cases', () => {
+        const tests = [
+            { key: '1-push', name: '1: push', case: '1', approach: 'push' },
+            { key: '1-append', name: '1: append', case: '1', approach: 'append' },
+            { key: '8-push', name: '8: push', case: '8', approach: 'push' },
+            { key: '8-append', name: '8: append', case: '8', approach: 'append' },
+            //only one approach: nothing to compare, left out
+            { key: '9-push', name: '9: push', case: '9', approach: 'push' }
+        ];
+        const groups: any[] = [
+            //case 1: push wins by 2x. case 8: append wins by 4x. (8 elements is far slower in absolute terms: irrelevant)
+            ['1-push', '', 'main', 'brightscript', 'A', '16.0.0.1', 1, 1, 1, 1, 0, 200, ['a']],
+            ['1-append', '', 'main', 'brightscript', 'A', '16.0.0.1', 2, 2, 2, 1, 0, 200, ['a']],
+            ['8-push', '', 'main', 'brightscript', 'A', '16.0.0.1', 40, 40, 40, 1, 0, 200, ['a']],
+            ['8-append', '', 'main', 'brightscript', 'A', '16.0.0.1', 10, 10, 10, 1, 0, 200, ['a']],
+            ['9-push', '', 'main', 'brightscript', 'A', '16.0.0.1', 99, 99, 99, 1, 0, 200, ['a']]
+        ];
+        const ranking = computeRanking(groups, tests, [{ key: '' }]);
+        expect(ranking).to.include({ byCase: true, caseCount: 2 });
+        //append: 2 and 1 -> sqrt(2). push: 1 and 4 -> 2. normalized to append = 1
+        expect(ranking.tests.map(t => [t.name, t.relative, t.fastestOn, t.cases, t.codeTest])).to.eql([['append', 1, 1, 2, '1-append'], ['push', 1.414, 1, 2, '1-push']]);
+        expect(ranking.cases.map(c => [c.case, c.tests.map(t => [t.approach, t.relative])])).to.eql([
+            ['1', [['push', 1], ['append', 2]]],
+            ['8', [['append', 1], ['push', 4]]]
+        ]);
+    });
+
     it('lists OS speedups only when a test got faster on every model, one per suite', () => {
         const suite = (key: string, groups: any[]) => ({ key, title: key, tests: [{ key: 'a', name: 'A' }, { key: 'b', name: 'B' }], variants: [{ key: '', name: '' }], groups });
         const speedups = computeOsSpeedups([

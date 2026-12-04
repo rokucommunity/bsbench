@@ -153,6 +153,44 @@ describe('Plugin', () => {
         });
     });
 
+    it('names case/approach tests "<case>: <approach>" so their keys match untagged names', async () => {
+        program.setFile('source/benchmarks/Cases.bs', [
+            `@suite()`,
+            `namespace Cases`,
+            `    @test({ case: "2 elements", approach: "push" })`,
+            `    sub _()`,
+            `    end sub`,
+            `    @test({ case: "2 elements", approach: "append literal" })`,
+            `    sub _()`,
+            `    end sub`,
+            `end namespace`
+        ].join('\n'));
+        const { catalog } = await build();
+        expect(diagnostics()).to.eql([]);
+        expect(catalog.suites[0].tests.map(t => [t.key, t.name, t.case, t.approach])).to.eql([
+            ['2-elements-push', '2 elements: push', '2 elements', 'push'],
+            ['2-elements-append-literal', '2 elements: append literal', '2 elements', 'append literal']
+        ]);
+    });
+
+    it('warns when only some tests are tagged with case/approach, or a case has one approach', async () => {
+        program.setFile('source/benchmarks/Partial.bs', `
+            @suite()
+            namespace Partial
+                @test({ case: "a", approach: "x" })
+                sub _()
+                end sub
+                @test("untagged")
+                sub _()
+                end sub
+            end namespace
+        `);
+        await program.validate();
+        const text = diagnostics().join('\n');
+        expect(text).to.include('needs both too');
+        expect(text).to.include('has only one approach');
+    });
+
     it('warns about unknown categories', async () => {
         program.setFile('source/benchmarks/Bad.bs', `
             @suite({ category: "nope" })

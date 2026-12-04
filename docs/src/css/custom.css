@@ -648,6 +648,20 @@ img {
     font-weight: 600;
 }
 
+/* case suites: each case's winner */
+.cases-table__winner .results-small {
+    color: #1a7f4b;
+    font-weight: 650;
+}
+
+[data-theme='dark'] .cases-table__winner .results-small {
+    color: #4cc38a;
+}
+
+.cases-table .results-link-button {
+    padding: 0;
+}
+
 .results-table tr.results-baseline td {
     color: var(--ifm-color-emphasis-700);
 }
@@ -1310,6 +1324,13 @@ img {
     100% {
         box-shadow: 0 0 0 3px transparent;
     }
+}
+
+.ranking__coverage {
+    margin-right: 0.4rem;
+    font-size: 0.72rem;
+    color: var(--ifm-color-emphasis-600);
+    white-space: nowrap;
 }
 
 .ranking__os {
