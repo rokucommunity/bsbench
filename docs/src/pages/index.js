@@ -169,7 +169,7 @@ function OsLatestChanges({ data }) {
             <div className="results-panel dash-changes">
                 {data.changes.map(c => {
                     const faster = c.change > 1;
-                    //one bar from the left: length is the size of the change, color is the direction
+                    //length is the size of the change; speedups grow from the left in green, slowdowns from the right in red
                     const width = `${Math.max(6, (Math.abs(Math.log(c.change)) / maxLog) * 100)}%`;
                     return (
                         <Link key={`${c.suite}|${c.test}`} className="dash-change" to={suiteUrl(c.suite)}>
@@ -178,7 +178,7 @@ function OsLatestChanges({ data }) {
                                 <div className="results-muted results-small dash-change__suite">{c.suiteTitle}</div>
                             </div>
                             <div className="dash-change__chart">
-                                <div className="dash-change__track" aria-hidden="true">
+                                <div className={`dash-change__track ${faster ? '' : 'dash-change__track--slower'}`} aria-hidden="true">
                                     <div className={`dash-change__fill ${faster ? 'is-faster' : 'is-slower'}`} style={{ width }} />
                                 </div>
                                 <BeforeAfter fromUs={c.fromUs} toUs={c.toUs} metric={metric} />

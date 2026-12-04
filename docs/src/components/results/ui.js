@@ -274,29 +274,21 @@ export function describeVsFastest(relative) {
 }
 
 /**
- * "Fastest on all 5 Roku models" / "fastest on 3 of 5" — how much the devices agree on the winner
+ * For case suites: how many cases the winner won ("fastest in 17 of 22 cases"). Empty otherwise: the ranking is already
+ * averaged across every device, so how many devices agree isn't worth a line
  */
 export function rankingAgreement(ranking) {
     const winner = ranking?.tests[0];
-    if (!winner || ranking.modelCount === 0) {
+    if (!winner || !ranking.byCase) {
         return '';
     }
-    if (ranking.byCase) {
-        //wins are counted among the cases the approach was actually measured in
-        const cases = winner.cases ?? ranking.caseCount;
-        const where = cases === ranking.caseCount ? `${cases} cases` : `the ${cases} cases it's in`;
-        const models = `on ${ranking.modelCount} Roku model${ranking.modelCount === 1 ? '' : 's'}`;
-        if (winner.fastestOn === cases && cases === 2 && cases === ranking.caseCount) {
-            return `fastest in both cases, ${models}`;
-        }
-        return `fastest in ${winner.fastestOn === cases ? 'all' : winner.fastestOn + ' of'} ${where}, ${models}`;
+    //wins are counted among the cases the approach was actually measured in
+    const cases = winner.cases ?? ranking.caseCount;
+    if (winner.fastestOn === cases && cases === 2 && cases === ranking.caseCount) {
+        return 'fastest in both cases';
     }
-    if (ranking.modelCount === 1) {
-        return 'measured on 1 Roku model';
-    }
-    return winner.fastestOn === ranking.modelCount
-        ? `fastest on all ${ranking.modelCount} Roku models`
-        : `fastest on ${winner.fastestOn} of ${ranking.modelCount} Roku models`;
+    const where = cases === ranking.caseCount ? `${cases} cases` : `the ${cases} cases it's in`;
+    return `fastest in ${winner.fastestOn === cases ? 'all' : winner.fastestOn + ' of'} ${where}`;
 }
 
 /**

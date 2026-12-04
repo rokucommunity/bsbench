@@ -998,6 +998,13 @@ img {
     margin-top: 1.5rem;
 }
 
+/* above its neighbors while hovered, so a code popover can spill past the card's edge */
+.dash-answer:hover,
+.dash-answer:focus-within {
+    position: relative;
+    z-index: 5;
+}
+
 .dash-answer:hover {
     color: var(--ifm-font-color-base);
     text-decoration: none;
@@ -1270,7 +1277,9 @@ img {
     z-index: 30;
     top: calc(100% + 4px);
     left: 0;
-    width: min(40rem, 100%);
+    /* as wide as the code needs, up to the screen; long lines wrap instead of scrolling */
+    width: max-content;
+    max-width: min(60rem, calc(100vw - 3rem));
     pointer-events: none;
     padding: 0.5rem;
     border: 1px solid var(--ifm-color-emphasis-300);
@@ -1299,8 +1308,13 @@ img {
 .ranking__popover .shiki-code-block,
 .ranking__popover pre {
     margin: 0;
-    max-height: 18rem;
-    overflow: auto;
+    overflow: visible;
+}
+
+.ranking__popover pre,
+.ranking__popover code {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
 }
 
 /* a code block the ranking just jumped to */
@@ -1406,7 +1420,8 @@ img {
 
 .dash-change {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(7.5rem, 10rem) auto;
+    /* fixed bar and verdict columns, so every row's bar starts and ends in the same place */
+    grid-template-columns: minmax(0, 1fr) 9rem 6.75rem;
     gap: 0 0.9rem;
     align-items: center;
     padding: 0.4rem 0.35rem;
@@ -1441,9 +1456,15 @@ img {
 }
 
 .dash-change__track {
+    display: flex;
     height: 8px;
     border-radius: 4px;
     background: var(--ifm-color-emphasis-100);
+}
+
+/* slowdowns grow from the right, speedups from the left */
+.dash-change__track--slower {
+    justify-content: flex-end;
 }
 
 .dash-change__fill {

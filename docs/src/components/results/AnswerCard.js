@@ -15,7 +15,10 @@ export default function AnswerCard({ index, suite, showCategory = true, showWin 
     const ranking = suite.ranking;
     const win = showWin ? suite.quickWin : undefined;
     const winner = ranking?.tests[0];
-    //full code for the hover popovers, fetched on first hover
+    //only what isn't obvious: how many cases the winner won (case suites), and a non-main thread
+    const footer = [rankingAgreement(ranking), ranking && ranking.thread !== 'main' ? `${ranking.thread} thread` : ''].filter(x => x).join(' · ');
+    //full code for the hover popovers, fetched on first hover. (onPointerEnter below, not onMouseEnter: Docusaurus's Link
+    //replaces onMouseEnter with its own preload handler)
     const [wantCode, setWantCode] = useState(false);
     const summary = useData(wantCode && suite.file ? `suites/${suite.file}/summary.json` : undefined).data;
     const codeFor = summary ? (testKey) => {
@@ -23,7 +26,7 @@ export default function AnswerCard({ index, suite, showCategory = true, showWin 
         return test && { code: test.code, html: test.codeHtml };
     } : undefined;
     return (
-        <Link className="dash-answer" to={`/benchmarks/suite?key=${encodeURIComponent(suite.key)}`} onMouseEnter={() => setWantCode(true)} onFocus={() => setWantCode(true)}>
+        <Link className="dash-answer" to={`/benchmarks/suite?key=${encodeURIComponent(suite.key)}`} onPointerEnter={() => setWantCode(true)} onFocus={() => setWantCode(true)}>
             {(showCategory || suite.retired) && (
                 <div className="dash-answer__top">
                     {showCategory && <CategoryBadge index={index} category={suite.category} asText />}
@@ -36,12 +39,7 @@ export default function AnswerCard({ index, suite, showCategory = true, showWin 
             {ranking?.tests.length
                 ? <RankingBars ranking={ranking} limit={limit} codeFor={codeFor} />
                 : <div className="results-muted results-small">Not run yet</div>}
-            {ranking?.tests.length > 0 && (
-                <div className="dash-answer__footer results-muted results-small">
-                    {rankingAgreement(ranking)}
-                    {ranking.thread !== 'main' && ` · ${ranking.thread} thread`}
-                </div>
-            )}
+            {footer && <div className="dash-answer__footer results-muted results-small">{footer}</div>}
         </Link>
     );
 }
