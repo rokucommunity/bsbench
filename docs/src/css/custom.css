@@ -1527,15 +1527,14 @@ html[data-theme='dark'] .dash-band:nth-child(even) {
     color: #fff;
 }
 
-/* the active option takes its metric's color, matching the badges it switches */
-.metric-toggle__button.is-active.metric-toggle__button--us {
-    background: #f4b456;
-    color: #2b1a00;
+/* the active option: a plain white pill on the purple bar */
+.metric-toggle__button.is-active {
+    background: #fff;
+    color: var(--brand-deep);
 }
 
-.metric-toggle__button.is-active.metric-toggle__button--ops {
-    background: #4fd1e0;
-    color: #00262b;
+.metric-toggle__button:focus:not(:focus-visible) {
+    outline: none;
 }
 
 /* in the mobile sidebar menu (light or dark surface, not the purple bar) */
@@ -1555,6 +1554,11 @@ html[data-theme='dark'] .dash-band:nth-child(even) {
 
 .metric-toggle--mobile .metric-toggle__button {
     color: var(--ifm-color-emphasis-800);
+}
+
+.metric-toggle--mobile .metric-toggle__button.is-active {
+    background: var(--ifm-color-primary);
+    color: #fff;
 }
 
 /* ops/sec and time-per-op values (OpsValue / TimeValue in components/results/ui.js) */
