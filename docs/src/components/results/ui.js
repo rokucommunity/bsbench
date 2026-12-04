@@ -285,7 +285,11 @@ export function rankingAgreement(ranking) {
         //wins are counted among the cases the approach was actually measured in
         const cases = winner.cases ?? ranking.caseCount;
         const where = cases === ranking.caseCount ? `${cases} cases` : `the ${cases} cases it's in`;
-        return `fastest in ${winner.fastestOn === cases ? 'all' : winner.fastestOn + ' of'} ${where}, on ${ranking.modelCount} Roku model${ranking.modelCount === 1 ? '' : 's'}`;
+        const models = `on ${ranking.modelCount} Roku model${ranking.modelCount === 1 ? '' : 's'}`;
+        if (winner.fastestOn === cases && cases === 2 && cases === ranking.caseCount) {
+            return `fastest in both cases, ${models}`;
+        }
+        return `fastest in ${winner.fastestOn === cases ? 'all' : winner.fastestOn + ' of'} ${where}, ${models}`;
     }
     if (ranking.modelCount === 1) {
         return 'measured on 1 Roku model';

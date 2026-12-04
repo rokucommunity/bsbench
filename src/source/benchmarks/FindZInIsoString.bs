@@ -7,47 +7,47 @@ namespace FindZInIsoString
     end sub
 
 
-    @test("regex hit")
+    @test({ name: "regex hit", case: "has a Z", approach: "new roRegex" })
     sub _()
         regex = CreateObject("roRegex", "Z", "")
         result = regex.IsMatch(withZ)
     end sub
 
-    @test("regex miss")
+    @test({ name: "regex miss", case: "no Z", approach: "new roRegex" })
     sub _()
         regex = CreateObject("roRegex", "Z", "")
         result = regex.IsMatch(withoutZ)
     end sub
 
 
-    @test("cached regex hit")
+    @test({ name: "cached regex hit", case: "has a Z", approach: "cached roRegex" })
     sub _()
         result = regex.IsMatch(withZ)
     end sub
 
-    @test("cached regex miss")
+    @test({ name: "cached regex miss", case: "no Z", approach: "cached roRegex" })
     sub _()
         result = regex.IsMatch(withoutZ)
     end sub
 
 
-    @test("instr hit")
+    @test({ name: "instr hit", case: "has a Z", approach: "instr" })
     sub _()
         result = withZ.instr(0, "Z") < 0
     end sub
 
-    @test("instr miss")
+    @test({ name: "instr miss", case: "no Z", approach: "instr" })
     sub _()
         result = withoutZ.instr(0, "Z") < 0
     end sub
 
 
-    @test("mid hit")
+    @test({ name: "mid hit", case: "has a Z", approach: "mid" })
     sub _()
         result = Mid(withZ, 20, 1) = "Z"
     end sub
 
-    @test("mid miss")
+    @test({ name: "mid miss", case: "no Z", approach: "mid" })
     sub _()
         result = Mid(withoutZ, 20, 1) = "Z"
     end sub
