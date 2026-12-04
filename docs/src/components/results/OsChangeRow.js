@@ -52,6 +52,7 @@ function BeforeAfter({ fromUs, toUs, metric }) {
     return (
         <div className="os-change__values">
             <span className="os-change__from">{fromValue}</span>
+            <span className="os-change__unit">{metric === 'ops' ? 'ops/s' : `${unit}/op`}</span>
             <span className="os-change__arrow">→</span>
             <span className="os-change__to">{toValue}</span>
             <span className="os-change__unit">{metric === 'ops' ? 'ops/s' : `${unit}/op`}</span>

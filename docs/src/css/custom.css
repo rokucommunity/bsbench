@@ -1874,14 +1874,37 @@ html[data-theme='dark'] .os-change {
     gap: 1.25rem;
 }
 
-/* in a half-width panel: name and change on top, the capsule and values full width under them */
+/* in a half-width panel: still one row per change (name | capsule and values | change), just tighter */
 .os-changes .os-change {
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) 14rem auto;
+    gap: 0.4rem 1rem;
+    padding: 0.8rem 1.1rem;
 }
 
-.os-changes .os-change__chart {
-    grid-column: 1 / -1;
-    grid-row: 2;
+.os-changes .os-change__test {
+    font-size: 0.95rem;
+}
+
+.os-changes .os-change__suite {
+    font-size: 0.85rem;
+}
+
+.os-changes .os-change__thread {
+    font-size: 0.7rem;
+}
+
+.os-changes .os-change__values {
+    font-size: 0.7rem;
+}
+
+.os-changes .os-change__verdict {
+    font-size: 0.85rem;
+}
+
+.os-changes .os-changes__head,
+.os-changes .os-changes__foot {
+    padding-left: 1.1rem;
+    padding-right: 1.1rem;
 }
 
 .os-changes__panel {
@@ -2103,8 +2126,13 @@ html[data-theme='dark'] .os-change {
 }
 
 .os-change__unit {
-    margin-left: 0.4rem;
+    margin-left: 0.3rem;
     color: var(--osc-text);
+}
+
+/* the old value's unit is as quiet as the old value */
+.os-change__from + .os-change__unit {
+    color: var(--osc-muted);
 }
 
 /* the change, as plain neutral text: the amount bold, the word muted */
