@@ -160,8 +160,12 @@ const SLOWEST_COLOR_AT = 8;
  */
 export function slownessColor(relative) {
     const t = Math.min(1, Math.max(0, Math.log(relative) / Math.log(SLOWEST_COLOR_AT)));
+    //the fastest keeps its full green; slower ones are muted (lower saturation): tinted, not grey, not loud
+    if (relative <= 1) {
+        return 'hsl(152, 62%, 52%)';
+    }
     //hue 152 (green) down to 0 (red)
-    return `hsl(${Math.round(152 * (1 - t))}, 62%, 52%)`;
+    return `hsl(${Math.round(152 * (1 - t))}, 34%, 46%)`;
 }
 
 export function RankingBars({ ranking, limit, showOsChanges = true, showSpeed = true, speedAsValue = false, winnerBadge, codeFor, onSelect, showCode = false }) {
