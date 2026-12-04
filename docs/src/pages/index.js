@@ -4,15 +4,16 @@
  * Every answer is platform-wide (across every Roku model we test), because apps ship to all of them at once. Roku OS
  * changes are secondary: shown only when an approach clearly got faster or slower everywhere.
  */
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import Link from '@docusaurus/Link';
 import Layout from '@theme/Layout';
 import useDocusaurusContext from '@docusaurus/useDocusaurusContext';
 import { useHistory } from '@docusaurus/router';
 import useBaseUrl from '@docusaurus/useBaseUrl';
-import { useIndex, useData } from '../components/results/data';
+import { useIndex, useData, firmwareLabel } from '../components/results/data';
 import { InlineMarkdown, formatChange, describeRatio } from '../components/results/ui';
 import AnswerCard from '../components/results/AnswerCard';
+import ChartCanvas from '../components/results/ChartCanvas';
 //markdown, so its code block gets the same shiki highlighting as the docs. (It lives outside src/pages so only the docs
 //plugin compiles it: the docs plugin's content folder is all of docs/, and two plugins compiling one file breaks it)
 import LandingExample from '../components/LandingExample.md';
@@ -20,6 +21,8 @@ import LandingExample from '../components/LandingExample.md';
 const suiteUrl = (key) => `/benchmarks/suite?key=${encodeURIComponent(key)}`;
 //`@suite({ featured: true })` suites shown on the home page; keep it to a handful
 const MAX_FEATURED = 6;
+//"16.1.4" from "16.1.4.1210"
+const shortFirmware = (fw) => (fw ?? '').split('.').slice(0, 3).join('.');
 
 export default function Dashboard() {
     const { siteConfig } = useDocusaurusContext();
@@ -52,7 +55,7 @@ export default function Dashboard() {
                 )}
 
                 {hasData && <QuickAnswers index={index} suites={suites} />}
-                {hasData && overview?.platformOsChanges && <PlatformOsChanges changes={overview.platformOsChanges} />}
+                {hasData && overview?.osTrend && <OsTrend trend={overview.osTrend} />}
                 {index && <Categories index={index} />}
 
                 <section className="dash-section dash-example">
@@ -147,36 +150,77 @@ function QuickAnswers({ index, suites }) {
 }
 
 /**
- * Platform-wide: the approaches that got clearly faster or slower on the latest Roku OS update, on every model with data
+ * Is Roku OS getting faster? The latest version vs. the one before as one big number, and a small line across every
+ * version. Each test is only compared with itself (see computeOsTrend in scripts/src/site/rollup.ts)
  */
-function PlatformOsChanges({ changes }) {
-    if (!changes.comparedCount) {
+function OsTrend({ trend }) {
+    const versions = trend.versions;
+    const latest = versions[versions.length - 1];
+    const config = useMemo(() => ({
+        type: 'line',
+        data: {
+            labels: versions.map(v => shortFirmware(v.fw)),
+            datasets: [{
+                label: 'Overall speed',
+                data: versions.map(v => (v.index - 1) * 100),
+                borderColor: '#9d69d6',
+                backgroundColor: '#9d69d6',
+                borderWidth: 2.5,
+                pointRadius: 4,
+                tension: 0.25,
+                raw: versions
+            }]
+        },
+        options: {
+            interaction: { mode: 'index', intersect: false },
+            scales: {
+                x: { grid: { display: false } },
+                //at least ±5%, so normal sub-1% drift looks as small as it is
+                y: { suggestedMin: -5, suggestedMax: 5, ticks: { callback: (v) => `${v > 0 ? '+' : ''}${v}%` } }
+            },
+            plugins: {
+                legend: { display: false },
+                tooltip: {
+                    callbacks: {
+                        title: (items) => `Roku OS ${firmwareLabel(versions[items[0].dataIndex].fw)}`,
+                        label: (item) => {
+                            const v = versions[item.dataIndex];
+                            const overall = `${formatChange(v.index)} vs. Roku OS ${shortFirmware(versions[0].fw)}`;
+                            return v.change ? [overall, `${formatChange(v.change)} vs. ${shortFirmware(v.previous)} (${v.tests.toLocaleString()} tests, ${v.models} model${v.models === 1 ? '' : 's'})`] : overall;
+                        }
+                    }
+                }
+            }
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }), [trend]);
+    if (versions.length < 2 || !latest.change) {
         return null;
     }
-    const items = [...changes.faster.slice(0, 4), ...changes.slower.slice(0, 4)];
+    const pct = formatChange(latest.change);
+    const same = pct === '±0%' || Math.abs(latest.change - 1) < 0.01;
     return (
         <section className="dash-section">
             <div className="dash-section__header">
-                <h2>Latest Roku OS update</h2>
+                <h2>Is Roku OS getting faster?</h2>
             </div>
-            <p className="dash-os-summary">
-                {changes.changedCount === 0
-                    ? <>No approach changed speed by more than 5% on the latest Roku OS update. Your code runs the same as before.</>
-                    : <><strong>{changes.changedCount}</strong> of {changes.comparedCount} approaches changed speed by more than 5%, the same way on every device. Everything else stayed the same.</>}
+            <div className="results-panel dash-os-trend">
+                <div className="dash-os-trend__headline">
+                    <div className={`dash-os-trend__number ${same ? '' : latest.change > 1 ? 'is-faster' : 'is-slower'}`}>
+                        {same ? 'About the same' : `${pct.replace(/^[+−]/, '')} ${latest.change > 1 ? 'faster' : 'slower'}`}
+                    </div>
+                    <div className="dash-os-trend__label">
+                        Roku OS {shortFirmware(latest.fw)} vs. {shortFirmware(latest.previous)}
+                        <div className="results-muted results-small">across {latest.tests.toLocaleString()} tests on {latest.models} Roku model{latest.models === 1 ? '' : 's'}</div>
+                    </div>
+                </div>
+                <div className="dash-os-trend__chart">
+                    <ChartCanvas config={config} height={180} />
+                </div>
+            </div>
+            <p className="results-note">
+                Every test is compared with itself on the previous Roku OS version, on the same device model, then averaged. The line chains those changes from the oldest version.
             </p>
-            {items.length > 0 && (
-                <ul className="dash-os-list">
-                    {items.map(c => (
-                        <li key={`${c.suite}|${c.test}`}>
-                            <span className={`dash-os-list__change ${c.change > 1 ? 'is-faster' : 'is-slower'}`}>
-                                {formatChange(c.change).replace(/^[+−]/, '')} {c.change > 1 ? 'faster' : 'slower'}
-                            </span>
-                            <Link to={suiteUrl(c.suite)}>{c.suiteTitle}</Link>
-                            <span className="results-muted">: {c.testName}</span>
-                        </li>
-                    ))}
-                </ul>
-            )}
         </section>
     );
 }

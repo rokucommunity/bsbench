@@ -479,11 +479,11 @@ export function publishSiteData(options: PublishOptions) {
     suiteIndex.sort((a, b) => a.title.localeCompare(b.title));
 
     const modelList = [...models.values()].map(m => ({ ...m, firmwares: [...m.firmwares.values()].sort(compareFirmware) })).sort((a, b) => a.modelNumber.localeCompare(b.modelNumber));
-    //nothing here averages or ranks results from different suites against each other: a suite's tests are only ever
-    //compared with each other. platformOsChanges compares each test only with its own earlier self
+    //nothing here ranks results from different suites against each other: osTrend compares each test only with its own
+    //results on the previous Roku OS version, then averages those changes
     write('overview.json', {
         schemaVersion: SITE_DATA_SCHEMA_VERSION,
-        platformOsChanges: computePlatformOsChanges(allGroups)
+        osTrend: computeOsTrend(allGroups)
     });
 
     const allRuns = rollups.flatMap(r => r.runs);
@@ -641,25 +641,73 @@ export function computeRanking(groups: SummaryGroup[], tests: Array<{ key: strin
     return { thread, variant, modelCount: models.length, tests: approaches, baselines };
 }
 
+export interface OsTrendPoint {
+    /** full firmware string, e.g. 16.1.4.1210 */
+    fw: string;
+    /** the version before this one, which `change` is measured against */
+    previous?: string;
+    /** previous time / this time, averaged (geometric mean) over every test on every model that ran both; 1.02 = 2% faster */
+    change?: number;
+    /** `change` chained from the oldest version: 1.05 = 5% faster than the oldest version */
+    index: number;
+    models: number;
+    tests: number;
+}
+
 /**
- * The tests that changed the most on the latest Roku OS update, platform-wide: same direction on every model that has
- * before-and-after data, by more than `minChange`
+ * Is Roku OS getting faster, platform-wide? One point per Roku OS version, oldest first.
+ *
+ * Each test (suite, test, variant, thread, runtime) is only ever compared with itself: its median on one model on version
+ * N vs. on the same model on version N-1. Those per-test changes are averaged across every test and model, and chained
+ * into an index. No suite or test is compared with another. A version that no model ran next to its predecessor gets no
+ * change (the index carries over)
  */
-export function computePlatformOsChanges(suites: Array<{ key: string; title: string; ranking?: Ranking }>, minChange = OS_CHANGE_THRESHOLD, limit = 6) {
-    const changes = [];
+export function computeOsTrend(suites: Array<{ key: string; groups: SummaryGroup[] }>): { versions: OsTrendPoint[] } {
+    //model -> firmware -> test id -> median µs/op
+    const byModel = new Map<string, Map<string, Map<string, number>>>();
     for (const suite of suites) {
-        for (const t of suite.ranking?.tests ?? []) {
-            if (t.osChange?.consistent && Math.abs(Math.log(t.osChange.change)) >= Math.log(1 + minChange)) {
-                changes.push({ suite: suite.key, suiteTitle: suite.title, test: t.test, testName: t.name, change: t.osChange.change, models: t.osChange.models });
+        for (const g of suite.groups) {
+            if (!(g[6] > 0)) {
+                continue;
             }
+            const firmwares = byModel.get(g[4]) ?? new Map<string, Map<string, number>>();
+            byModel.set(g[4], firmwares);
+            const tests = firmwares.get(g[5]) ?? new Map<string, number>();
+            firmwares.set(g[5], tests);
+            tests.set([suite.key, g[0], g[1], g[2], g[3]].join('\u0000'), g[6]);
         }
     }
-    const comparedCount = suites.reduce((sum, s) => sum + (s.ranking?.tests.filter(t => t.osChange).length ?? 0), 0);
+    const versions = [...new Set([...byModel.values()].flatMap(firmwares => [...firmwares.keys()]))].sort(compareFirmwareFull);
+    let index = 1;
     return {
-        comparedCount,
-        changedCount: changes.length,
-        faster: changes.filter(c => c.change > 1).sort((a, b) => b.change - a.change).slice(0, limit),
-        slower: changes.filter(c => c.change < 1).sort((a, b) => a.change - b.change).slice(0, limit)
+        versions: versions.map((fw, i) => {
+            const onThis = [...byModel.values()].filter(firmwares => firmwares.has(fw));
+            if (i === 0) {
+                return { fw, index: 1, models: onThis.length, tests: 0 };
+            }
+            const previous = versions[i - 1];
+            const logs: number[] = [];
+            let models = 0;
+            for (const firmwares of onThis) {
+                const before = firmwares.get(previous);
+                if (!before) {
+                    continue;
+                }
+                const count = logs.length;
+                for (const [id, us] of firmwares.get(fw)) {
+                    const prevUs = before.get(id);
+                    if (prevUs) {
+                        logs.push(Math.log(prevUs / us));
+                    }
+                }
+                models += logs.length > count ? 1 : 0;
+            }
+            const change = logs.length ? Math.exp(logs.reduce((a, b) => a + b, 0) / logs.length) : undefined;
+            if (change) {
+                index *= change;
+            }
+            return { fw, previous, change: change && round(change, 5), index: round(index, 5), models, tests: logs.length };
+        })
     };
 }
 

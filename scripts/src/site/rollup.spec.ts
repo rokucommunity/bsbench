@@ -3,7 +3,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { DataStore } from '../data/DataStore';
 import { Catalog, computeCatalogHash, getRunFilePath, RunFile } from '../results/schema';
-import { buildYear, computeRanking, downsampleWeekly, getCachedYears, publishSiteData, TrendPoint, updateYearCaches } from './rollup';
+import { buildYear, computeOsTrend, computeRanking, downsampleWeekly, getCachedYears, publishSiteData, TrendPoint, updateYearCaches } from './rollup';
 
 const tempDir = path.join(__dirname, '../../../.tmp/rollup-spec');
 const dataDir = path.join(tempDir, 'data');
@@ -124,7 +124,7 @@ describe('rollup', () => {
         expect(readJson('suites/math/trend-2026.json').resolution).to.equal('daily');
     });
 
-    it('lists tests that changed on the latest Roku OS, each compared only with itself', () => {
+    it('tracks Roku OS speed version to version, each test compared only with itself', () => {
         //one unit: 2 runs on 15.x at 2 µs/op, then 2 runs on 16.x at 1 µs/op (twice as fast)
         writeRun(catalog, '2026-01-01T07:00:00.000Z', 'u', '4850X', '15.1.2', 2);
         writeRun(catalog, '2026-01-02T07:00:00.000Z', 'u', '4850X', '15.1.2', 2);
@@ -133,10 +133,30 @@ describe('rollup', () => {
         publishSiteData({ dataDir, outDir, currentYear: 2026, log: () => { } });
         const overview = readJson('overview.json');
 
-        //no cross-suite aggregates
-        expect(Object.keys(overview).sort()).to.eql(['platformOsChanges', 'schemaVersion']);
-        expect(overview.platformOsChanges).to.include({ comparedCount: 1, changedCount: 1 });
-        expect(overview.platformOsChanges.faster[0]).to.include({ suite: 'math', testName: 'add', change: 2 });
+        expect(Object.keys(overview).sort()).to.eql(['osTrend', 'schemaVersion']);
+        expect(overview.osTrend.versions).to.eql([
+            { fw: '15.1.2.100', index: 1, models: 1, tests: 0 },
+            { fw: '16.1.4.100', previous: '15.1.2.100', change: 2, index: 2, models: 1, tests: 1 }
+        ]);
+    });
+
+    it('averages each test against itself, and skips versions with no model on both sides', () => {
+        const groups: any[] = [
+            //model A: 15 -> 16, test a gets 2x faster, test b unchanged
+            ['a', '', 'main', 'brightscript', 'A', '15.0.0.1', 4, 4, 4, 1, 0, 100, ['a']],
+            ['b', '', 'main', 'brightscript', 'A', '15.0.0.1', 1, 1, 1, 1, 0, 100, ['a']],
+            ['a', '', 'main', 'brightscript', 'A', '16.0.0.1', 2, 2, 2, 1, 0, 200, ['a']],
+            ['b', '', 'main', 'brightscript', 'A', '16.0.0.1', 1, 1, 1, 1, 0, 200, ['a']],
+            //model B only ever ran 17: nothing to compare it with
+            ['a', '', 'main', 'brightscript', 'B', '17.0.0.1', 9, 9, 9, 1, 0, 300, ['b']]
+        ];
+        const trend = computeOsTrend([{ key: 's', groups }]);
+        expect(trend.versions.map(v => [v.fw, v.change, v.index, v.tests])).to.eql([
+            ['15.0.0.1', undefined, 1, 0],
+            //geometric mean of 2 and 1
+            ['16.0.0.1', 1.4142, 1.4142, 2],
+            ['17.0.0.1', undefined, 1.4142, 0]
+        ]);
     });
 
     it('ranks approaches across every hardware model, on each model\'s latest Roku OS', () => {
