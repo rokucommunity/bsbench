@@ -1337,27 +1337,55 @@ img {
 
 /* rows with code: hover or focus shows it, click jumps to it */
 .ranking__row--has-code {
-    position: relative;
     cursor: pointer;
-    border-radius: 4px;
 }
 
 /*
- * The row under the mouse, so it's clear which approach the code popover belongs to. Drawn partly outside the row
- * (box-shadow) so it doesn't shift the shared columns. Applies to every ranking row, even before a card's code loads
+ * The row under the mouse, so it's clear which approach the code popover belongs to: a full-width band, square-ended,
+ * edge to edge across whatever holds the ranking (--ranking-bleed is that container's side padding) and through half
+ * the gap above and below. Drawn as a ::before behind the row, so it doesn't shift the shared columns
  */
-.ranking .ranking__row:hover,
-.ranking .ranking__row--has-code:focus-visible {
-    border-radius: 4px;
-    background: rgba(108, 63, 197, 0.1);
-    box-shadow: 0 0 0 0.35rem rgba(108, 63, 197, 0.1);
+.ranking {
+    --ranking-bleed: 0.5rem;
+}
+
+.dash-answer__results {
+    --ranking-bleed: 1.1rem;
+}
+
+.results-panel {
+    --ranking-bleed: 1.25rem;
+}
+
+.ranking__row {
+    position: relative;
+    isolation: isolate;
+}
+
+.ranking__row::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset: -0.225rem calc(-1 * var(--ranking-bleed));
+    background: transparent;
+    pointer-events: none;
+}
+
+/* above the rows after it, so its code popover isn't covered */
+.ranking__row:hover,
+.ranking__row--has-code:focus-visible {
+    z-index: 2;
     outline: none;
 }
 
-[data-theme='dark'] .ranking .ranking__row:hover,
-[data-theme='dark'] .ranking .ranking__row--has-code:focus-visible {
+.ranking__row:hover::before,
+.ranking__row--has-code:focus-visible::before {
+    background: rgba(108, 63, 197, 0.1);
+}
+
+[data-theme='dark'] .ranking__row:hover::before,
+[data-theme='dark'] .ranking__row--has-code:focus-visible::before {
     background: rgba(180, 138, 224, 0.13);
-    box-shadow: 0 0 0 0.35rem rgba(180, 138, 224, 0.13);
 }
 
 /*
