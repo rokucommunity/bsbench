@@ -107,16 +107,19 @@ const devices = [
 
 /**
  * How much faster a test is on a Roku OS build than on 15.1.2, the oldest build here. Like real updates, most builds
- * leave almost every test where it was: each build changes about 6% of tests (25% slower to 35% faster) and nudges the rest
- * by well under 1%. Changes carry forward to later builds. Keyed by version (not device), so every device on a build agrees.
+ * leave almost every test where it was: each build changes about 6% of tests, anywhere from about 2x slower to 2.4x
+ * faster (a bit under half of them slowdowns, mostly small, a few big), and nudges the rest by well under 1%. Changes
+ * carry forward to later builds. Keyed by version (not device), so every device on a build agrees.
  */
 const osVersions = ['15.1.2', '16.0.1', '16.1.4'];
 function osChange(s, version) {
     let change = 1;
     for (const v of osVersions.slice(1, osVersions.indexOf(version) + 1)) {
         const id = [s.suite, s.test, s.variant, v].join('|');
+        //skewed toward small changes: a cube keeps most near 0 and a few far out
+        const amount = Math.pow(hash01(id + 'amount') * 2 - 1, 3);
         change *= hash01(id + 'changed') < 0.06
-            ? 0.75 + hash01(id + 'amount') * 0.6
+            ? Math.exp(0.1 * Math.sign(amount + 0.12) + amount * 0.8)
             : 1 + (hash01(id + 'nudge') - 0.5) * 0.01;
     }
     return change;

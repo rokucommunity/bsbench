@@ -945,15 +945,24 @@ img {
     transition: border-color 150ms, transform 150ms;
 }
 
-/* the fastest approach's code on a card: one plain inline line, no box */
+/* the fastest approach's code on a card: one line on the code background, sized to its content */
 .code-line {
-    display: block;
+    display: inline-block;
+    max-width: 100%;
     min-width: 0;
+    padding: 0.15rem 0.45rem;
+    border-radius: 4px;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+    vertical-align: top;
     font-family: var(--ifm-font-family-monospace);
-    font-size: 0.8rem;
+    font-size: 0.7rem;
+    background: var(--ifm-code-background);
+}
+
+.dash-answer > .code-line {
+    align-self: flex-start;
 }
 
 /* shiki wraps the line in its own <pre>/<code>, and Docusaurus styles those as blocks with a background: flatten them */
@@ -1287,20 +1296,6 @@ img {
     transition: none;
 }
 
-.ranking__popover-title {
-    display: flex;
-    justify-content: space-between;
-    gap: 1rem;
-    margin: 0 0.2rem 0.4rem;
-    font-size: 0.8rem;
-    font-weight: 600;
-}
-
-.ranking__popover-title span {
-    font-weight: 400;
-    color: var(--ifm-color-emphasis-600);
-}
-
 .ranking__popover .shiki-code-block,
 .ranking__popover pre {
     margin: 0;
@@ -1411,10 +1406,10 @@ img {
 
 .dash-change {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 7.5rem 6.5rem;
+    grid-template-columns: minmax(0, 1fr) minmax(7.5rem, 10rem) auto;
     gap: 0 0.9rem;
     align-items: center;
-    padding: 0.55rem 0.35rem;
+    padding: 0.4rem 0.35rem;
     border-bottom: 1px solid var(--ifm-color-emphasis-200);
     border-radius: 4px;
     color: var(--ifm-font-color-base);
@@ -1466,7 +1461,7 @@ img {
 
 .dash-change__times {
     margin-top: 0.25rem;
-    font-size: 0.7rem;
+    font-size: 0.66rem;
     font-weight: 600;
     font-variant-numeric: tabular-nums;
     white-space: nowrap;

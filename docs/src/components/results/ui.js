@@ -179,7 +179,6 @@ export function RankingBars({ ranking, limit, showOsChanges = true, showSpeed = 
         }
         return (
             <div className="ranking__popover" role="tooltip">
-                <div className="ranking__popover-title">{t.name}<span>click to jump to the code</span></div>
                 <HighlightedCode code={code.code} html={code.html} />
             </div>
         );
