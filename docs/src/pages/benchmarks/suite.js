@@ -8,7 +8,7 @@ import React, { useMemo, useState } from 'react';
 import Link from '@docusaurus/Link';
 import useDocusaurusContext from '@docusaurus/useDocusaurusContext';
 import {
-    useIndex, useData, useQuery, median, toMetric, metricLabel, formatNumber, formatDate, compareFirmware,
+    useIndex, useData, useQuery, useMetricPreference, median, toMetric, metricLabel, formatNumber, formatDate, compareFirmware,
     firmwareLabel, modelLabel, color, UNIT_DASHES, orderThreads
 } from '../../components/results/data';
 import { ResultsLayout, Panel, Select, Segmented, Badge, DataState, HighlightedCode, InlineMarkdown, describeRatio, RankingBars, rankingAgreement, describeVsFastest, formatChange } from '../../components/results/ui';
@@ -76,7 +76,8 @@ function Suite({ index, summary, file }) {
     const variant = variantParam === '*' && variants.length > 1 ? '*' : (variants.find(v => v.key === variantParam)?.key ?? variants[0]?.key ?? '');
     const chartVariant = variant === '*' ? (variants[0]?.key ?? '') : variant;
     const thread = threads.includes(query.get('thread')) ? query.get('thread') : threads[0];
-    const metric = query.get('metric') === 'us' ? 'us' : 'ops';
+    //the viewer's site-wide choice (navbar switch), not part of the URL
+    const [metric, setMetric] = useMetricPreference();
     const logScale = query.get('log') === '1';
     const range = RANGES.find(r => r.value === query.get('range')) ?? RANGES[0];
 
@@ -159,7 +160,7 @@ function Suite({ index, summary, file }) {
                         options={[...variants.map(v => ({ value: v.key, label: v.name.trim() || v.key })), { value: '*', label: 'All variants (table only)' }]} />
                 )}
                 {threads.length > 1 && <Segmented label="Thread" value={thread} onChange={value => setQuery({ thread: value })} options={threads.map(t => ({ value: t, label: t }))} />}
-                <Segmented label="Metric" value={metric} onChange={value => setQuery({ metric: value === 'ops' ? '' : value })} options={[{ value: 'ops', label: 'ops/sec' }, { value: 'us', label: 'µs/op' }]} />
+                <Segmented label="Metric" value={metric} onChange={setMetric} options={[{ value: 'us', label: 'µs/op' }, { value: 'ops', label: 'ops/sec' }]} />
                 <Segmented label="Scale" value={logScale ? '1' : '0'} onChange={value => setQuery({ log: value === '1' ? '1' : '' })} options={[{ value: '0', label: 'linear' }, { value: '1', label: 'log' }]} />
             </div>
 

@@ -11,7 +11,9 @@
 :root {
     /* one color for ops/sec and one for time per op, everywhere on the site (see METRIC_COLORS in components/results/data.js) */
     --bsb-ops: #0b7f91;
+    --bsb-ops-bg: rgba(11, 127, 145, 0.1);
     --bsb-time: #a35f00;
+    --bsb-time-bg: rgba(163, 95, 0, 0.1);
     /* RokuCommunity purple */
     --brand: #662d91;
     --brand-deep: #4a2069;
@@ -46,7 +48,9 @@
 
 [data-theme='dark'] {
     --bsb-ops: #4fd1e0;
+    --bsb-ops-bg: rgba(79, 209, 224, 0.12);
     --bsb-time: #f4b456;
+    --bsb-time-bg: rgba(244, 180, 86, 0.12);
     --ifm-color-primary: #b48ae0;
     --ifm-color-primary-dark: #a575da;
     --ifm-color-primary-darker: #9d69d6;
@@ -951,12 +955,12 @@ img {
 }
 
 /*
- * Ranked approaches (RankingBars in components/results/ui.js). The list is one grid, name | time | ops/sec | verdict,
- * and every row uses it as a subgrid, so the speed columns are only as wide as their widest value and line up exactly
+ * Ranked approaches (RankingBars in components/results/ui.js). The list is one grid, name | speed | verdict, and every
+ * row uses it as a subgrid, so the speed column is only as wide as its widest badge and the badges line up exactly
  */
 .ranking {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto auto auto;
+    grid-template-columns: minmax(0, 1fr) auto auto;
     row-gap: 0.45rem;
 }
 
@@ -990,10 +994,10 @@ img {
 }
 
 .ranking__value {
-    grid-column: 4;
+    grid-column: 3;
     grid-row: 1;
     min-width: 5.2rem;
-    padding-left: 1.5rem;
+    padding-left: 1.25rem;
     text-align: right;
     font-variant-numeric: tabular-nums;
     color: var(--ifm-color-emphasis-700);
@@ -1009,35 +1013,43 @@ img {
     color: #4cc38a;
 }
 
-/* speed columns: plain colored numbers with quieter units, right-aligned so the digits stack */
-.ranking__time,
-.ranking__ops {
+/* the speed badge, in whichever metric the viewer picked; right-aligned so the badges stack */
+.ranking__speed {
+    grid-column: 2;
     grid-row: 1;
-    padding-left: 1.25rem;
+    padding-left: 1rem;
     text-align: right;
-    white-space: nowrap;
-    font-variant-numeric: tabular-nums;
-    font-weight: 600;
     /* level with the name, even when an OS-change note wraps under it */
     align-self: start;
 }
 
-.ranking__time {
-    grid-column: 2;
-}
-
-.ranking__ops {
-    grid-column: 3;
-}
-
 .metric-unit {
     margin-left: 0.2em;
-    font-size: 0.82em;
     font-weight: 500;
-    opacity: 0.6;
+    opacity: 0.7;
 }
 
-/* narrow screens: one grid per row again, with the speeds on their own line under the name */
+/* a speed as a small pill in its metric's color */
+.metric-chip {
+    display: inline-block;
+    padding: 0.05rem 0.5rem;
+    border-radius: 999px;
+    font-size: 0.76rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.55;
+    white-space: nowrap;
+}
+
+.metric-chip.metric-ops {
+    background: var(--bsb-ops-bg);
+}
+
+.metric-chip.metric-time {
+    background: var(--bsb-time-bg);
+}
+
+/* narrow screens: one grid per row again, with the speed on its own line under the name */
 @media (max-width: 600px) {
     .ranking {
         display: flex;
@@ -1045,13 +1057,12 @@ img {
     }
 
     .ranking__row {
-        grid-template-columns: auto auto minmax(0, 1fr) auto;
-        grid-template-areas: 'label label label value' 'time ops . .' 'track track track track';
+        grid-template-columns: minmax(0, 1fr) auto;
+        grid-template-areas: 'label value' 'speed .' 'track track';
     }
 
     .ranking__label,
-    .ranking__time,
-    .ranking__ops,
+    .ranking__speed,
     .ranking__value,
     .ranking__track {
         grid-column: auto;
@@ -1059,8 +1070,7 @@ img {
     }
 
     .ranking__label { grid-area: label; }
-    .ranking__time { grid-area: time; padding-left: 0; padding-right: 1rem; }
-    .ranking__ops { grid-area: ops; padding-left: 0; }
+    .ranking__speed { grid-area: speed; padding-left: 0; text-align: left; }
     .ranking__value { grid-area: value; }
     .ranking__track { grid-area: track; }
 }
@@ -1099,6 +1109,66 @@ img {
 
 .ranking__row--baseline .ranking__bar {
     background: repeating-linear-gradient(-45deg, var(--ifm-color-emphasis-500) 0 4px, transparent 4px 7px);
+}
+
+/* navbar µs/op | ops/sec switch (src/components/MetricToggle.js) */
+.metric-toggle {
+    display: flex;
+    align-items: center;
+}
+
+.metric-toggle__buttons {
+    display: inline-flex;
+    padding: 2px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.12);
+}
+
+.metric-toggle__button {
+    padding: 0.15rem 0.65rem;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: rgba(255, 255, 255, 0.8);
+    font: inherit;
+    font-size: 0.8rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 120ms, color 120ms;
+}
+
+.metric-toggle__button:hover {
+    color: #fff;
+}
+
+/* the active option takes its metric's color, matching the badges it switches */
+.metric-toggle__button.is-active.metric-toggle__button--us {
+    background: #f4b456;
+    color: #2b1a00;
+}
+
+.metric-toggle__button.is-active.metric-toggle__button--ops {
+    background: #4fd1e0;
+    color: #00262b;
+}
+
+/* in the mobile sidebar menu (light or dark surface, not the purple bar) */
+.metric-toggle--mobile {
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.4rem var(--ifm-menu-link-padding-horizontal);
+}
+
+.metric-toggle__label {
+    font-size: 0.9rem;
+}
+
+.metric-toggle--mobile .metric-toggle__buttons {
+    background: var(--ifm-color-emphasis-200);
+}
+
+.metric-toggle--mobile .metric-toggle__button {
+    color: var(--ifm-color-emphasis-800);
 }
 
 /* ops/sec and time-per-op values (OpsValue / TimeValue in components/results/ui.js) */

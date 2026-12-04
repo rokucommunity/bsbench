@@ -4,7 +4,7 @@
 import React from 'react';
 import Link from '@docusaurus/Link';
 import Layout from '@theme/Layout';
-import { formatOpsPerSec, formatDuration } from './data';
+import { formatOpsPerSec, formatDuration, useMetricPreference } from './data';
 
 export function ResultsLayout({ title, description, children }) {
     return (
@@ -151,7 +151,8 @@ export function OsChangeNote({ osChange }) {
  * Every approach in a suite, fastest first, platform-wide (see computeRanking in scripts/src/site/rollup.ts).
  * Bar length is speed relative to the fastest
  */
-export function RankingBars({ ranking, limit, showOsChanges = true, numbers = 'full', codeFor, onSelect }) {
+export function RankingBars({ ranking, limit, showOsChanges = true, showSpeed = true, codeFor, onSelect }) {
+    const [metric] = useMetricPreference();
     if (!ranking?.tests.length) {
         return <div className="results-muted results-small">Not run yet</div>;
     }
@@ -183,14 +184,11 @@ export function RankingBars({ ranking, limit, showOsChanges = true, numbers = 'f
     const rowClass = (extra) => `ranking__row ${extra}${codeFor ? ' ranking__row--has-code' : ''}`;
     const shown = limit ? ranking.tests.slice(0, limit) : ranking.tests;
     const hidden = ranking.tests.length - shown.length;
-    //typical speed (geometric mean across models), in their own right-aligned columns so values line up row to row.
-    //'full': time per op and ops/sec; 'ops': ops/sec only (dashboard cards); 'none': neither
-    const statsTitle = 'Typical speed: geometric mean across Roku models, each on its latest Roku OS';
-    const stats = (t) => numbers === 'none' ? null : (
-        <>
-            {numbers === 'full' && <div className="ranking__time" title={statsTitle}><TimeValue us={t.us} /></div>}
-            <div className="ranking__ops" title={statsTitle}><OpsValue us={t.us} /></div>
-        </>
+    //typical speed (geometric mean across models) as one badge, in the metric picked in the navbar
+    const stats = (t) => !showSpeed ? null : (
+        <div className="ranking__speed" title="Typical speed: geometric mean across Roku models, each on its latest Roku OS">
+            <SpeedValue us={t.us} metric={metric} chip />
+        </div>
     );
     return (
         <div className="ranking">
@@ -238,18 +236,25 @@ function ValueWithUnit({ text, className }) {
 }
 
 /**
- * ops/sec, always in the ops color
+ * ops/sec, always in the ops color. `chip` draws it as a small pill
  */
-export function OpsValue({ us }) {
-    return <ValueWithUnit className="metric-ops" text={formatOpsPerSec(us)} />;
+export function OpsValue({ us, chip }) {
+    return <ValueWithUnit className={`metric-ops${chip ? ' metric-chip' : ''}`} text={formatOpsPerSec(us)} />;
 }
 
 /**
- * Time per op ("830 ns/op", "1.24 µs/op", "3.4 ms/op"), always in the time color
+ * Time per op ("830 ns/op", "1.24 µs/op", "3.4 ms/op"), always in the time color. `chip` draws it as a small pill
  */
-export function TimeValue({ us }) {
+export function TimeValue({ us, chip }) {
     const text = formatDuration(us);
-    return <ValueWithUnit className="metric-time" text={text === '–' ? text : `${text}/op`} />;
+    return <ValueWithUnit className={`metric-time${chip ? ' metric-chip' : ''}`} text={text === '–' ? text : `${text}/op`} />;
+}
+
+/**
+ * A speed in the given metric ('us' or 'ops'; see useMetricPreference)
+ */
+export function SpeedValue({ us, metric, chip }) {
+    return metric === 'ops' ? <OpsValue us={us} chip={chip} /> : <TimeValue us={us} chip={chip} />;
 }
 
 /**

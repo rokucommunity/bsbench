@@ -92,6 +92,8 @@ const config = {
                     { to: '/devices', label: 'Devices', position: 'left' },
                     { to: '/runs', label: 'Runs', position: 'left' },
                     { to: '/docs', label: 'Docs', position: 'left', activeBasePath: '/docs' },
+                    //site-wide µs/op vs ops/sec preference (src/components/MetricToggle.js)
+                    { type: 'custom-metricToggle', position: 'right' },
                     { href: repoUrl, label: 'GitHub', position: 'right' }
                 ]
             },
