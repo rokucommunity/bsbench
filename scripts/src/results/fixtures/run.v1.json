@@ -1,0 +1,158 @@
+{
+    "kind": "bsbench-run",
+    "schemaVersion": 1,
+    "runId": "03af2548-f6eb-49e2-8910-a15db991d97b",
+    "status": "complete",
+    "startedAt": "2026-12-03T19:01:03.129Z",
+    "finishedAt": "2026-12-03T19:03:26.253Z",
+    "trigger": "manual",
+    "harness": {
+        "commit": "0a3dd7ae5ed31dbebe49a7e6f64562762dcd0dbe",
+        "dirty": true,
+        "measurementVersion": 1,
+        "bsbenchVersion": "1.0.0",
+        "brighterscriptVersion": "1.0.0-alpha.44-merge-master-into-v1-dbfd744.20250403143759",
+        "nodeVersion": "v22.23.5",
+        "options": {
+            "only": [
+                "^Baseline$",
+                "^IsNumber$"
+            ]
+        }
+    },
+    "device": {
+        "key": "4850x",
+        "modelNumber": "4850X",
+        "modelName": "Ultra",
+        "friendlyModelName": "Ultra",
+        "isTv": false,
+        "isStick": false,
+        "uiResolution": "1080p",
+        "fingerprint": "397393af25"
+    },
+    "firmware": {
+        "version": "16.1.4",
+        "build": "1210",
+        "buildNumber": "G6H.14E01210A"
+    },
+    "runtimes": {
+        "brightscript": {
+            "debuggerVersion": "3.5.0"
+        },
+        "hermes": {
+            "bytecodeVersion": "96"
+        }
+    },
+    "catalogHash": "700ea2a30d796d07",
+    "benchmarks": [
+        {
+            "suite": "baseline",
+            "name": "Baseline",
+            "runtime": "brightscript",
+            "tests": [
+                {
+                    "key": "does-literally-nothing",
+                    "name": "does literally nothing",
+                    "codeHash": "81beea927cb0"
+                }
+            ],
+            "variants": [
+                {
+                    "key": "",
+                    "name": ""
+                }
+            ]
+        },
+        {
+            "suite": "is-number",
+            "name": "IsNumber",
+            "runtime": "brightscript",
+            "tests": [
+                {
+                    "key": "multi-type-check",
+                    "name": "multi type check",
+                    "codeHash": "7118accb3a8e"
+                },
+                {
+                    "key": "multi-type-check-lifted",
+                    "name": "multi type check lifted",
+                    "codeHash": "16c529cac3fa"
+                },
+                {
+                    "key": "instr-against-type-list",
+                    "name": "instr against type list",
+                    "codeHash": "a9580942873c"
+                },
+                {
+                    "key": "get-interface",
+                    "name": "getInterface",
+                    "codeHash": "b60f929b578b"
+                },
+                {
+                    "key": "type-instr",
+                    "name": "Type().instr",
+                    "codeHash": "4f19ba904617"
+                },
+                {
+                    "key": "try-catch",
+                    "name": "try catch",
+                    "codeHash": "74512c995864"
+                }
+            ],
+            "variants": [
+                {
+                    "key": "value=1",
+                    "name": " (value: 1)"
+                },
+                {
+                    "key": "value='a'",
+                    "name": " (value: 'a')"
+                }
+            ]
+        }
+    ],
+    "results": [
+        {"suite":"baseline","test":"does-literally-nothing","variant":"","thread":"main","runtime":"brightscript","usPerOp":0.04386709164732096,"samples":[[11364282,499031],[11364282,498584],[11364282,498206],[11364282,498376],[11364282,498393]]},
+        {"suite":"baseline","test":"does-literally-nothing","variant":"","thread":"render","runtime":"brightscript","usPerOp":0.04385743957412339,"samples":[[11397104,500379],[11397104,499665],[11397104,499802],[11397104,499697],[11397104,499696]]},
+        {"suite":"baseline","test":"does-literally-nothing","variant":"","thread":"task","runtime":"brightscript","usPerOp":0.04487708494280107,"samples":[[11133339,499760],[11133339,499626],[11133339,499628],[11133339,499446],[11133339,499699]]},
+        {"suite":"is-number","test":"multi-type-check","variant":"value=1","thread":"main","runtime":"brightscript","usPerOp":1.0160712110260137,"samples":[[492508,499561],[492508,500063],[492508,500299],[492508,503200],[492508,498993]]},
+        {"suite":"is-number","test":"multi-type-check-lifted","variant":"value=1","thread":"main","runtime":"brightscript","usPerOp":0.9483652106487463,"samples":[[526184,499780],[526184,499032],[526184,498802],[526184,498115],[526184,499344]]},
+        {"suite":"is-number","test":"instr-against-type-list","variant":"value=1","thread":"main","runtime":"brightscript","usPerOp":0.7638181452178634,"samples":[[655732,500913],[655732,500580],[655732,500449],[655732,501683],[655732,500675]]},
+        {"suite":"is-number","test":"get-interface","variant":"value=1","thread":"main","runtime":"brightscript","usPerOp":0.37905137142450307,"samples":[[1320306,500592],[1320306,500142],[1320306,500406],[1320306,501055],[1320306,500124]]},
+        {"suite":"is-number","test":"type-instr","variant":"value=1","thread":"main","runtime":"brightscript","usPerOp":1.6343739275103204,"samples":[[305947,500751],[305947,498170],[305947,501099],[305947,500112],[305947,500027]]},
+        {"suite":"is-number","test":"try-catch","variant":"value=1","thread":"main","runtime":"brightscript","usPerOp":0.24186841457642244,"samples":[[2068299,499544],[2068299,500620],[2068299,500359],[2068299,500530],[2068299,500228]]},
+        {"suite":"is-number","test":"multi-type-check","variant":"value='a'","thread":"main","runtime":"brightscript","usPerOp":3.1557788056819396,"samples":[[158467,499787],[158467,500886],[158467,500069],[158467,500143],[158467,499549]]},
+        {"suite":"is-number","test":"multi-type-check-lifted","variant":"value='a'","thread":"main","runtime":"brightscript","usPerOp":2.5918726378462336,"samples":[[193150,500383],[193150,500734],[193150,500684],[193150,500312],[193150,500988]]},
+        {"suite":"is-number","test":"instr-against-type-list","variant":"value='a'","thread":"main","runtime":"brightscript","usPerOp":0.7087268703266598,"samples":[[706668,501333],[706668,501028],[706668,500557],[706668,500818],[706668,500437]]},
+        {"suite":"is-number","test":"get-interface","variant":"value='a'","thread":"main","runtime":"brightscript","usPerOp":1.97458464160053,"samples":[[253516,500825],[253516,500594],[253516,500425],[253516,500929],[253516,500171]]},
+        {"suite":"is-number","test":"type-instr","variant":"value='a'","thread":"main","runtime":"brightscript","usPerOp":4.980023391345202,"samples":[[100037,498829],[100037,498886],[100037,496124],[100037,497923],[100037,499171]]},
+        {"suite":"is-number","test":"try-catch","variant":"value='a'","thread":"main","runtime":"brightscript","usPerOp":66.70500465549348,"samples":[[8592,603989],[8592,565492],[8592,565230],[8592,564549],[8592,566387]]},
+        {"suite":"is-number","test":"multi-type-check","variant":"value=1","thread":"render","runtime":"brightscript","usPerOp":0.7046328910447129,"samples":[[709190,499675],[709190,499913],[709190,499815],[709190,499489],[709190,499701]]},
+        {"suite":"is-number","test":"multi-type-check-lifted","variant":"value=1","thread":"render","runtime":"brightscript","usPerOp":0.6735605726516871,"samples":[[743768,500224],[743768,500457],[743768,501232],[743768,501326],[743768,501625]]},
+        {"suite":"is-number","test":"instr-against-type-list","variant":"value=1","thread":"render","runtime":"brightscript","usPerOp":0.6237610914276107,"samples":[[802985,500645],[802985,502094],[802985,501094],[802985,500606],[802985,499915]]},
+        {"suite":"is-number","test":"get-interface","variant":"value=1","thread":"render","runtime":"brightscript","usPerOp":0.4549077111044849,"samples":[[1100024,501166],[1100024,500327],[1100024,500371],[1100024,499889],[1100024,500294]]},
+        {"suite":"is-number","test":"type-instr","variant":"value=1","thread":"render","runtime":"brightscript","usPerOp":1.6734483336124604,"samples":[[298550,501240],[298550,497140],[298550,499850],[298550,500077],[298550,499733]]},
+        {"suite":"is-number","test":"try-catch","variant":"value=1","thread":"render","runtime":"brightscript","usPerOp":0.28206532410406177,"samples":[[1772332,499808],[1772332,500065],[1772332,500000],[1772332,499746],[1772332,499948]]},
+        {"suite":"is-number","test":"multi-type-check","variant":"value='a'","thread":"render","runtime":"brightscript","usPerOp":3.352946494228447,"samples":[[148227,496106],[148227,497144],[148227,496701],[148227,497834],[148227,497201]]},
+        {"suite":"is-number","test":"multi-type-check-lifted","variant":"value='a'","thread":"render","runtime":"brightscript","usPerOp":2.6080423346497867,"samples":[[192183,500293],[192183,502089],[192183,501260],[192183,502201],[192183,500264]]},
+        {"suite":"is-number","test":"instr-against-type-list","variant":"value='a'","thread":"render","runtime":"brightscript","usPerOp":0.7426362831385088,"samples":[[673084,499198],[673084,499450],[673084,500572],[673084,499807],[673084,500256]]},
+        {"suite":"is-number","test":"get-interface","variant":"value='a'","thread":"render","runtime":"brightscript","usPerOp":2.101274925895985,"samples":[[237504,499508],[237504,498685],[237504,499606],[237504,498418],[237504,499089]]},
+        {"suite":"is-number","test":"type-instr","variant":"value='a'","thread":"render","runtime":"brightscript","usPerOp":5.072373137814426,"samples":[[98473,500304],[98473,500699],[98473,498738],[98473,499155],[98473,498563]]},
+        {"suite":"is-number","test":"try-catch","variant":"value='a'","thread":"render","runtime":"brightscript","usPerOp":67.00053432454408,"samples":[[8609,608532],[8609,568999],[8609,569292],[8609,568009],[8609,569206]]},
+        {"suite":"is-number","test":"multi-type-check","variant":"value=1","thread":"task","runtime":"brightscript","usPerOp":0.7128508838452491,"samples":[[698878,498118],[698878,498352],[698878,497992],[698878,497668],[698878,498849]]},
+        {"suite":"is-number","test":"multi-type-check-lifted","variant":"value=1","thread":"task","runtime":"brightscript","usPerOp":0.6788692976610416,"samples":[[736781,499521],[736781,499737],[736781,500780],[736781,499344],[736781,501508]]},
+        {"suite":"is-number","test":"instr-against-type-list","variant":"value=1","thread":"task","runtime":"brightscript","usPerOp":0.6279712270690592,"samples":[[796304,499528],[796304,500045],[796304,500103],[796304,500657],[796304,499947]]},
+        {"suite":"is-number","test":"get-interface","variant":"value=1","thread":"task","runtime":"brightscript","usPerOp":0.4568431708997348,"samples":[[1094478,500382],[1094478,499324],[1094478,499920],[1094478,500596],[1094478,499802]]},
+        {"suite":"is-number","test":"type-instr","variant":"value=1","thread":"task","runtime":"brightscript","usPerOp":1.672420611144398,"samples":[[300420,503096],[300420,500396],[300420,503890],[300420,502436],[300420,502325]]},
+        {"suite":"is-number","test":"try-catch","variant":"value=1","thread":"task","runtime":"brightscript","usPerOp":0.2822658409196025,"samples":[[1772940,500057],[1772940,501139],[1772940,500304],[1772940,500767],[1772940,499935]]},
+        {"suite":"is-number","test":"multi-type-check","variant":"value='a'","thread":"task","runtime":"brightscript","usPerOp":3.353850591289299,"samples":[[149081,499575],[149081,500814],[149081,499457],[149081,500389],[149081,499742]]},
+        {"suite":"is-number","test":"multi-type-check-lifted","variant":"value='a'","thread":"task","runtime":"brightscript","usPerOp":2.618272864602663,"samples":[[191311,500313],[191311,500974],[191311,501980],[191311,499647],[191311,501608]]},
+        {"suite":"is-number","test":"instr-against-type-list","variant":"value='a'","thread":"task","runtime":"brightscript","usPerOp":0.7460392774758805,"samples":[[670206,500623],[670206,500271],[670206,499859],[670206,499645],[670206,499602]]},
+        {"suite":"is-number","test":"get-interface","variant":"value='a'","thread":"task","runtime":"brightscript","usPerOp":2.0998913513128032,"samples":[[238383,500973],[238383,500566],[238383,500929],[238383,500951],[238383,499473]]},
+        {"suite":"is-number","test":"type-instr","variant":"value='a'","thread":"task","runtime":"brightscript","usPerOp":5.089633111905978,"samples":[[97850,497466],[97850,497071],[97850,498587],[97850,497575],[97850,499404]]},
+        {"suite":"is-number","test":"try-catch","variant":"value='a'","thread":"task","runtime":"brightscript","usPerOp":68.05265632346028,"samples":[[8508,608273],[8508,571589],[8508,571230],[8508,572488],[8508,571380]]}
+    ],
+    "errors": [
+
+    ]
+}

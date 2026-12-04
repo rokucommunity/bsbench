@@ -1,4 +1,4 @@
-@suite()
+@suite({ category: "functions", title: "Conditional compile vs. runtime checks", description: "Removing code with `#if` vs. checking `type() = ""Function""` at runtime, inside and outside a function." })
 namespace ConditionalCompileVsFunctionExist
     sub setup()
         value = 1

@@ -1,4 +1,4 @@
-@suite()
+@suite({ category: "scenegraph", title: "Reading an array: local vs. m vs. node field", description: "How much slower is reading an array from `m` or a node field than from a local variable?" })
 namespace FieldArrayAccess
     sub setup()
         theVar = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]

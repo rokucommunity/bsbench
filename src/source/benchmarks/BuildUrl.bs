@@ -1,4 +1,4 @@
-@suite()
+@suite({ category: "strings", title: "Building a URL with query params", description: "A helper that appends query parameters (with and without encoding) vs. concatenating the URL by hand." })
 namespace BuildUrl
     function setup()
         uri = "https://imgx.fubo.tv/profile_avatars/02.png"

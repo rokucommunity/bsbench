@@ -1,4 +1,4 @@
-@suite()
+@suite({ category: "platform", title: "Reusing roRegex", description: "Creating a regex once and reusing it vs. creating it every time." })
 namespace roRegex
     sub setup()
         result = invalid
@@ -10,7 +10,7 @@ namespace roRegex
         result = regex.IsMatch("person@roku.com")
     end sub
 
-    @test("inline")
+    @test({ name: "inline", common: true })
     sub _()
         regex = CreateObject("roRegex", "^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$", "g") as roRegex
         result = regex.IsMatch("person@roku.com")

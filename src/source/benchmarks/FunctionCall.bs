@@ -1,10 +1,10 @@
-@suite()
+@suite({ category: "functions", title: "The cost of a function call", description: "`1 + 1` inline vs. the same thing inside a function call." })
 namespace FunctionCall
     sub setup()
         m.one = 1
     end sub
 
-    @test("1 + 1")
+    @test({ name: "1 + 1", baseline: true, description: "The same work with no function call, for reference" })
     sub _()
         result = 1 + 1
     end sub

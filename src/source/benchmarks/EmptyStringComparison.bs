@@ -1,4 +1,4 @@
-@suite()
+@suite({ question: "Check if a string is empty", category: "strings", title: "Checking for an empty string", description: "`value = """"` vs. `value.isEmpty()`, on literals and variables, empty and non-empty." })
 namespace EmptyStringComparison
     sub setup()
         result = invalid
@@ -6,42 +6,42 @@ namespace EmptyStringComparison
         nonemptyVar = "nonempty"
     end sub
 
-    @test(""""" = """"")
+    @test({ name: """"" = """"", case: "empty literal", approach: "= """"", key: "empty-literal-eq-empty-literal" })
     sub _()
         result = "" = ""
     end sub
 
-    @test("emptyVar = """"")
+    @test({ name: "emptyVar = """"", case: "empty variable", approach: "= """"" })
     sub _()
         result = emptyVar = ""
     end sub
 
-    @test(""""".isEmpty()")
+    @test({ name: """"".isEmpty()", case: "empty literal", approach: ".isEmpty()" })
     sub _()
         result = "".isEmpty()
     end sub
 
-    @test("emptyVar.isEmpty()")
+    @test({ name: "emptyVar.isEmpty()", case: "empty variable", approach: ".isEmpty()" })
     sub _()
         result = emptyVar.isEmpty()
     end sub
 
-    @test("""nonempty"" = """"")
+    @test({ name: """nonempty"" = """"", case: "non-empty literal", approach: "= """"" })
     sub _()
         result = "nonempty" = ""
     end sub
 
-    @test("nonemptyVar = """"")
+    @test({ name: "nonemptyVar = """"", case: "non-empty variable", approach: "= """"" })
     sub _()
         result = nonemptyVar = ""
     end sub
 
-    @test("""nonempty"".isEmpty()")
+    @test({ name: """nonempty"".isEmpty()", case: "non-empty literal", approach: ".isEmpty()" })
     sub _()
         result = "nonempty".isEmpty()
     end sub
 
-    @test("nonemptyVar.isEmpty()")
+    @test({ name: "nonemptyVar.isEmpty()", case: "non-empty variable", approach: ".isEmpty()" })
     sub _()
         result = nonemptyVar.isEmpty()
     end sub

@@ -1,4 +1,4 @@
-@suite()
+@suite({ category: "strings", title: "Stripping emojis", description: "Removing emojis from text with a helper vs. `.replace()`, for strings with 0, 1 or 5 emojis." })
 namespace EmojiMadness
 
     sub setup()

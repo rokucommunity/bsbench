@@ -1,4 +1,4 @@
-@suite()
+@suite({ question: "Clear an array", category: "arrays", title: "Clearing an array", description: "`array = []` vs. `array.clear()`, for empty, medium, large and huge arrays." })
 namespace ClearArray
     'these tests aren't completely accurate, because we don't currently have a way to do setup during every iteration, so we're also
     'benchmarking the time it takes to create the array in the first place. However, this is still a good approximation of the time it takes
@@ -16,17 +16,17 @@ namespace ClearArray
         end for
     end sub
 
-    @test("empty assignment")
+    @test({ name: "empty assignment", case: "empty array", approach: "assignment" })
     sub _()
         empty = []
     end sub
 
-    @test("empty .clear()")
+    @test({ name: "empty .clear()", case: "empty array", approach: ".clear()" })
     sub _()
         empty.Clear()
     end sub
 
-    @test("medium assignment")
+    @test({ name: "medium assignment", case: "medium array", approach: "assignment" })
     sub _()
         'setup
         arr = []
@@ -35,7 +35,7 @@ namespace ClearArray
         arr = []
     end sub
 
-    @test("medium .clear()")
+    @test({ name: "medium .clear()", case: "medium array", approach: ".clear()" })
     sub _()
         'setup
         arr = []
@@ -44,7 +44,7 @@ namespace ClearArray
         arr.clear()
     end sub
 
-    @test("large assignment")
+    @test({ name: "large assignment", case: "large array", approach: "assignment" })
     sub _()
         'setup
         arr = []
@@ -53,7 +53,7 @@ namespace ClearArray
         arr = []
     end sub
 
-    @test("large .clear()")
+    @test({ name: "large .clear()", case: "large array", approach: ".clear()" })
     sub _()
         'setup
         arr = []
@@ -62,14 +62,14 @@ namespace ClearArray
         arr.clear()
     end sub
 
-    @test("huge append")
+    @test({ name: "huge append", case: "huge array", approach: "append" })
     sub _()
         'setup
         arr = []
         arr.Append(huge)
     end sub
 
-    @test("huge assignment")
+    @test({ name: "huge assignment", case: "huge array", approach: "assignment" })
     sub _()
         'setup
         arr = []
@@ -78,7 +78,7 @@ namespace ClearArray
         arr = []
     end sub
 
-    @test("huge .clear()")
+    @test({ name: "huge .clear()", case: "huge array", approach: ".clear()" })
     sub _()
         'setup
         arr = []

@@ -8,7 +8,19 @@
     "benchmark": "ts-node scripts/src/cli.ts",
     "build": "bsc",
     "package": "roku-deploy zip --stagingDir ./dist --outDir ./out --outFile bsbench.zip",
-    "build-complib": "roku-deploy zip --stagingDir ./complib --outDir ./dist/componentLibraries --outFile complib.zip"
+    "build-complib": "roku-deploy zip --stagingDir ./complib --outDir ./dist/componentLibraries --outFile complib.zip",
+    "test": "mocha",
+    "data:ingest": "ts-node scripts/src/data/ingest.ts",
+    "data:rollup": "ts-node scripts/src/site/rollup.ts cache",
+    "site:data": "ts-node scripts/src/site/rollup.ts publish",
+    "site:demo": "npm run build && node scripts/dev/make-synthetic-data.js && npm run data:rollup -- --data-dir .tmp/synthetic --closed-years && npm run site:data -- --data-dir .tmp/synthetic",
+    "docs": "npm install --prefix docs && npm run start --prefix docs",
+    "build-docs": "npm install --prefix docs && npm run build --prefix docs"
+  },
+  "mocha": {
+    "spec": "scripts/src/**/*.spec.ts",
+    "require": "ts-node/register",
+    "timeout": 60000
   },
   "keywords": [],
   "author": "",
@@ -22,9 +34,14 @@
     "yargs": "^16.2.0"
   },
   "devDependencies": {
+    "@types/chai": "^4.3.20",
+    "@types/mocha": "^10.0.10",
+    "@types/node": "^20.17.10",
     "@types/prompts": "^2.4.9",
     "@types/yargs": "^15.0.5",
     "brighterscript": "https://github.com/rokucommunity/brighterscript/releases/download/v0.0.0-packages/brighterscript-1.0.0-alpha.44-merge-master-into-v1-dbfd744.20250403143759.tgz",
+    "chai": "^4.5.0",
+    "mocha": "^10.8.2",
     "roku-deploy": "^4.0.0-alpha.1",
     "ropm": "^0.11.5",
     "ts-node": "^10.9.2",

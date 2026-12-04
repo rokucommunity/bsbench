@@ -1,4 +1,4 @@
-@suite()
+@suite({ category: "numbers", title: "CInt vs. hand-written rounding", description: "Is the native `CInt()` faster than rounding with plain arithmetic?" })
 namespace CIntVsHandwritten
     sub setup()
         value = 1

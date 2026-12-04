@@ -40,3 +40,28 @@ npm run benchmark -- --host ROKU_IP_ADDRESS --password ROKU_DEV_PASSWORD --only 
 # Match all Field* suites OR all String* suites
 npm run benchmark -- --host ROKU_IP_ADDRESS --password ROKU_DEV_PASSWORD --only "^Field" "^String"
 ```
+
+## Saved results
+Every CLI run writes a results file to `./results/runs/...` (use `--out-dir` to change it, `--no-save` to skip). The file records the device model, Roku OS version and build, the bsbench commit, and the raw samples for every test.
+
+## Website
+The [bsbench website](https://rokucommunity.github.io/bsbench/) has the docs and the nightly results. Its source is in [`docs/`](docs/README.md):
+
+```bash
+npm run site:data -- --data-dir results   # roll your local results up for the results pages (optional)
+npm run docs                              # http://localhost:3000/bsbench/
+```
+
+## Nightly runs
+[`.github/workflows/nightly.yml`](.github/workflows/nightly.yml) runs the full suite every night on each device listed in the `BSBENCH_DEVICES` repo variable, stores the raw results in [bsbench-results](https://github.com/rokucommunity/bsbench-results), and deploys the website. See [Results format](docs/results-format.md) for the storage layout, how renames are handled, and the backwards-compatibility rules.
+
+### Renaming a benchmark
+Results are keyed by suite/test name, so add the old name as an alias when renaming, or the old history is orphaned:
+```brighterscript
+@suite({ aliases: ["OldSuiteName"] })
+namespace NewSuiteName
+    @test({ name: "new name", aliases: ["old name"] })
+    sub _()
+    end sub
+end namespace
+```

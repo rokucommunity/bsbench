@@ -1,4 +1,4 @@
-@suite()
+@suite({ question: "Check for a non-empty string", category: "types", title: "Is it a non-empty string?", description: "Combinations of `invalid` checks, `GetInterface()`, `isEmpty()` and comparisons to tell a non-empty string apart from everything else." })
 namespace IsNonEmptyString
     sub setup()
         text = "full"
@@ -6,45 +6,45 @@ namespace IsNonEmptyString
     end sub
 
 
-    @test("invalid check and getInterface() and isEmpty() - hit")
+    @test({ name: "invalid check and getInterface() and isEmpty() - hit", case: "a non-empty string", approach: "invalid check and getInterface() and isEmpty()" })
     sub _()
         result = text <> invalid and GetInterface(text, "ifString") <> invalid and not text.isEmpty()
     end sub
 
-    @test("invalid check and getInterface() and isEmpty() - miss")
+    @test({ name: "invalid check and getInterface() and isEmpty() - miss", case: "a number", approach: "invalid check and getInterface() and isEmpty()" })
     sub _()
         result = number <> invalid and GetInterface(number, "ifString") <> invalid and not number.isEmpty()
     end sub
 
 
-    @test("getInterface() and isEmpty() - hit")
+    @test({ name: "getInterface() and isEmpty() - hit", case: "a non-empty string", approach: "getInterface() and isEmpty()" })
     sub _()
         result = GetInterface(text, "ifString") <> invalid and not text.isEmpty()
     end sub
 
-    @test("getInterface() and isEmpty() - miss")
+    @test({ name: "getInterface() and isEmpty() - miss", case: "a number", approach: "getInterface() and isEmpty()" })
     sub _()
         result = GetInterface(number, "ifString") <> invalid and not number.isEmpty()
     end sub
 
 
-    @test("getInterface() and value <> emptyString - hit")
+    @test({ name: "getInterface() and value <> emptyString - hit", case: "a non-empty string", approach: "getInterface() and value <> emptyString" })
     sub _()
         result = GetInterface(text, "ifString") <> invalid and text <> ""
     end sub
 
-    @test("getInterface() and value <> emptyString - miss")
+    @test({ name: "getInterface() and value <> emptyString - miss", case: "a number", approach: "getInterface() and value <> emptyString" })
     sub _()
         result = GetInterface(number, "ifString") <> invalid and number <> ""
     end sub
 
 
-    @test("type() and empty string compare - hit")
+    @test({ name: "type() and empty string compare - hit", case: "a non-empty string", approach: "type() and empty string compare" })
     sub _()
         result = (type(text) = "String" or type(text) = "roString") and text <> ""
     end sub
 
-    @test("type() and empty string compare - miss")
+    @test({ name: "type() and empty string compare - miss", case: "a number", approach: "type() and empty string compare" })
     sub _()
         result = (type(number) = "String" or type(number) = "roString") and number <> ""
     end sub

@@ -1,4 +1,4 @@
-@suite()
+@suite({ category: "arrays", title: "Sparse array vs. AA with string keys", description: "Storing values by number in a sparse array vs. in an AA keyed by `idx.toStr()`." })
 namespace SparseArrayVsAAToString
     sub setup()
         arr = createObject("roArray", 101, true)

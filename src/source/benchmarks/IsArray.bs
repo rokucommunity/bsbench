@@ -1,4 +1,8 @@
 @suite({
+    question: "Check if a value is an array"
+    category: "types"
+    title: "Is it an array?"
+    description: "Checking for an array with `type()`, `GetInterface()` and `findMemberFunction()`."
     variants: {
         value: [1, [], {}]
     }
@@ -8,7 +12,7 @@ namespace IsArray
         value = variant.value
     end sub
 
-    @test("double type check")
+    @test({ name: "double type check", common: true })
     sub _()
         result = type(value) = "roArray" or type(value) = "roList"
     end sub

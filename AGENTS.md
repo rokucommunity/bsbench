@@ -14,6 +14,8 @@ npm run build          # Compile BrighterScript → BrightScript (output: ./dist
 npm run benchmark -- --host ROKU_IP --password ROKU_DEV_PASSWORD  # Build + sideload + run
 npm run package        # Package ./dist/ → ./out/bsbench.zip (no sideload)
 npm run build-complib  # Build component library → ./dist/componentLibraries/complib.zip
+npm test               # Unit tests (plugin, results format, rollups)
+npm run docs           # Website dev server (docs + results), http://localhost:3000/bsbench/
 ```
 
 To run a single benchmark suite, add `@only` annotation to the target namespace, then run normally. Remove before committing.
@@ -47,6 +49,17 @@ Runs on the Roku device:
 - `cli.ts` — parses `--host`/`--password` args, runs `Runner`
 - `Runner.ts` — builds, zips, sideloads via `roku-deploy`, listens on telnet, parses `bsbenchStatus:` JSON lines
 - `TelnetMonitor.ts` — wraps a Node.js socket connecting to Roku's debug port 8085, emits buffered lines
+
+### 5. Results storage and website
+- Device prints `bsbench:<start|result|error|done> <json>` lines (see `reportEvent` in `bsbench.bs`); every line carries the build-time `runId`. Keep event JSON keys lowercase (or set them with `data["key"]`): BrightScript lowercases AA keys from literals and dot assignment, so `suiteCount` arrives as `suitecount`.
+- `Runner.ts` writes `results/runs/<yyyy>/<mm>/<date>_<device>_<runId8>.json` plus a content-addressed `results/catalog/<hash>.json` (names, keys, source code) built by the plugin.
+- `scripts/src/results/schema.ts` — file types, `toKey()`, versioned readers (`readRun`/`readCatalog`) and migrations. Never edit `scripts/src/results/fixtures/*`; add a new fixture + migration for breaking changes.
+- `scripts/src/data/` — `DataStore` (loads a results dir, applies aliases) and `ingest.ts` (merges CI artifacts into a bsbench-results checkout).
+- `scripts/src/site/rollup.ts` — rolls raw runs up into per-year caches (`rollups/<year>/` in bsbench-results) and the small files the website reads (`docs/static/data/`, never committed).
+- `docs/` is the Docusaurus website (docs pages + `src/pages/results/` React results pages, Chart.js). It has its own `package.json`. Use `Array.from()` instead of spreading a `Set`/`Map` there: the site's Babel output turns `[...set]` into `[].concat(set)`.
+- Raw results live in the separate rokucommunity/bsbench-results repo (cold storage); `nightly.yml` pushes to it with a deploy key.
+- Suite/test keys are the identity of stored history. When renaming, add `aliases`. See `docs/results-format.md`.
+- New suites need `title`, `category` (see `scripts/src/results/categories.ts`) and `description` in `@suite({...})`. An optional markdown write-up goes in the comment block directly above `@suite`. See `docs/writing-benchmarks.md`.
 
 ### Component Library (`complib/`)
 A separate Roku component library (`BrsComponent`, `XmlComponent`) used by the `ComponentCreation` benchmark. Has its own `complib/bsconfig.json`.

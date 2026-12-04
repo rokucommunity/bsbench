@@ -8,6 +8,10 @@ namespace bsbench
     'This value is set during the build process based on the --microseconds CLI flag
     const usesMicroseconds = false
 
+    'Unique id for this run, set during the build process. Printed with every result line so the
+    'Node.js runner can ignore output from a previous (stale) run.
+    const runId = ""
+
     function getAllSuites()
         if m.allSuites = invalid
             m.allSuites = allSuites
@@ -56,11 +60,22 @@ namespace bsbench
     end function
 
     function runAsync() as object
-        return promises.onCatch(bsbench.promiseForEach(getAllSuites(), function(suite, ctx) as object
+        'the runner uses the planned suite keys to resume after a hang (see Runner.ts)
+        suiteKeys = []
+        for each suite in getAllSuites()
+            suiteKeys.push(suite.key)
+        end for
+        bsbench.reportEvent("start", { suites: suiteKeys })
+        p = promises.onCatch(bsbench.promiseForEach(getAllSuites(), function(suite, ctx) as object
             return bsbench.runSuite(suite)
         end function), function(error, ctx) as object
             bsbench.printError("runAsync", error)
+            bsbench.reportError(invalid, invalid, invalid, error)
             return promises.resolve(invalid)
+        end function, {})
+        return promises.onThen(p, function(result, ctx) as object
+            bsbench.reportEvent("done", {})
+            return promises.resolve(result)
         end function, {})
     end function
 
@@ -97,6 +112,7 @@ namespace bsbench
     end function
 
     function runSuite(suite as BenchmarkSuite) as object
+        bsbench.reportEvent("suiteStart", { suite: suite.key })
         return promises.chain(promises.ensurePromise(0), {
             suite: suite,
             'ensure the suiteNode is created beofre any tests run, this way memory is identical across all tests
@@ -112,10 +128,12 @@ namespace bsbench
             return promises.resolve(allThreadResults)
         end function).catch(function(error, ctx) as object
             bsbench.printError(`suite "${ctx.suite.name}"`, error)
+            bsbench.reportError(ctx.suite.key, invalid, invalid, error)
             return promises.resolve(invalid)
         end function).finally(function(ctx)
             'regardless of success or failure, free the suite node to clean up memory before the next suite runs
             freeSuiteNode(ctx.suite)
+            bsbench.reportEvent("suiteDone", { suite: ctx.suite.key })
         end function).toPromise()
     end function
 
@@ -196,7 +214,11 @@ namespace bsbench
                 for each s in sampleResults
                     if s <> invalid then validSamples.push(s)
                 end for
-                if validSamples.count() = 0 then return promises.resolve(invalid)
+                if validSamples.count() = 0
+                    bsbench.reportError(ctx.test.suiteKey, ctx.test.key, ctx.variant, { message: "test produced no valid samples", thread: ctx.thread })
+                    return promises.resolve(invalid)
+                end if
+                bsbench.reportResult(ctx.test, ctx.variant, ctx.thread, validSamples)
                 'average per-sample µs/op directly so the stored per-thread value is unit-canonical
                 'and reads identically in both ops/sec and µs/op final tables.
                 avgUsPerOp = bsbench.average(validSamples, "microsecondsPerOp")
@@ -207,12 +229,13 @@ namespace bsbench
                     microsecondsPerOp: avgUsPerOp,
                     samples: validSamples
                 })
-            end function, { displayName: ctx.displayName, suiteName: ctx.suiteName, thread: ctx.thread, metricColWidth: metricColWidth })
+            end function, { displayName: ctx.displayName, suiteName: ctx.suiteName, thread: ctx.thread, metricColWidth: metricColWidth, test: ctx.test, variant: ctx.variant })
         end function, { test: test, displayName: displayName, variant: variant, thread: thread, suiteName: suiteName })
         return promises.onCatch(p, function(error, ctx) as object
             bsbench.printError(`test "${ctx.displayName}"`, error)
+            bsbench.reportError(ctx.test.suiteKey, ctx.test.key, ctx.variant, error, ctx.thread)
             return promises.resolve(invalid)
-        end function, { displayName: displayName })
+        end function, { displayName: displayName, test: test, variant: variant, thread: thread })
     end function
 
     '
@@ -695,16 +718,52 @@ namespace bsbench
         return bsbench.numberToString(bsbench.getOperationsPerSecond(usPerOp))
     end function
 
-    function reportStatus(suiteName as string, testName as string, sampleNumber as integer, iterations as integer, elapsedMicroseconds as longinteger)
+    ' Machine-readable output consumed by the Node.js runner (scripts/src/Runner.ts).
+    ' Every line is `bsbench:<event> <json>` and includes the runId so stale output can be ignored.
+    sub reportEvent(eventName as string, data as object)
         #if PRINT_STATUS
-            print "bsbenchStatus: " FormatJson({
-                suiteName: suiteName,
-                testName: testName,
-                sampleNumber: sampleNumber,
-                iterations: iterations,
-                elapsedMicroseconds: elapsedMicroseconds
-            })
+            'bracket syntax preserves key casing (dot assignment would lowercase it to "runid")
+            data["runId"] = runId
+            print "bsbench:" + eventName + " " + FormatJson(data)
         #end if
+    end sub
+
+    ' Report the raw samples for one test/variant/thread. Samples are `[iterations, elapsedMicroseconds]`
+    sub reportResult(test as BenchmarkTest, variant as object, thread as string, samples as SampleResult[])
+        packedSamples = []
+        for each sample in samples
+            packedSamples.push([sample.iterations, sample.elapsedMicroseconds])
+        end for
+        bsbench.reportEvent("result", {
+            suite: test.suiteKey,
+            test: test.key,
+            variant: bsbench.getVariantKey(variant),
+            thread: thread,
+            samples: packedSamples
+        })
+    end sub
+
+    sub reportError(suiteKey as dynamic, testKey as dynamic, variant as dynamic, error as dynamic, thread = invalid as dynamic)
+        message = "unknown error"
+        if type(error) = "roAssociativeArray" and error.message <> invalid
+            message = error.message
+            if thread = invalid then thread = error.thread
+        else if error <> invalid
+            message = `${error}`
+        end if
+        data = { message: message }
+        if suiteKey <> invalid then data.suite = suiteKey
+        if testKey <> invalid then data.test = testKey
+        if variant <> invalid then data.variant = bsbench.getVariantKey(variant)
+        if thread <> invalid then data.thread = thread
+        bsbench.reportEvent("error", data)
+    end sub
+
+    function getVariantKey(variant as dynamic) as string
+        if type(variant) = "roAssociativeArray" and promises.internal.isNonEmptyString(variant.__key)
+            return variant.__key
+        end if
+        return ""
     end function
 
     function max(a as integer, b as integer) as integer
@@ -739,6 +798,8 @@ end interface
 ' A named group of benchmark tests sharing a common variant (input data).
 interface BenchmarkSuite
     name as string
+    ' Stable key used to identify this suite in stored results
+    key as string
     tests as BenchmarkTest[]
     allowedThreads as string[]
     variants as roAssociativeArray[]
@@ -749,6 +810,10 @@ end interface
 ' A single named test within a suite. func accepts (iterations, variant) and returns a SampleResult.
 interface BenchmarkTest
     name as string
+    ' Stable key used to identify this test in stored results
+    key as string
+    ' Key of the suite this test belongs to
+    suiteKey as string
     func as function
 end interface
 

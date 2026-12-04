@@ -1,0 +1,172 @@
+name: nightly-benchmarks
+
+# Runs the full benchmark suite on every device in the pool, stores the raw results in rokucommunity/bsbench-results,
+# and publishes the website (docs + results) to GitHub Pages.
+#
+# Setup (one time):
+#  - Repo variable BSBENCH_DEVICES: JSON array of runner labels, one per physical device, e.g.
+#      ["roku-4850x", "roku-4900x-os15", "roku-4900x-os16", "roku-tv-c000x"]
+#    Each label must match exactly one self-hosted runner that exposes ROKU_HOST and ROKU_PASSWORD for its Roku.
+#    Several units may share a model (e.g. one locked to each Roku OS version); the site groups them by model.
+#  - Secret BSBENCH_RESULTS_DEPLOY_KEY: the private half of a deploy key with write access on bsbench-results
+#    (deploy keys never expire and can only touch that one repo).
+#  - Settings > Pages > Source: "GitHub Actions"
+
+on:
+  schedule:
+    # 07:00 UTC = 2-3am US Eastern, when the shared device runners are idle
+    - cron: '0 7 * * *'
+  workflow_dispatch:
+    inputs:
+      devices:
+        description: 'JSON array of runner labels (defaults to the BSBENCH_DEVICES repo variable)'
+        required: false
+      only:
+        description: 'Only run suites matching this regex (filtered runs are stored but flagged)'
+        required: false
+      store:
+        description: 'Store the results in bsbench-results'
+        type: boolean
+        default: true
+      rebuild:
+        description: 'Rebuild every year of rolled-up data from raw runs (normally done on the 1st of each month)'
+        type: boolean
+        default: false
+
+env:
+  NODE_VERSION: '22'
+
+concurrency:
+  group: nightly-benchmarks
+  cancel-in-progress: false
+
+jobs:
+  benchmark:
+    name: benchmark (${{ matrix.device }})
+    strategy:
+      fail-fast: false
+      matrix:
+        device: ${{ fromJSON(inputs.devices || vars.BSBENCH_DEVICES || '["roku-latest"]') }}
+    runs-on: [self-hosted, '${{ matrix.device }}', enabled]
+    # the full suite takes roughly 3 hours per device
+    timeout-minutes: 600
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - run: npm ci
+      - name: Run benchmarks
+        # Two layers of retries:
+        #  - if the device hangs partway through, the runner itself relaunches the app and continues with the suites
+        #    that haven't finished (--retries, default 2), all in the same results file. Exit code 2 = it saved a
+        #    partial run, which still gets stored.
+        #  - exit code 1 means it couldn't run at all (device unreachable, sideload failed, console busy...), so try
+        #    the whole thing again a few times, a few minutes apart.
+        shell: bash
+        run: |
+          for attempt in 1 2 3; do
+            set +e
+            npm run benchmark -- \
+              --host "$ROKU_HOST" --password "$ROKU_PASSWORD" \
+              --device-key "${{ matrix.device }}" \
+              --trigger "${{ github.event_name == 'schedule' && 'nightly' || 'manual' }}" \
+              --out-dir results \
+              ${{ inputs.only && format('--only "{0}"', inputs.only) || '' }}
+            code=$?
+            set -e
+            if [ "$code" -eq 2 ]; then
+              echo "::warning::Partial run on ${{ matrix.device }}: some suites were skipped after the device stopped responding. See the run file's errors."
+            fi
+            if [ "$code" -ne 1 ]; then
+              exit 0
+            fi
+            echo "::warning::Benchmark attempt $attempt failed (exit code $code)"
+            if [ "$attempt" -lt 3 ]; then
+              sleep 300
+            fi
+          done
+          echo "::error::Benchmarks failed 3 times on ${{ matrix.device }}"
+          exit 1
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: results-${{ matrix.device }}
+          path: results/
+          if-no-files-found: warn
+          retention-days: 30
+
+  publish:
+    needs: benchmark
+    # publish whatever devices succeeded, even if one failed
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - run: npm ci --ignore-scripts
+
+      - name: Check out bsbench-results (partial)
+        uses: actions/checkout@v7
+        with:
+          repository: rokucommunity/bsbench-results
+          path: results-repo
+          ssh-key: ${{ secrets.BSBENCH_RESULTS_DEPLOY_KEY }}
+          # history without file contents; only the folders below are downloaded
+          filter: blob:none
+          sparse-checkout: |
+            catalog
+            rollups
+      - id: rebuild
+        # a full rebuild of every year's rolled-up data on the 1st of each month (or on request), so renames added
+        # later also apply to old years and any cache mistake heals itself
+        run: |
+          if [ "${{ inputs.rebuild }}" = "true" ] || { [ "${{ github.event_name }}" = "schedule" ] && [ "$(date -u +%d)" = "01" ]; }; then
+            echo "all=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "all=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Widen the checkout to the years this build needs
+        run: bash scripts/ci/sparse-results.sh results-repo ${{ steps.rebuild.outputs.all == 'true' && '--all' || '' }}
+
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: results-*
+          path: incoming
+      - name: Ingest results
+        if: ${{ github.event_name == 'schedule' || inputs.store }}
+        run: npm run data:ingest -- --data-dir results-repo --from incoming
+      - name: Update rolled-up data for finished years
+        run: npm run data:rollup -- --data-dir results-repo ${{ steps.rebuild.outputs.all == 'true' && '--all' || '--closed-years' }}
+      - name: Commit to bsbench-results
+        if: ${{ github.event_name == 'schedule' || inputs.store }}
+        working-directory: results-repo
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add --sparse -A
+          if git diff --cached --quiet; then
+            echo "Nothing new to store"
+          else
+            git commit -m "Benchmark results $(date -u +%Y-%m-%d)"
+            git push origin HEAD
+          fi
+
+      - name: Build the website
+        run: |
+          npm run site:data -- --data-dir results-repo
+          npm run build-docs
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: docs/build
+      - id: deploy
+        uses: actions/deploy-pages@v5

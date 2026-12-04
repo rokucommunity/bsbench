@@ -1,4 +1,4 @@
-@suite()
+@suite({ category: "language", title: "Optional chaining vs. a path helper", description: "`a?.b?.c` vs. a loop that walks the path, for hits and misses, shallow and deep." })
 namespace OptionalChainVsLoopGet
     sub setup()
         aa = {
@@ -20,45 +20,45 @@ namespace OptionalChainVsLoopGet
         }
     end sub
 
-    @test("optional chain hit shallow")
+    @test({ name: "optional chain hit shallow", case: "hit, shallow", approach: "optional chain" })
     sub _()
         value = aa?.alpha?.name
     end sub
 
-    @test("loop get hit shallow")
+    @test({ name: "loop get hit shallow", case: "hit, shallow", approach: "loop get" })
     sub _()
         value = getString(aa, "alpha.name")
     end sub
 
 
-    @test("optional chain miss shallow")
+    @test({ name: "optional chain miss shallow", case: "miss, shallow", approach: "optional chain" })
     sub _()
         value = aa?.notThere?.name
     end sub
 
-    @test("loop get miss shallow")
+    @test({ name: "loop get miss shallow", case: "miss, shallow", approach: "loop get" })
     sub _()
         value = getString(aa, "notThere.name")
     end sub
 
 
-    @test("optional chain hit deep")
+    @test({ name: "optional chain hit deep", case: "hit, deep", approach: "optional chain" })
     sub _()
         value = aa?.alpha?.beta?.charlie?.delta?.echo?.name
     end sub
 
-    @test("loop get hit deep")
+    @test({ name: "loop get hit deep", case: "hit, deep", approach: "loop get" })
     sub _()
         value = getString(aa, "alpha.beta.charlie.delta.echo.name")
     end sub
 
 
-    @test("optional chain miss deep")
+    @test({ name: "optional chain miss deep", case: "miss, deep", approach: "optional chain" })
     sub _()
         value = aa?.alpha?.beta?.charlie?.delta?.notThere?.name
     end sub
 
-    @test("loop get miss deep")
+    @test({ name: "loop get miss deep", case: "miss, deep", approach: "loop get" })
     sub _()
         value = getString(aa, "alpha.beta.charlie.delta.notThere.name")
     end sub

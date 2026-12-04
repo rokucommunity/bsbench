@@ -4,7 +4,7 @@
 ' Option B: one append of a literal    result.append([1, 2])
 ' The crossover point (if any) sets SPREAD_APPEND_THRESHOLD in the compiler.
 ' Secondary factors: an `m.result` target (and building in a local temp instead), and value kinds.
-@suite()
+@suite({ category: "language", title: "Array spread", description: "How array spread (`[...a, 1, 2]`) should be transpiled: one `push` per element, or `append` with a literal." })
 namespace SpreadTrailingElements
     sub setup()
         defaults = [10, 20]
@@ -14,21 +14,21 @@ namespace SpreadTrailingElements
         v4 = true
     end sub
 
-    @test("1 element: push")
+    @test({ case: "1 element", approach: "push" })
     sub _()
         result = []
         result.append(defaults)
         result.push(1)
     end sub
 
-    @test("1 element: append literal")
+    @test({ case: "1 element", approach: "append literal" })
     sub _()
         result = []
         result.append(defaults)
         result.append([1])
     end sub
 
-    @test("2 elements: push")
+    @test({ case: "2 elements", approach: "push" })
     sub _()
         result = []
         result.append(defaults)
@@ -36,14 +36,14 @@ namespace SpreadTrailingElements
         result.push(2)
     end sub
 
-    @test("2 elements: append literal")
+    @test({ case: "2 elements", approach: "append literal" })
     sub _()
         result = []
         result.append(defaults)
         result.append([1, 2])
     end sub
 
-    @test("3 elements: push")
+    @test({ case: "3 elements", approach: "push" })
     sub _()
         result = []
         result.append(defaults)
@@ -52,14 +52,14 @@ namespace SpreadTrailingElements
         result.push(3)
     end sub
 
-    @test("3 elements: append literal")
+    @test({ case: "3 elements", approach: "append literal" })
     sub _()
         result = []
         result.append(defaults)
         result.append([1, 2, 3])
     end sub
 
-    @test("4 elements: push")
+    @test({ case: "4 elements", approach: "push" })
     sub _()
         result = []
         result.append(defaults)
@@ -69,14 +69,14 @@ namespace SpreadTrailingElements
         result.push(4)
     end sub
 
-    @test("4 elements: append literal")
+    @test({ case: "4 elements", approach: "append literal" })
     sub _()
         result = []
         result.append(defaults)
         result.append([1, 2, 3, 4])
     end sub
 
-    @test("5 elements: push")
+    @test({ case: "5 elements", approach: "push" })
     sub _()
         result = []
         result.append(defaults)
@@ -87,14 +87,14 @@ namespace SpreadTrailingElements
         result.push(5)
     end sub
 
-    @test("5 elements: append literal")
+    @test({ case: "5 elements", approach: "append literal" })
     sub _()
         result = []
         result.append(defaults)
         result.append([1, 2, 3, 4, 5])
     end sub
 
-    @test("6 elements: push")
+    @test({ case: "6 elements", approach: "push" })
     sub _()
         result = []
         result.append(defaults)
@@ -106,14 +106,14 @@ namespace SpreadTrailingElements
         result.push(6)
     end sub
 
-    @test("6 elements: append literal")
+    @test({ case: "6 elements", approach: "append literal" })
     sub _()
         result = []
         result.append(defaults)
         result.append([1, 2, 3, 4, 5, 6])
     end sub
 
-    @test("7 elements: push")
+    @test({ case: "7 elements", approach: "push" })
     sub _()
         result = []
         result.append(defaults)
@@ -126,14 +126,14 @@ namespace SpreadTrailingElements
         result.push(7)
     end sub
 
-    @test("7 elements: append literal")
+    @test({ case: "7 elements", approach: "append literal" })
     sub _()
         result = []
         result.append(defaults)
         result.append([1, 2, 3, 4, 5, 6, 7])
     end sub
 
-    @test("8 elements: push")
+    @test({ case: "8 elements", approach: "push" })
     sub _()
         result = []
         result.append(defaults)
@@ -147,14 +147,14 @@ namespace SpreadTrailingElements
         result.push(8)
     end sub
 
-    @test("8 elements: append literal")
+    @test({ case: "8 elements", approach: "append literal" })
     sub _()
         result = []
         result.append(defaults)
         result.append([1, 2, 3, 4, 5, 6, 7, 8])
     end sub
 
-    @test("10 elements: push")
+    @test({ case: "10 elements", approach: "push" })
     sub _()
         result = []
         result.append(defaults)
@@ -170,14 +170,14 @@ namespace SpreadTrailingElements
         result.push(10)
     end sub
 
-    @test("10 elements: append literal")
+    @test({ case: "10 elements", approach: "append literal" })
     sub _()
         result = []
         result.append(defaults)
         result.append([1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
     end sub
 
-    @test("12 elements: push")
+    @test({ case: "12 elements", approach: "push" })
     sub _()
         result = []
         result.append(defaults)
@@ -195,14 +195,14 @@ namespace SpreadTrailingElements
         result.push(12)
     end sub
 
-    @test("12 elements: append literal")
+    @test({ case: "12 elements", approach: "append literal" })
     sub _()
         result = []
         result.append(defaults)
         result.append([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12])
     end sub
 
-    @test("14 elements: push")
+    @test({ case: "14 elements", approach: "push" })
     sub _()
         result = []
         result.append(defaults)
@@ -222,14 +222,14 @@ namespace SpreadTrailingElements
         result.push(14)
     end sub
 
-    @test("14 elements: append literal")
+    @test({ case: "14 elements", approach: "append literal" })
     sub _()
         result = []
         result.append(defaults)
         result.append([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14])
     end sub
 
-    @test("16 elements: push")
+    @test({ case: "16 elements", approach: "push" })
     sub _()
         result = []
         result.append(defaults)
@@ -251,14 +251,14 @@ namespace SpreadTrailingElements
         result.push(16)
     end sub
 
-    @test("16 elements: append literal")
+    @test({ case: "16 elements", approach: "append literal" })
     sub _()
         result = []
         result.append(defaults)
         result.append([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16])
     end sub
 
-    @test("18 elements: push")
+    @test({ case: "18 elements", approach: "push" })
     sub _()
         result = []
         result.append(defaults)
@@ -282,14 +282,14 @@ namespace SpreadTrailingElements
         result.push(18)
     end sub
 
-    @test("18 elements: append literal")
+    @test({ case: "18 elements", approach: "append literal" })
     sub _()
         result = []
         result.append(defaults)
         result.append([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18])
     end sub
 
-    @test("20 elements: push")
+    @test({ case: "20 elements", approach: "push" })
     sub _()
         result = []
         result.append(defaults)
@@ -315,14 +315,14 @@ namespace SpreadTrailingElements
         result.push(20)
     end sub
 
-    @test("20 elements: append literal")
+    @test({ case: "20 elements", approach: "append literal" })
     sub _()
         result = []
         result.append(defaults)
         result.append([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20])
     end sub
 
-    @test("22 elements: push")
+    @test({ case: "22 elements", approach: "push" })
     sub _()
         result = []
         result.append(defaults)
@@ -350,14 +350,14 @@ namespace SpreadTrailingElements
         result.push(22)
     end sub
 
-    @test("22 elements: append literal")
+    @test({ case: "22 elements", approach: "append literal" })
     sub _()
         result = []
         result.append(defaults)
         result.append([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22])
     end sub
 
-    @test("24 elements: push")
+    @test({ case: "24 elements", approach: "push" })
     sub _()
         result = []
         result.append(defaults)
@@ -387,14 +387,14 @@ namespace SpreadTrailingElements
         result.push(24)
     end sub
 
-    @test("24 elements: append literal")
+    @test({ case: "24 elements", approach: "append literal" })
     sub _()
         result = []
         result.append(defaults)
         result.append([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24])
     end sub
 
-    @test("26 elements: push")
+    @test({ case: "26 elements", approach: "push" })
     sub _()
         result = []
         result.append(defaults)
@@ -426,14 +426,14 @@ namespace SpreadTrailingElements
         result.push(26)
     end sub
 
-    @test("26 elements: append literal")
+    @test({ case: "26 elements", approach: "append literal" })
     sub _()
         result = []
         result.append(defaults)
         result.append([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26])
     end sub
 
-    @test("28 elements: push")
+    @test({ case: "28 elements", approach: "push" })
     sub _()
         result = []
         result.append(defaults)
@@ -467,14 +467,14 @@ namespace SpreadTrailingElements
         result.push(28)
     end sub
 
-    @test("28 elements: append literal")
+    @test({ case: "28 elements", approach: "append literal" })
     sub _()
         result = []
         result.append(defaults)
         result.append([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28])
     end sub
 
-    @test("30 elements: push")
+    @test({ case: "30 elements", approach: "push" })
     sub _()
         result = []
         result.append(defaults)
@@ -510,14 +510,14 @@ namespace SpreadTrailingElements
         result.push(30)
     end sub
 
-    @test("30 elements: append literal")
+    @test({ case: "30 elements", approach: "append literal" })
     sub _()
         result = []
         result.append(defaults)
         result.append([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30])
     end sub
 
-    @test("32 elements: push")
+    @test({ case: "32 elements", approach: "push" })
     sub _()
         result = []
         result.append(defaults)
@@ -555,21 +555,21 @@ namespace SpreadTrailingElements
         result.push(32)
     end sub
 
-    @test("32 elements: append literal")
+    @test({ case: "32 elements", approach: "append literal" })
     sub _()
         result = []
         result.append(defaults)
         result.append([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32])
     end sub
 
-    @test("m.result, 1 element: push")
+    @test({ case: "m.result, 1 element", approach: "push" })
     sub _()
         m.result = []
         m.result.append(defaults)
         m.result.push(1)
     end sub
 
-    @test("m.result, 1 element: push on local temp, then assign")
+    @test({ case: "m.result, 1 element", approach: "push on local temp, then assign" })
     sub _()
         __bsc_tmp = []
         __bsc_tmp.append(defaults)
@@ -577,14 +577,14 @@ namespace SpreadTrailingElements
         m.result = __bsc_tmp
     end sub
 
-    @test("m.result, 1 element: append literal")
+    @test({ case: "m.result, 1 element", approach: "append literal" })
     sub _()
         m.result = []
         m.result.append(defaults)
         m.result.append([1])
     end sub
 
-    @test("m.result, 2 elements: push")
+    @test({ case: "m.result, 2 elements", approach: "push" })
     sub _()
         m.result = []
         m.result.append(defaults)
@@ -592,7 +592,7 @@ namespace SpreadTrailingElements
         m.result.push(2)
     end sub
 
-    @test("m.result, 2 elements: push on local temp, then assign")
+    @test({ case: "m.result, 2 elements", approach: "push on local temp, then assign" })
     sub _()
         __bsc_tmp = []
         __bsc_tmp.append(defaults)
@@ -601,14 +601,14 @@ namespace SpreadTrailingElements
         m.result = __bsc_tmp
     end sub
 
-    @test("m.result, 2 elements: append literal")
+    @test({ case: "m.result, 2 elements", approach: "append literal" })
     sub _()
         m.result = []
         m.result.append(defaults)
         m.result.append([1, 2])
     end sub
 
-    @test("m.result, 4 elements: push")
+    @test({ case: "m.result, 4 elements", approach: "push" })
     sub _()
         m.result = []
         m.result.append(defaults)
@@ -618,7 +618,7 @@ namespace SpreadTrailingElements
         m.result.push(4)
     end sub
 
-    @test("m.result, 4 elements: push on local temp, then assign")
+    @test({ case: "m.result, 4 elements", approach: "push on local temp, then assign" })
     sub _()
         __bsc_tmp = []
         __bsc_tmp.append(defaults)
@@ -629,14 +629,14 @@ namespace SpreadTrailingElements
         m.result = __bsc_tmp
     end sub
 
-    @test("m.result, 4 elements: append literal")
+    @test({ case: "m.result, 4 elements", approach: "append literal" })
     sub _()
         m.result = []
         m.result.append(defaults)
         m.result.append([1, 2, 3, 4])
     end sub
 
-    @test("m.result, 8 elements: push")
+    @test({ case: "m.result, 8 elements", approach: "push" })
     sub _()
         m.result = []
         m.result.append(defaults)
@@ -650,7 +650,7 @@ namespace SpreadTrailingElements
         m.result.push(8)
     end sub
 
-    @test("m.result, 8 elements: push on local temp, then assign")
+    @test({ case: "m.result, 8 elements", approach: "push on local temp, then assign" })
     sub _()
         __bsc_tmp = []
         __bsc_tmp.append(defaults)
@@ -665,14 +665,14 @@ namespace SpreadTrailingElements
         m.result = __bsc_tmp
     end sub
 
-    @test("m.result, 8 elements: append literal")
+    @test({ case: "m.result, 8 elements", approach: "append literal" })
     sub _()
         m.result = []
         m.result.append(defaults)
         m.result.append([1, 2, 3, 4, 5, 6, 7, 8])
     end sub
 
-    @test("m.result, 16 elements: push")
+    @test({ case: "m.result, 16 elements", approach: "push" })
     sub _()
         m.result = []
         m.result.append(defaults)
@@ -694,7 +694,7 @@ namespace SpreadTrailingElements
         m.result.push(16)
     end sub
 
-    @test("m.result, 16 elements: push on local temp, then assign")
+    @test({ case: "m.result, 16 elements", approach: "push on local temp, then assign" })
     sub _()
         __bsc_tmp = []
         __bsc_tmp.append(defaults)
@@ -717,14 +717,14 @@ namespace SpreadTrailingElements
         m.result = __bsc_tmp
     end sub
 
-    @test("m.result, 16 elements: append literal")
+    @test({ case: "m.result, 16 elements", approach: "append literal" })
     sub _()
         m.result = []
         m.result.append(defaults)
         m.result.append([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16])
     end sub
 
-    @test("4 string values: push")
+    @test({ case: "4 string values", approach: "push" })
     sub _()
         result = []
         result.append(defaults)
@@ -734,14 +734,14 @@ namespace SpreadTrailingElements
         result.push("value4")
     end sub
 
-    @test("4 string values: append literal")
+    @test({ case: "4 string values", approach: "append literal" })
     sub _()
         result = []
         result.append(defaults)
         result.append(["value1", "value2", "value3", "value4"])
     end sub
 
-    @test("4 variable values: push")
+    @test({ case: "4 variable values", approach: "push" })
     sub _()
         result = []
         result.append(defaults)
@@ -751,14 +751,14 @@ namespace SpreadTrailingElements
         result.push(v4)
     end sub
 
-    @test("4 variable values: append literal")
+    @test({ case: "4 variable values", approach: "append literal" })
     sub _()
         result = []
         result.append(defaults)
         result.append([v1, v2, v3, v4])
     end sub
 
-    @test("4 nested array values: push")
+    @test({ case: "4 nested array values", approach: "push" })
     sub _()
         result = []
         result.append(defaults)
@@ -768,7 +768,7 @@ namespace SpreadTrailingElements
         result.push([4])
     end sub
 
-    @test("4 nested array values: append literal")
+    @test({ case: "4 nested array values", approach: "append literal" })
     sub _()
         result = []
         result.append(defaults)

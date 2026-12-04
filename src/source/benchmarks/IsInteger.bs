@@ -1,4 +1,8 @@
 @suite({
+    question: "Check if a value is an integer"
+    category: "types"
+    title: "Is it an integer?"
+    description: "Several ways to check for an integer, run against integers, floats, strings and booleans."
     variants: {
         value: [1, 1&, 1.1, "1.1", true, false, invalid]
     }
@@ -8,7 +12,7 @@ namespace IsInteger
         value = variant.value
     end sub
 
-    @test("double type check")
+    @test({ name: "double type check", common: true })
     sub _()
         result = type(value) = "Integer" or type(value) = "roInt" or type(value) = "roInteger" or type(value) = "LongInteger"
     end sub
