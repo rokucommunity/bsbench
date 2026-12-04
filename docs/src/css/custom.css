@@ -1039,13 +1039,16 @@ img {
     row-gap: 1.1rem;
 }
 
-/* each rail is its row's bar color: green for the fastest, purple for the rest */
-.ranking__row--code-open .ranking__code {
-    border-left-color: rgba(108, 63, 197, 0.55);
-}
-
-.ranking__row--winner .ranking__code {
-    border-left-color: #1a9e5c;
+/* a hairline divider centered in the gap between open rows, so it's clear where one ends and the next begins */
+.ranking__row--code-open + .ranking__row--code-open::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: -0.55rem;
+    height: 1px;
+    background: var(--bsb-card-border);
+    pointer-events: none;
 }
 
 /* the category badge filters the library (it doesn't open the card) */
