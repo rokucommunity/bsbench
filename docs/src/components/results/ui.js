@@ -274,6 +274,28 @@ export function SpeedValue({ us, metric, chip }) {
 }
 
 /**
+ * The "show every approach's code" toggle: a chevron that points down, and flips up while the code is showing. A span
+ * acting as a button, so it also works inside cards, which are links
+ */
+export function CodeEyeToggle({ open, onToggle }) {
+    const toggle = (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        onToggle();
+    };
+    const label = open ? 'Hide code' : 'Show all code';
+    return (
+        <span role="button" tabIndex={0} aria-pressed={open} aria-label={label} title={label}
+            className={`code-eye ${open ? 'is-open' : ''}`}
+            onClick={toggle} onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && toggle(e)}>
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M6 9l6 6 6-6" />
+            </svg>
+        </span>
+    );
+}
+
+/**
  * A baseline's speed against the fastest approach: "4x faster", "about the same", "45% slower"
  */
 export function describeVsFastest(relative) {

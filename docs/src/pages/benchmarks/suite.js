@@ -11,7 +11,7 @@ import {
     useIndex, useData, useQuery, useMetricPreference, median, toMetric, metricLabel, formatNumber, formatDate, compareFirmware,
     firmwareLabel, modelLabel, color, UNIT_DASHES, orderThreads
 } from '../../components/results/data';
-import { ResultsLayout, Panel, Select, Segmented, Badge, DataState, HighlightedCode, InlineMarkdown, describeRatio, RankingBars, rankingAgreement, describeVsFastest, formatChange, describeSlower, SpeedValue } from '../../components/results/ui';
+import { ResultsLayout, Panel, Select, Segmented, Badge, DataState, HighlightedCode, InlineMarkdown, describeRatio, RankingBars, rankingAgreement, describeVsFastest, formatChange, describeSlower, SpeedValue, CodeEyeToggle } from '../../components/results/ui';
 import ChartCanvas from '../../components/results/ChartCanvas';
 
 //summary.groups columns (see publishSiteData in scripts/src/site/rollup.ts)
@@ -213,10 +213,7 @@ function PlatformAnswer({ ranking, variantName, summary }) {
     return (
         <Panel title="Fastest to slowest, on every Roku device" note={where}>
             <div className="ranking-toolbar">
-                <span role="button" tabIndex={0} aria-expanded={showCode} className="code-disclosure"
-                    onClick={() => setShowCode(open => !open)} onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && setShowCode(open => !open)}>
-                    {showCode ? 'hide code ▴' : 'all code ▾'}
-                </span>
+                <CodeEyeToggle open={showCode} onToggle={() => setShowCode(open => !open)} />
             </div>
             <RankingBars ranking={ranking} codeFor={codeFor} onSelect={jumpToCode} showCode={showCode} />
             <p className="results-note">

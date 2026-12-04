@@ -1088,20 +1088,35 @@ img {
     flex: 0 1 auto;
 }
 
-/* a quiet text link, not a button or chip, so it can't be mistaken for the category badge */
-.code-disclosure {
+/* the code toggle: a bare chevron (no border or fill), so it can't be mistaken for the category badge */
+.code-eye {
+    display: inline-flex;
     flex: none;
-    font-size: 0.75rem;
-    color: var(--ifm-color-emphasis-600);
-    white-space: nowrap;
+    align-items: center;
+    justify-content: center;
+    width: 1.6rem;
+    height: 1.6rem;
+    border-radius: 6px;
+    color: var(--ifm-color-emphasis-500);
     cursor: pointer;
-    user-select: none;
+    transition: color 120ms, background 120ms;
 }
 
-.code-disclosure:hover,
-.code-disclosure[aria-expanded='true'] {
+.code-eye:hover {
     color: var(--ifm-color-primary);
-    text-decoration: underline;
+    background: rgba(108, 63, 197, 0.1);
+}
+
+.code-eye svg {
+    transition: transform 150ms ease;
+}
+
+.code-eye.is-open {
+    color: var(--ifm-color-primary);
+}
+
+.code-eye.is-open svg {
+    transform: rotate(180deg);
 }
 
 /* shiki wraps the line in its own <pre>/<code>, and Docusaurus styles those as blocks with a background: flatten them */

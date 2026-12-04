@@ -17,7 +17,7 @@ import Link from '@docusaurus/Link';
 import { useHistory } from '@docusaurus/router';
 import useBaseUrl from '@docusaurus/useBaseUrl';
 import { useData } from './data';
-import { CategoryBadge, RankingBars, Badge, describeFaster } from './ui';
+import { CategoryBadge, RankingBars, Badge, describeFaster, CodeEyeToggle } from './ui';
 
 /**
  * How much faster this suite's best approach is: `{ ratio, label, title, neutral }`. Always returns something
@@ -59,9 +59,7 @@ export default function AnswerCard({ index, suite, limit = 6 }) {
     const [wantCode, setWantCode] = useState(false);
     //the chin's Code toggle: every approach's code inline, under its row
     const [showCode, setShowCode] = useState(false);
-    const toggleCode = (e) => {
-        e.preventDefault();
-        e.stopPropagation();
+    const toggleCode = () => {
         setWantCode(true);
         setShowCode(open => !open);
     };
@@ -76,13 +74,7 @@ export default function AnswerCard({ index, suite, limit = 6 }) {
                 <div className="dash-answer__question">{suite.question ?? suite.title}</div>
                 <div className="dash-answer__codebar">
                     <CodeLine item={winner} />
-                    {ranking?.tests.length > 0 && (
-                        <span role="button" tabIndex={0} aria-expanded={showCode} className="code-disclosure"
-                            title={showCode ? 'Hide the code' : 'Show every approach\'s code under its row'}
-                            onClick={toggleCode} onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && toggleCode(e)}>
-                            {showCode ? 'hide code ▴' : 'all code ▾'}
-                        </span>
-                    )}
+                    {ranking?.tests.length > 0 && <CodeEyeToggle open={showCode} onToggle={toggleCode} />}
                 </div>
             </div>
             <div className="dash-answer__results">
