@@ -384,7 +384,7 @@ export function publishSiteData(options: PublishOptions) {
     const suiteKeys = new Set([...definitions.keys(), ...rollups.flatMap(r => [...r.suites.keys()])]);
     const suiteIndex = [];
     //every suite's medians, for the dashboard's comparisons across Roku OS versions
-    const allGroups: Array<{ key: string; title: string; tests: Array<{ key: string; name: string }>; variants: Array<{ key: string; name: string }>; groups: SummaryGroup[]; ranking?: Ranking }> = [];
+    const allGroups: Array<{ key: string; title: string; question?: string; tests: Array<{ key: string; name: string }>; variants: Array<{ key: string; name: string }>; groups: SummaryGroup[]; ranking?: Ranking }> = [];
     for (const key of suiteKeys) {
         const definition = definitions.get(key);
         const yearsWithData = rollups.filter(r => r.suites.has(key));
@@ -426,7 +426,7 @@ export function publishSiteData(options: PublishOptions) {
         const title = suite?.title ?? suite?.name ?? key;
         const tests = (suite?.tests ?? []).map(t => ({ key: t.key, name: t.name, baseline: t.baseline, common: t.common }));
         const variants = (suite?.variants ?? []).map(v => ({ key: v.key, name: v.name }));
-        allGroups.push({ key, title, tests, variants, groups: summaryGroups });
+        allGroups.push({ key, title, question: suite?.question, tests, variants, groups: summaryGroups });
         write(`suites/${fileKey}/summary.json`, {
             schemaVersion: SITE_DATA_SCHEMA_VERSION,
             key: key,
@@ -483,7 +483,8 @@ export function publishSiteData(options: PublishOptions) {
     //results on the previous Roku OS version, then averages those changes
     write('overview.json', {
         schemaVersion: SITE_DATA_SCHEMA_VERSION,
-        osTrend: computeOsTrend(allGroups)
+        osTrend: computeOsTrend(allGroups),
+        osSpeedups: computeOsSpeedups(allGroups)
     });
 
     const allRuns = rollups.flatMap(r => r.runs);
@@ -664,6 +665,72 @@ export function computeQuickWin(ranking: Ranking | undefined) {
         //time of the common way / time of the fastest way (platform-wide, see computeRanking)
         ratio: round(common.relative / fastest.relative, 4)
     };
+}
+
+/**
+ * The approaches that got the most faster across Roku OS releases. Each test (suite, test, variant, thread, runtime) is
+ * only compared with itself on the same model: its median on the model's oldest Roku OS vs. its newest. A test counts
+ * only if it got at least `minChange` faster on every model with more than one Roku OS version, and is ranked by the
+ * average gain across those models. The example numbers come from the model with the oldest starting version (the
+ * longest history). At most one test per suite
+ */
+export function computeOsSpeedups(
+    suites: Array<{ key: string; title: string; question?: string; tests: Array<{ key: string; name: string }>; variants: Array<{ key: string; name: string }>; groups: SummaryGroup[] }>,
+    minChange = OS_CHANGE_THRESHOLD,
+    limit = 5
+) {
+    const candidates = [];
+    for (const suite of suites) {
+        //series id -> model -> firmware -> median
+        const series = new Map<string, Map<string, Map<string, number>>>();
+        for (const g of suite.groups) {
+            if (!(g[6] > 0)) {
+                continue;
+            }
+            const id = [g[0], g[1], g[2], g[3]].join('\u0000');
+            const models = series.get(id) ?? new Map<string, Map<string, number>>();
+            series.set(id, models);
+            const firmwares = models.get(g[4]) ?? new Map<string, number>();
+            models.set(g[4], firmwares);
+            firmwares.set(g[5], g[6]);
+        }
+        let best;
+        for (const [id, models] of series) {
+            const perModel = [];
+            for (const [model, firmwares] of models) {
+                const fws = [...firmwares.keys()].sort(compareFirmwareFull);
+                if (fws.length < 2) {
+                    continue;
+                }
+                const from = fws[0];
+                const to = fws[fws.length - 1];
+                perModel.push({ model, fromFw: from, toFw: to, fromUs: firmwares.get(from), toUs: firmwares.get(to), change: firmwares.get(from) / firmwares.get(to) });
+            }
+            if (!perModel.length || !perModel.every(m => m.change >= 1 + minChange)) {
+                continue;
+            }
+            const change = geomean(perModel.map(m => m.change));
+            if (!best || change > best.change) {
+                const [test, variant, thread] = id.split('\u0000');
+                const example = [...perModel].sort((a, b) => compareFirmwareFull(a.fromFw, b.fromFw) || b.change - a.change)[0];
+                best = {
+                    suite: suite.key,
+                    suiteTitle: suite.question ?? suite.title,
+                    test,
+                    testName: suite.tests.find(t => t.key === test)?.name ?? test,
+                    variantName: suite.variants.find(v => v.key === variant)?.name?.trim() || undefined,
+                    thread,
+                    change: round(change, 4),
+                    models: perModel.length,
+                    example: { ...example, fromUs: round(example.fromUs), toUs: round(example.toUs), change: round(example.change, 4) }
+                };
+            }
+        }
+        if (best) {
+            candidates.push(best);
+        }
+    }
+    return candidates.sort((a, b) => b.change - a.change).slice(0, limit);
 }
 
 export interface OsTrendPoint {

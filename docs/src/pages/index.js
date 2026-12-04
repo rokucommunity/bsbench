@@ -10,8 +10,8 @@ import Layout from '@theme/Layout';
 import useDocusaurusContext from '@docusaurus/useDocusaurusContext';
 import { useHistory } from '@docusaurus/router';
 import useBaseUrl from '@docusaurus/useBaseUrl';
-import { useIndex, useData, firmwareLabel } from '../components/results/data';
-import { InlineMarkdown, formatChange, describeRatio } from '../components/results/ui';
+import { useIndex, useData, useMetricPreference, firmwareLabel, modelLabel } from '../components/results/data';
+import { InlineMarkdown, formatChange, describeRatio, describeFaster, SpeedValue } from '../components/results/ui';
 import AnswerCard from '../components/results/AnswerCard';
 import ChartCanvas from '../components/results/ChartCanvas';
 //markdown, so its code block gets the same shiki highlighting as the docs. (It lives outside src/pages so only the docs
@@ -56,6 +56,7 @@ export default function Dashboard() {
 
                 {hasData && <QuickWins index={index} suites={suites} />}
                 {hasData && overview?.osTrend && <OsTrend trend={overview.osTrend} />}
+                {hasData && overview?.osSpeedups?.length > 0 && <OsSpeedups index={index} speedups={overview.osSpeedups} />}
                 {index && <Categories index={index} />}
 
                 <section className="dash-section dash-example">
@@ -142,6 +143,43 @@ function QuickWins({ index, suites }) {
             <div className="dash-answers__more">
                 <Link className="button button--primary button--lg" to="/benchmarks">See all {suites.length} benchmarks</Link>
             </div>
+        </section>
+    );
+}
+
+/**
+ * The approaches Roku OS releases sped up the most: the same test before and after, on the same device model
+ * (see computeOsSpeedups in scripts/src/site/rollup.ts)
+ */
+function OsSpeedups({ index, speedups }) {
+    const [metric] = useMetricPreference();
+    return (
+        <section className="dash-section">
+            <div className="dash-section__header">
+                <h2>Biggest Roku OS speedups</h2>
+            </div>
+            <div className="results-panel dash-speedups">
+                {speedups.map(s => (
+                    <Link key={`${s.suite}|${s.test}`} className="dash-speedup" to={suiteUrl(s.suite)}>
+                        <div className="dash-speedup__what">
+                            <div className="dash-speedup__test">{s.testName}{s.variantName ? ` · ${s.variantName}` : ''}</div>
+                            <div className="results-muted results-small">{s.suiteTitle}</div>
+                        </div>
+                        <div className="dash-speedup__numbers">
+                            <SpeedValue us={s.example.fromUs} metric={metric} chip />
+                            <span className="dash-speedup__arrow" aria-label="became">→</span>
+                            <SpeedValue us={s.example.toUs} metric={metric} chip />
+                            <div className="results-muted results-small">
+                                Roku OS {shortFirmware(s.example.fromFw)} → {shortFirmware(s.example.toFw)} on {modelLabel(index, s.example.model)}
+                            </div>
+                        </div>
+                        <div className="dash-speedup__gain">{describeFaster(s.change)}</div>
+                    </Link>
+                ))}
+            </div>
+            <p className="results-note">
+                Each test compared with itself on the same device model, oldest Roku OS vs. newest. Only tests that got faster on every model count; the gain is the average across models.
+            </p>
         </section>
     );
 }
