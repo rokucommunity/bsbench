@@ -3,7 +3,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { DataStore } from '../data/DataStore';
 import { Catalog, computeCatalogHash, getRunFilePath, RunFile } from '../results/schema';
-import { buildYear, computeLatestOsChanges, computeOsTrend, computeQuickWin, computeRanking, toSnippet, downsampleWeekly, getCachedYears, publishSiteData, TrendPoint, updateYearCaches } from './rollup';
+import { buildYear, computeLatestOsChanges, computeOsCompareData, computeOsTrend, computeQuickWin, computeRanking, toSnippet, downsampleWeekly, getCachedYears, publishSiteData, TrendPoint, updateYearCaches } from './rollup';
 
 const tempDir = path.join(__dirname, '../../../.tmp/rollup-spec');
 const dataDir = path.join(tempDir, 'data');
@@ -245,6 +245,19 @@ describe('rollup', () => {
         expect(result).to.include({ from: '15.0.0.1', to: '16.0.0.1' });
         //biggest change either way first: 4x slower beats ~2.4x faster
         expect(result.changes.map(c => [c.suite, c.test, c.change, c.models])).to.eql([['s2', 'a', 0.25, 1], ['s1', 'a', 2.449, 2]]);
+    });
+
+    it('packs per-version medians for comparing any two Roku OS versions', () => {
+        const groups: any[] = [
+            ['a', '', 'main', 'brightscript', 'X', '16.0.0.1', 2, 2, 2, 1, 0, 2, ['x']],
+            ['a', '', 'main', 'brightscript', 'X', '15.0.0.1', 4, 4, 4, 1, 0, 1, ['x']],
+            ['a', '', 'main', 'brightscript', 'Y', '16.0.0.1', 3, 3, 3, 1, 0, 2, ['y']]
+        ];
+        const data = computeOsCompareData([{ key: 's', title: 'S', tests: [{ key: 'a', name: 'A' }], variants: [{ key: '', name: '' }], groups }]);
+        expect(data.versions).to.eql(['15.0.0.1', '16.0.0.1']);
+        expect(data.models).to.eql(['X', 'Y']);
+        //[suite, test, variant, thread, [model, version, µs, ...]]
+        expect(data.series).to.eql([[0, 0, 0, 'main', [0, 1, 2, 0, 0, 4, 1, 1, 3]]]);
     });
 
     it('makes one-line code snippets for cards', () => {

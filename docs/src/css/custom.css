@@ -1421,6 +1421,23 @@ img {
     gap: 0.2rem 0.9rem;
 }
 
+/* Roku OS compare page (src/pages/roku-os.js) */
+.os-compare__title {
+    margin-bottom: 1rem;
+}
+
+.os-compare__title .dash-changes__versions {
+    font-size: 1.5rem;
+}
+
+.os-compare__controls {
+    margin-bottom: 1rem;
+}
+
+.os-compare__summary {
+    font-size: 1.05rem;
+}
+
 .dash-changes__versions {
     font-size: 1rem;
     font-weight: 500;

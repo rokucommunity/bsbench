@@ -10,7 +10,8 @@ import Layout from '@theme/Layout';
 import useDocusaurusContext from '@docusaurus/useDocusaurusContext';
 import { useHistory } from '@docusaurus/router';
 import useBaseUrl from '@docusaurus/useBaseUrl';
-import { useIndex, useData, useMetricPreference, firmwareLabel, formatOpsPerSec, formatDuration } from '../components/results/data';
+import { useIndex, useData, useMetricPreference, firmwareLabel } from '../components/results/data';
+import OsChangeRow from '../components/results/OsChangeRow';
 import { InlineMarkdown, formatChange, describeRatio } from '../components/results/ui';
 import AnswerCard from '../components/results/AnswerCard';
 import ChartCanvas from '../components/results/ChartCanvas';
@@ -147,8 +148,8 @@ function QuickWins({ index, suites }) {
 }
 
 /**
- * The biggest changes from the previous Roku OS to the latest, faster or slower, as diverging bars: green to the right
- * for faster, red to the left for slower (see computeLatestOsChanges in scripts/src/site/rollup.ts)
+ * The biggest changes from the previous Roku OS to the latest, faster or slower (see computeLatestOsChanges in
+ * scripts/src/site/rollup.ts). Links to the Roku OS page for the full list
  */
 function OsLatestChanges({ data }) {
     const [metric] = useMetricPreference();
@@ -165,54 +166,13 @@ function OsLatestChanges({ data }) {
                         <span className="dash-changes__to">{shortFirmware(data.to)}</span>
                     </span>
                 </h2>
+                <Link to={`/roku-os?from=${encodeURIComponent(data.from)}&to=${encodeURIComponent(data.to)}`}>See all changes →</Link>
             </div>
             <div className="results-panel dash-changes">
-                {data.changes.map(c => {
-                    const faster = c.change > 1;
-                    //length is the size of the change; speedups grow from the left in green, slowdowns from the right in red
-                    const width = `${Math.max(6, (Math.abs(Math.log(c.change)) / maxLog) * 100)}%`;
-                    return (
-                        <Link key={`${c.suite}|${c.test}`} className="dash-change" to={suiteUrl(c.suite)}>
-                            <div className="dash-change__what" title={`${c.suiteTitle}: ${c.testName}`}>
-                                <div className="dash-change__test">{c.testName}{c.variantName ? ` · ${c.variantName}` : ''}</div>
-                                <div className="results-muted results-small dash-change__suite">{c.suiteTitle}</div>
-                            </div>
-                            <div className="dash-change__chart">
-                                <div className={`dash-change__track ${faster ? '' : 'dash-change__track--slower'}`} aria-hidden="true">
-                                    <div className={`dash-change__fill ${faster ? 'is-faster' : 'is-slower'}`} style={{ width }} />
-                                </div>
-                                <BeforeAfter fromUs={c.fromUs} toUs={c.toUs} metric={metric} />
-                            </div>
-                            <div className={`dash-change__pct ${faster ? 'is-faster' : 'is-slower'}`}>
-                                {formatChange(c.change).replace(/^[+−]/, '')} {faster ? 'faster' : 'slower'}
-                            </div>
-                        </Link>
-                    );
-                })}
+                {data.changes.map(c => <OsChangeRow key={`${c.suite}|${c.test}|${c.variantName ?? ''}|${c.thread}`} change={c} maxLog={maxLog} metric={metric} />)}
             </div>
         </section>
     );
-}
-
-/**
- * "310,480 → 418,571 ops/sec" / "3.22 → 2.39 µs/op": the unit once when both values share it
- */
-function BeforeAfter({ fromUs, toUs, metric }) {
-    const format = metric === 'ops' ? formatOpsPerSec : (us) => `${formatDuration(us)}/op`;
-    const [fromValue, fromUnit] = splitUnit(format(fromUs));
-    const [toValue, toUnit] = splitUnit(format(toUs));
-    return (
-        <div className={`dash-change__times ${metric === 'ops' ? 'metric-ops' : 'metric-time'}`}>
-            {fromValue}{fromUnit !== toUnit && <span className="metric-unit">{fromUnit}</span>}
-            <span className="dash-change__arrow">→</span>
-            {toValue}<span className="metric-unit">{toUnit}</span>
-        </div>
-    );
-}
-
-function splitUnit(text) {
-    const space = text.indexOf(' ');
-    return space < 0 ? [text, ''] : [text.slice(0, space), text.slice(space + 1)];
 }
 
 /**

@@ -487,6 +487,8 @@ export function publishSiteData(options: PublishOptions) {
         osTrend: osTrend,
         osLatestChanges: computeLatestOsChanges(allGroups, osTrend)
     });
+    //for the Roku OS compare page (any version against any other)
+    write('os-compare.json', computeOsCompareData(allGroups));
 
     const allRuns = rollups.flatMap(r => r.runs);
     write('index.json', {
@@ -892,6 +894,44 @@ export function computeLatestOsChanges(
     }
     changes.sort((a, b) => Math.abs(Math.log(b.change)) - Math.abs(Math.log(a.change)));
     return { from, to, changes: changes.slice(0, limit) };
+}
+
+/**
+ * Everything the Roku OS compare page needs to compare any two versions in the browser: each series' (suite, test,
+ * variant, thread) median per model per Roku OS version, packed small.
+ *
+ *   versions: ["15.1.2.4120", ...]   oldest first
+ *   models:   ["3941X", ...]
+ *   suites:   [{ key, title, tests: [{ key, name }], variants: [{ key, name }] }]
+ *   series:   [[suiteIndex, testIndex, variantIndex, thread, [modelIndex, versionIndex, µs, modelIndex, versionIndex, µs, ...]]]
+ */
+export function computeOsCompareData(suites: Array<{ key: string; title: string; question?: string; tests: Array<{ key: string; name: string }>; variants: Array<{ key: string; name: string }>; groups: SummaryGroup[] }>) {
+    const versions = [...new Set(suites.flatMap(s => s.groups.map(g => g[5])))].sort(compareFirmwareFull);
+    const models = [...new Set(suites.flatMap(s => s.groups.map(g => g[4])))].sort();
+    const series = [];
+    suites.forEach((suite, suiteIndex) => {
+        const bySeries = new Map<string, number[]>();
+        for (const g of suite.groups) {
+            if (!(g[6] > 0) || g[3] !== 'brightscript') {
+                continue;
+            }
+            const id = [g[0], g[1], g[2]].join('\u0000');
+            const cells = bySeries.get(id) ?? [];
+            cells.push(models.indexOf(g[4]), versions.indexOf(g[5]), round(g[6], 5));
+            bySeries.set(id, cells);
+        }
+        for (const [id, cells] of bySeries) {
+            const [test, variant, thread] = id.split('\u0000');
+            series.push([suiteIndex, suite.tests.findIndex(t => t.key === test), suite.variants.findIndex(v => v.key === variant), thread, cells]);
+        }
+    });
+    return {
+        schemaVersion: SITE_DATA_SCHEMA_VERSION,
+        versions,
+        models,
+        suites: suites.map(s => ({ key: s.key, title: s.question ?? s.title, tests: s.tests.map(t => ({ key: t.key, name: t.name })), variants: s.variants.map(v => ({ key: v.key, name: v.name })) })),
+        series
+    };
 }
 
 export interface OsTrendPoint {

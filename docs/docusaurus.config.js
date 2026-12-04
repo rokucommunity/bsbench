@@ -90,6 +90,7 @@ const config = {
                 items: [
                     { to: '/', label: 'Home', position: 'left', activeBaseRegex: '^/bsbench/?$' },
                     { to: '/benchmarks', label: 'Benchmarks', position: 'left' },
+                    { to: '/roku-os', label: 'Roku OS', position: 'left' },
                     { to: '/devices', label: 'Devices', position: 'left' },
                     { to: '/runs', label: 'Runs', position: 'left' },
                     { to: '/docs', label: 'Docs', position: 'left', activeBasePath: '/docs' },
