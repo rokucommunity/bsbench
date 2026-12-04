@@ -4,17 +4,16 @@
  * Every answer is platform-wide (across every Roku model we test), because apps ship to all of them at once. Roku OS
  * changes are secondary: shown only when an approach clearly got faster or slower everywhere.
  */
-import React, { useMemo, useState } from 'react';
+import React, { useState } from 'react';
 import Link from '@docusaurus/Link';
 import Layout from '@theme/Layout';
 import useDocusaurusContext from '@docusaurus/useDocusaurusContext';
 import { useHistory } from '@docusaurus/router';
 import useBaseUrl from '@docusaurus/useBaseUrl';
-import { useIndex, useData, useMetricPreference, firmwareLabel } from '../components/results/data';
+import { useIndex, useData, useMetricPreference } from '../components/results/data';
 import OsChangeRow from '../components/results/OsChangeRow';
-import { InlineMarkdown, formatChange, describeRatio } from '../components/results/ui';
+import { InlineMarkdown, describeRatio } from '../components/results/ui';
 import AnswerCard from '../components/results/AnswerCard';
-import ChartCanvas from '../components/results/ChartCanvas';
 
 const suiteUrl = (key) => `/benchmarks/suite?key=${encodeURIComponent(key)}`;
 //how many quick wins the home page shows before sending people to the full list
@@ -52,7 +51,6 @@ export default function Dashboard() {
                 )}
 
                 {hasData && <QuickWins index={index} suites={suites} />}
-                {hasData && overview?.osTrend && <OsTrend trend={overview.osTrend} />}
                 {hasData && overview?.osLatestChanges?.changes.length > 0 && <OsLatestChanges data={overview.osLatestChanges} />}
                 {index && <Categories index={index} />}
 
@@ -171,82 +169,6 @@ function OsLatestChanges({ data }) {
             <div className="results-panel dash-changes">
                 {data.changes.map(c => <OsChangeRow key={`${c.suite}|${c.test}|${c.variantName ?? ''}|${c.thread}`} change={c} maxLog={maxLog} metric={metric} />)}
             </div>
-        </section>
-    );
-}
-
-/**
- * Is Roku OS getting faster? The latest version vs. the one before as one big number, and a small line across every
- * version. Each test is only compared with itself (see computeOsTrend in scripts/src/site/rollup.ts)
- */
-function OsTrend({ trend }) {
-    const versions = trend.versions;
-    const latest = versions[versions.length - 1];
-    const config = useMemo(() => ({
-        type: 'line',
-        data: {
-            labels: versions.map(v => shortFirmware(v.fw)),
-            datasets: [{
-                label: 'Overall speed',
-                data: versions.map(v => (v.index - 1) * 100),
-                borderColor: '#9d69d6',
-                backgroundColor: '#9d69d6',
-                borderWidth: 2.5,
-                pointRadius: 4,
-                tension: 0.25,
-                raw: versions
-            }]
-        },
-        options: {
-            interaction: { mode: 'index', intersect: false },
-            scales: {
-                x: { grid: { display: false } },
-                //at least ±5%, so normal sub-1% drift looks as small as it is
-                y: { suggestedMin: -5, suggestedMax: 5, ticks: { callback: (v) => `${v > 0 ? '+' : ''}${v}%` } }
-            },
-            plugins: {
-                legend: { display: false },
-                tooltip: {
-                    callbacks: {
-                        title: (items) => `Roku OS ${firmwareLabel(versions[items[0].dataIndex].fw)}`,
-                        label: (item) => {
-                            const v = versions[item.dataIndex];
-                            const overall = `${formatChange(v.index)} vs. Roku OS ${shortFirmware(versions[0].fw)}`;
-                            return v.change ? [overall, `${formatChange(v.change)} vs. ${shortFirmware(v.previous)} (${v.tests.toLocaleString()} tests, ${v.models} model${v.models === 1 ? '' : 's'})`] : overall;
-                        }
-                    }
-                }
-            }
-        }
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }), [trend]);
-    if (versions.length < 2 || !latest.change) {
-        return null;
-    }
-    const pct = formatChange(latest.change);
-    const same = pct === '±0%' || Math.abs(latest.change - 1) < 0.01;
-    return (
-        <section className="dash-section">
-            <div className="dash-section__header">
-                <h2>Is Roku OS getting faster?</h2>
-            </div>
-            <div className="results-panel dash-os-trend">
-                <div className="dash-os-trend__headline">
-                    <div className={`dash-os-trend__number ${same ? '' : latest.change > 1 ? 'is-faster' : 'is-slower'}`}>
-                        {same ? 'About the same' : `${pct.replace(/^[+−]/, '')} ${latest.change > 1 ? 'faster' : 'slower'}`}
-                    </div>
-                    <div className="dash-os-trend__label">
-                        Roku OS {shortFirmware(latest.fw)} vs. {shortFirmware(latest.previous)}
-                        <div className="results-muted results-small">across {latest.tests.toLocaleString()} tests on {latest.models} Roku model{latest.models === 1 ? '' : 's'}</div>
-                    </div>
-                </div>
-                <div className="dash-os-trend__chart">
-                    <ChartCanvas config={config} height={180} />
-                </div>
-            </div>
-            <p className="results-note">
-                Every test is compared with itself on the previous Roku OS version, on the same device model, then averaged. The line chains those changes from the oldest version.
-            </p>
         </section>
     );
 }
