@@ -10,13 +10,10 @@ import Layout from '@theme/Layout';
 import useDocusaurusContext from '@docusaurus/useDocusaurusContext';
 import { useHistory } from '@docusaurus/router';
 import useBaseUrl from '@docusaurus/useBaseUrl';
-import { useIndex, useData, useMetricPreference, firmwareLabel, modelLabel } from '../components/results/data';
-import { InlineMarkdown, formatChange, describeRatio, describeFaster, SpeedValue } from '../components/results/ui';
+import { useIndex, useData, useMetricPreference, firmwareLabel } from '../components/results/data';
+import { InlineMarkdown, formatChange, describeRatio, SpeedValue } from '../components/results/ui';
 import AnswerCard from '../components/results/AnswerCard';
 import ChartCanvas from '../components/results/ChartCanvas';
-//markdown, so its code block gets the same shiki highlighting as the docs. (It lives outside src/pages so only the docs
-//plugin compiles it: the docs plugin's content folder is all of docs/, and two plugins compiling one file breaks it)
-import LandingExample from '../components/LandingExample.md';
 
 const suiteUrl = (key) => `/benchmarks/suite?key=${encodeURIComponent(key)}`;
 //how many quick wins the home page shows before sending people to the full list
@@ -37,10 +34,9 @@ export default function Dashboard() {
         <Layout title="BrightScript benchmarks" description={siteConfig.tagline}>
             <header className="dash-hero">
                 <div className="container">
-                    <h1 className="dash-hero__title">What's the fastest way to do it in BrightScript?</h1>
+                    <h1 className="dash-hero__title">Write faster BrightScript</h1>
                     <p className="dash-hero__tagline">
-                        {suites.length || 'Dozens of'} benchmarks compare the different ways to write common BrightScript and SceneGraph code,
-                        measured every night on real Roku devices.
+                        Side-by-side benchmarks of common BrightScript and SceneGraph code, run every night on real Roku devices.
                     </p>
                     {index && <SuiteSearch suites={suites} />}
                 </div>
@@ -56,16 +52,19 @@ export default function Dashboard() {
 
                 {hasData && <QuickWins index={index} suites={suites} />}
                 {hasData && overview?.osTrend && <OsTrend trend={overview.osTrend} />}
-                {hasData && overview?.osSpeedups?.length > 0 && <OsSpeedups index={index} speedups={overview.osSpeedups} />}
+                {hasData && overview?.osLatestChanges?.changes.length > 0 && <OsLatestChanges data={overview.osLatestChanges} />}
                 {index && <Categories index={index} />}
 
-                <section className="dash-section dash-example">
-                    <div className="dash-section__header">
-                        <h2>What a benchmark looks like</h2>
-                        <Link to="/docs/writing-benchmarks">Writing benchmarks →</Link>
+                <section className="dash-section dash-contribute">
+                    <h2>Missing a benchmark?</h2>
+                    <p>
+                        Wondering whether one way of writing something is faster than another? Add it. A benchmark is a short
+                        BrighterScript file, and once it's merged it runs every night on every device here.
+                    </p>
+                    <div className="dash-contribute__buttons">
+                        <Link className="button button--primary" to="/docs/writing-benchmarks">How to write a benchmark</Link>
+                        <Link className="button button--secondary" href={`${siteConfig.customFields.repoUrl}/issues/new`}>Suggest one on GitHub</Link>
                     </div>
-                    <p>A suite is a BrighterScript namespace. Each <code>@test</code> is one way of doing the same thing, run in a timed loop. <code>setup()</code> runs outside the timer.</p>
-                    <LandingExample />
                 </section>
             </main>
         </Layout>
@@ -148,37 +147,51 @@ function QuickWins({ index, suites }) {
 }
 
 /**
- * The approaches Roku OS releases sped up the most: the same test before and after, on the same device model
- * (see computeOsSpeedups in scripts/src/site/rollup.ts)
+ * The biggest changes from the previous Roku OS to the latest, faster or slower, as diverging bars: green to the right
+ * for faster, red to the left for slower (see computeLatestOsChanges in scripts/src/site/rollup.ts)
  */
-function OsSpeedups({ index, speedups }) {
+function OsLatestChanges({ data }) {
     const [metric] = useMetricPreference();
+    //bars are scaled by log(change), so 2x faster and 2x slower are the same length
+    const maxLog = Math.max(...data.changes.map(c => Math.abs(Math.log(c.change))));
     return (
         <section className="dash-section">
             <div className="dash-section__header">
-                <h2>Biggest Roku OS speedups</h2>
+                <h2>Biggest changes in Roku OS {shortFirmware(data.to)}</h2>
+                <span className="results-muted results-small">compared with Roku OS {shortFirmware(data.from)}</span>
             </div>
-            <div className="results-panel dash-speedups">
-                {speedups.map(s => (
-                    <Link key={`${s.suite}|${s.test}`} className="dash-speedup" to={suiteUrl(s.suite)}>
-                        <div className="dash-speedup__what">
-                            <div className="dash-speedup__test">{s.testName}{s.variantName ? ` · ${s.variantName}` : ''}</div>
-                            <div className="results-muted results-small">{s.suiteTitle}</div>
-                        </div>
-                        <div className="dash-speedup__numbers">
-                            <SpeedValue us={s.example.fromUs} metric={metric} chip />
-                            <span className="dash-speedup__arrow" aria-label="became">→</span>
-                            <SpeedValue us={s.example.toUs} metric={metric} chip />
-                            <div className="results-muted results-small">
-                                Roku OS {shortFirmware(s.example.fromFw)} → {shortFirmware(s.example.toFw)} on {modelLabel(index, s.example.model)}
+            <div className="results-panel dash-changes">
+                {data.changes.map(c => {
+                    const faster = c.change > 1;
+                    const width = `${Math.max(4, (Math.abs(Math.log(c.change)) / maxLog) * 100)}%`;
+                    return (
+                        <Link key={`${c.suite}|${c.test}`} className="dash-change" to={suiteUrl(c.suite)}>
+                            <div className="dash-change__what">
+                                <div className="dash-change__test">{c.testName}{c.variantName ? ` · ${c.variantName}` : ''}</div>
+                                <div className="results-muted results-small">{c.suiteTitle}</div>
                             </div>
-                        </div>
-                        <div className="dash-speedup__gain">{describeFaster(s.change)}</div>
-                    </Link>
-                ))}
+                            <div className="dash-change__bar" aria-hidden="true">
+                                <div className="dash-change__half dash-change__half--slower">
+                                    {!faster && <div className="dash-change__fill is-slower" style={{ width }} />}
+                                </div>
+                                <div className="dash-change__half dash-change__half--faster">
+                                    {faster && <div className="dash-change__fill is-faster" style={{ width }} />}
+                                </div>
+                            </div>
+                            <div className="dash-change__value">
+                                <div className={`dash-change__pct ${faster ? 'is-faster' : 'is-slower'}`}>
+                                    {formatChange(c.change).replace(/^[+−]/, '')} {faster ? 'faster' : 'slower'}
+                                </div>
+                                <div className="dash-change__times">
+                                    <SpeedValue us={c.fromUs} metric={metric} /> → <SpeedValue us={c.toUs} metric={metric} />
+                                </div>
+                            </div>
+                        </Link>
+                    );
+                })}
             </div>
             <p className="results-note">
-                Each test compared with itself on the same device model, oldest Roku OS vs. newest. Only tests that got faster on every model count; the gain is the average across models.
+                Each test compared with itself on the same device model, and counted only when every model that ran both versions moved the same way. One test per benchmark.
             </p>
         </section>
     );

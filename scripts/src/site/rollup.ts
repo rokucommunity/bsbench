@@ -481,10 +481,11 @@ export function publishSiteData(options: PublishOptions) {
     const modelList = [...models.values()].map(m => ({ ...m, firmwares: [...m.firmwares.values()].sort(compareFirmware) })).sort((a, b) => a.modelNumber.localeCompare(b.modelNumber));
     //nothing here ranks results from different suites against each other: osTrend compares each test only with its own
     //results on the previous Roku OS version, then averages those changes
+    const osTrend = computeOsTrend(allGroups);
     write('overview.json', {
         schemaVersion: SITE_DATA_SCHEMA_VERSION,
-        osTrend: computeOsTrend(allGroups),
-        osSpeedups: computeOsSpeedups(allGroups)
+        osTrend: osTrend,
+        osLatestChanges: computeLatestOsChanges(allGroups, osTrend)
     });
 
     const allRuns = rollups.flatMap(r => r.runs);
@@ -794,51 +795,53 @@ export function computeQuickWin(ranking: Ranking | undefined) {
 }
 
 /**
- * The approaches that got the most faster across Roku OS releases. Each test (suite, test, variant, thread, runtime) is
- * only compared with itself on the same model: its median on the model's oldest Roku OS vs. its newest. A test counts
- * only if it got at least `minChange` faster on every model with more than one Roku OS version, and is ranked by the
- * average gain across those models. The example numbers come from the model with the oldest starting version (the
- * longest history). At most one test per suite
+ * The biggest changes, faster or slower, from the previous Roku OS version to the latest one (the last two versions in
+ * `computeOsTrend` with a comparison). Each test is compared only with itself, on models that ran both versions; it
+ * counts only if every such model moved the same way by at least `minChange`. At most one test per suite, biggest
+ * change (either direction) first
  */
-export function computeOsSpeedups(
+export function computeLatestOsChanges(
     suites: Array<{ key: string; title: string; question?: string; tests: Array<{ key: string; name: string }>; variants: Array<{ key: string; name: string }>; groups: SummaryGroup[] }>,
+    trend: { versions: OsTrendPoint[] },
     minChange = OS_CHANGE_THRESHOLD,
-    limit = 5
+    limit = 8
 ) {
-    const candidates = [];
+    const latest = [...trend.versions].reverse().find(v => v.change);
+    if (!latest) {
+        return undefined;
+    }
+    const from = latest.previous;
+    const to = latest.fw;
+    const changes = [];
     for (const suite of suites) {
-        //series id -> model -> firmware -> median
-        const series = new Map<string, Map<string, Map<string, number>>>();
+        //series id -> model -> { from, to }
+        const series = new Map<string, Map<string, { from?: number; to?: number }>>();
         for (const g of suite.groups) {
-            if (!(g[6] > 0)) {
+            if (!(g[6] > 0) || (g[5] !== from && g[5] !== to)) {
                 continue;
             }
             const id = [g[0], g[1], g[2], g[3]].join('\u0000');
-            const models = series.get(id) ?? new Map<string, Map<string, number>>();
+            const models = series.get(id) ?? new Map<string, { from?: number; to?: number }>();
             series.set(id, models);
-            const firmwares = models.get(g[4]) ?? new Map<string, number>();
-            models.set(g[4], firmwares);
-            firmwares.set(g[5], g[6]);
+            const pair = models.get(g[4]) ?? {};
+            pair[g[5] === from ? 'from' : 'to'] = g[6];
+            models.set(g[4], pair);
         }
         let best;
         for (const [id, models] of series) {
-            const perModel = [];
-            for (const [model, firmwares] of models) {
-                const fws = [...firmwares.keys()].sort(compareFirmwareFull);
-                if (fws.length < 2) {
-                    continue;
-                }
-                const from = fws[0];
-                const to = fws[fws.length - 1];
-                perModel.push({ model, fromFw: from, toFw: to, fromUs: firmwares.get(from), toUs: firmwares.get(to), change: firmwares.get(from) / firmwares.get(to) });
-            }
-            if (!perModel.length || !perModel.every(m => m.change >= 1 + minChange)) {
+            const pairs = [...models.values()].filter(p => p.from && p.to);
+            if (!pairs.length) {
                 continue;
             }
-            const change = geomean(perModel.map(m => m.change));
-            if (!best || change > best.change) {
+            const perModel = pairs.map(p => p.from / p.to);
+            const faster = perModel.every(c => c >= 1 + minChange);
+            const slower = perModel.every(c => c <= 1 / (1 + minChange));
+            if (!faster && !slower) {
+                continue;
+            }
+            const change = geomean(perModel);
+            if (!best || Math.abs(Math.log(change)) > Math.abs(Math.log(best.change))) {
                 const [test, variant, thread] = id.split('\u0000');
-                const example = [...perModel].sort((a, b) => compareFirmwareFull(a.fromFw, b.fromFw) || b.change - a.change)[0];
                 best = {
                     suite: suite.key,
                     suiteTitle: suite.question ?? suite.title,
@@ -847,16 +850,18 @@ export function computeOsSpeedups(
                     variantName: suite.variants.find(v => v.key === variant)?.name?.trim() || undefined,
                     thread,
                     change: round(change, 4),
-                    models: perModel.length,
-                    example: { ...example, fromUs: round(example.fromUs), toUs: round(example.toUs), change: round(example.change, 4) }
+                    models: pairs.length,
+                    fromUs: round(geomean(pairs.map(p => p.from))),
+                    toUs: round(geomean(pairs.map(p => p.to)))
                 };
             }
         }
         if (best) {
-            candidates.push(best);
+            changes.push(best);
         }
     }
-    return candidates.sort((a, b) => b.change - a.change).slice(0, limit);
+    changes.sort((a, b) => Math.abs(Math.log(b.change)) - Math.abs(Math.log(a.change)));
+    return { from, to, changes: changes.slice(0, limit) };
 }
 
 export interface OsTrendPoint {

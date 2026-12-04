@@ -3,7 +3,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { DataStore } from '../data/DataStore';
 import { Catalog, computeCatalogHash, getRunFilePath, RunFile } from '../results/schema';
-import { buildYear, computeOsSpeedups, computeOsTrend, computeQuickWin, computeRanking, downsampleWeekly, getCachedYears, publishSiteData, TrendPoint, updateYearCaches } from './rollup';
+import { buildYear, computeLatestOsChanges, computeOsTrend, computeQuickWin, computeRanking, downsampleWeekly, getCachedYears, publishSiteData, TrendPoint, updateYearCaches } from './rollup';
 
 const tempDir = path.join(__dirname, '../../../.tmp/rollup-spec');
 const dataDir = path.join(tempDir, 'data');
@@ -133,10 +133,10 @@ describe('rollup', () => {
         publishSiteData({ dataDir, outDir, currentYear: 2026, log: () => { } });
         const overview = readJson('overview.json');
 
-        expect(Object.keys(overview).sort()).to.eql(['osSpeedups', 'osTrend', 'schemaVersion']);
-        expect(overview.osSpeedups).to.have.length(1);
-        expect(overview.osSpeedups[0]).to.deep.include({ suite: 'math', testName: 'add', change: 2, models: 1 });
-        expect(overview.osSpeedups[0].example).to.include({ model: '4850X', fromFw: '15.1.2.100', toFw: '16.1.4.100', fromUs: 2, toUs: 1 });
+        expect(Object.keys(overview).sort()).to.eql(['osLatestChanges', 'osTrend', 'schemaVersion']);
+        expect(overview.osLatestChanges).to.include({ from: '15.1.2.100', to: '16.1.4.100' });
+        expect(overview.osLatestChanges.changes).to.have.length(1);
+        expect(overview.osLatestChanges.changes[0]).to.include({ suite: 'math', testName: 'add', change: 2, models: 1, fromUs: 2, toUs: 1 });
         expect(overview.osTrend.versions).to.eql([
             { fw: '15.1.2.100', index: 1, models: 1, tests: 0 },
             { fw: '16.1.4.100', previous: '15.1.2.100', change: 2, index: 2, models: 1, tests: 1 }
@@ -221,29 +221,30 @@ describe('rollup', () => {
         ]);
     });
 
-    it('lists OS speedups only when a test got faster on every model, one per suite', () => {
+    it('lists the biggest changes from the previous Roku OS to the latest, faster or slower, agreed by every model', () => {
         const suite = (key: string, groups: any[]) => ({ key, title: key, tests: [{ key: 'a', name: 'A' }, { key: 'b', name: 'B' }], variants: [{ key: '', name: '' }], groups });
-        const speedups = computeOsSpeedups([
-            //a: 3x faster on model X, 2x on Y -> counts; b: faster on X but slower on Y -> doesn't
+        const suites = [
             suite('s1', [
+                //a: 3x faster on X, 2x on Y -> counts. b: faster on X, slower on Y -> models disagree, doesn't count
                 ['a', '', 'main', 'brightscript', 'X', '15.0.0.1', 30, 30, 30, 1, 0, 1, ['x']],
                 ['a', '', 'main', 'brightscript', 'X', '16.0.0.1', 10, 10, 10, 1, 0, 2, ['x']],
-                ['a', '', 'main', 'brightscript', 'Y', '16.0.0.1', 8, 8, 8, 1, 0, 2, ['y']],
-                ['a', '', 'main', 'brightscript', 'Y', '17.0.0.1', 4, 4, 4, 1, 0, 3, ['y']],
+                ['a', '', 'main', 'brightscript', 'Y', '15.0.0.1', 8, 8, 8, 1, 0, 1, ['y']],
+                ['a', '', 'main', 'brightscript', 'Y', '16.0.0.1', 4, 4, 4, 1, 0, 2, ['y']],
                 ['b', '', 'main', 'brightscript', 'X', '15.0.0.1', 50, 50, 50, 1, 0, 1, ['x']],
                 ['b', '', 'main', 'brightscript', 'X', '16.0.0.1', 5, 5, 5, 1, 0, 2, ['x']],
-                ['b', '', 'main', 'brightscript', 'Y', '16.0.0.1', 5, 5, 5, 1, 0, 2, ['y']],
-                ['b', '', 'main', 'brightscript', 'Y', '17.0.0.1', 6, 6, 6, 1, 0, 3, ['y']]
+                ['b', '', 'main', 'brightscript', 'Y', '15.0.0.1', 5, 5, 5, 1, 0, 1, ['y']],
+                ['b', '', 'main', 'brightscript', 'Y', '16.0.0.1', 6, 6, 6, 1, 0, 2, ['y']]
             ]),
-            //nothing changed
+            //a got 4x slower on its only model
             suite('s2', [
-                ['a', '', 'main', 'brightscript', 'X', '15.0.0.1', 5, 5, 5, 1, 0, 1, ['x']],
-                ['a', '', 'main', 'brightscript', 'X', '16.0.0.1', 5, 5, 5, 1, 0, 2, ['x']]
+                ['a', '', 'main', 'brightscript', 'X', '15.0.0.1', 1, 1, 1, 1, 0, 1, ['x']],
+                ['a', '', 'main', 'brightscript', 'X', '16.0.0.1', 4, 4, 4, 1, 0, 2, ['x']]
             ])
-        ]);
-        expect(speedups.map(s => [s.suite, s.test, s.change, s.models])).to.eql([['s1', 'a', 2.449, 2]]);
-        //the example is the model with the longest history (oldest starting version)
-        expect(speedups[0].example).to.include({ model: 'X', fromFw: '15.0.0.1', toFw: '16.0.0.1', fromUs: 30, toUs: 10, change: 3 });
+        ];
+        const result = computeLatestOsChanges(suites, computeOsTrend(suites));
+        expect(result).to.include({ from: '15.0.0.1', to: '16.0.0.1' });
+        //biggest change either way first: 4x slower beats ~2.4x faster
+        expect(result.changes.map(c => [c.suite, c.test, c.change, c.models])).to.eql([['s2', 'a', 0.25, 1], ['s1', 'a', 2.449, 2]]);
     });
 
     it('finds the quick win: how much faster the best approach is than the common one', () => {
