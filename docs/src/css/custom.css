@@ -945,66 +945,28 @@ img {
     transition: border-color 150ms, transform 150ms;
 }
 
-/* quick-win headline on a card: the gain, then the common code vs. the fastest code as a diff */
-.dash-win {
-    display: flex;
-    flex-direction: column;
-    gap: 0.4rem;
-}
-
-/* one or two lines of code on a card, diff-style */
-.code-diff {
-    overflow: hidden;
-    border: 1px solid var(--ifm-color-emphasis-200);
-    border-radius: 6px;
-    font-family: var(--ifm-font-family-monospace);
-    font-size: 0.76rem;
-}
-
+/* the fastest approach's code on a card: one plain inline line, no box */
 .code-line {
-    display: flex;
-    align-items: baseline;
-    min-width: 0;
-    padding: 0.2rem 0.5rem 0.2rem 0;
-}
-
-.code-line--minus {
-    background: rgba(214, 69, 69, 0.1);
-}
-
-.code-line--plus {
-    background: rgba(26, 158, 92, 0.11);
-}
-
-.code-line__sign {
-    flex: none;
-    width: 1.5rem;
-    text-align: center;
-    font-weight: 700;
-}
-
-.code-line--minus .code-line__sign {
-    color: #d64545;
-}
-
-.code-line--plus .code-line__sign {
-    color: #1a9e5c;
-}
-
-.code-line__code {
+    display: block;
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+    font-family: var(--ifm-font-family-monospace);
+    font-size: 0.8rem;
 }
 
-/* shiki's own <pre>, flattened to one inline line */
-.code-line__code pre,
-.code-line__code code {
+/* shiki wraps the line in its own <pre>/<code>, and Docusaurus styles those as blocks with a background: flatten them */
+.code-line pre,
+.code-line code,
+.code-line .shiki,
+.code-line .shiki span {
     display: inline;
     margin: 0;
     padding: 0;
     border: 0;
+    border-radius: 0;
+    box-shadow: none;
     font-size: inherit;
     white-space: nowrap;
     background: transparent !important;
