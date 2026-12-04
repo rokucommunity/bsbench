@@ -151,7 +151,7 @@ export function OsChangeNote({ osChange }) {
  * Every approach in a suite, fastest first, platform-wide (see computeRanking in scripts/src/site/rollup.ts).
  * Bar length is speed relative to the fastest
  */
-export function RankingBars({ ranking, limit, showOsChanges = true, showSpeed = true, speedAsValue = false, codeFor, onSelect, showCode = false }) {
+export function RankingBars({ ranking, limit, showOsChanges = true, showSpeed = true, speedAsValue = false, winnerBadge, codeFor, onSelect, showCode = false }) {
     const [metric] = useMetricPreference();
     if (!ranking?.tests.length) {
         return <div className="results-muted results-small">Not run yet</div>;
@@ -216,6 +216,7 @@ export function RankingBars({ ranking, limit, showOsChanges = true, showSpeed = 
                 <div key={t.test} className={rowClass(i === 0 ? 'ranking__row--winner' : '')} {...interactive(t)}>
                     <div className="ranking__label">
                         <span className="ranking__name">{t.name}</span>
+                        {i === 0 && winnerBadge && <span className="ranking__gain">{winnerBadge}</span>}
                         {ranking.byCase && t.cases < ranking.caseCount && (
                             <span className="ranking__coverage" title="Only measured in some cases, so its score covers just those">in {t.cases} of {ranking.caseCount} cases</span>
                         )}

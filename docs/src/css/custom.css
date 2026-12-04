@@ -53,11 +53,11 @@
 }
 
 [data-theme='dark'] {
-    /* lighter than the page (not darker), with a faint purple tint */
-    --bsb-card: #25232d;
-    --bsb-card-results: #211f28;
-    --bsb-card-chin: #292732;
-    --bsb-card-border: rgba(180, 138, 224, 0.16);
+    /* a neutral dark surface a few steps above the page */
+    --bsb-card: #18191d;
+    --bsb-card-results: #18191d;
+    --bsb-card-chin: #1d1e23;
+    --bsb-card-border: rgba(255, 255, 255, 0.08);
     --bsb-card-shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 6px 18px rgba(0, 0, 0, 0.28);
     --bsb-ops: #4fd1e0;
     --bsb-ops-bg: rgba(79, 209, 224, 0.12);
@@ -71,8 +71,9 @@
     --ifm-color-primary-lighter: #cbabe9;
     --ifm-color-primary-lightest: #dfc9f1;
 
-    --ifm-background-color: #1a1720;
-    --ifm-background-surface-color: #141119;
+    /* near-black page, so the cards stand out */
+    --ifm-background-color: #0e0f12;
+    --ifm-background-surface-color: #0b0c0e;
     --ifm-font-color-base: #e6e8eb;
 
     --ifm-footer-background-color: #0f0c14;
@@ -955,18 +956,156 @@ img {
     flex-direction: column;
     overflow: visible;
     border: 1px solid var(--bsb-card-border);
-    border-radius: var(--ifm-global-radius);
+    border-radius: 1.25rem;
     background: var(--bsb-card);
     box-shadow: var(--bsb-card-shadow);
     color: var(--ifm-font-color-base);
     transition: border-color 150ms, transform 150ms;
+    /* card palette (light, then dark below) */
+    --card-code-bg: #f4f4f6;
+    --card-code-border: rgba(0, 0, 0, 0.06);
+    --card-win: #0f9f6e;
+    --card-win-soft: rgba(15, 159, 110, 0.1);
+    --card-win-border: rgba(15, 159, 110, 0.35);
+    --card-name: #1c1d21;
+    --card-name-muted: #6b6d76;
+    --card-num: #2a2b31;
+    --card-unit: #8b8d96;
+    --card-bar: #c4c5cc;
+    --card-track: #ebebef;
+}
+
+[data-theme='dark'] .dash-answer {
+    --card-code-bg: #111215;
+    --card-code-border: rgba(255, 255, 255, 0.06);
+    --card-win: #34d399;
+    --card-win-soft: rgba(52, 211, 153, 0.08);
+    --card-win-border: rgba(52, 211, 153, 0.35);
+    --card-name: #f4f4f5;
+    --card-name-muted: #a1a1aa;
+    --card-num: #e4e4e7;
+    --card-unit: #71717a;
+    --card-bar: #4a4b53;
+    --card-track: #26272c;
 }
 
 .dash-answer__head {
     display: flex;
     flex-direction: column;
-    gap: 0.55rem;
-    padding: 1rem 1.1rem 1.1rem;
+    gap: 0.9rem;
+    padding: 1.4rem 1.25rem 1.25rem;
+}
+
+/* the fastest approach's code: a rounded code box with a copy button inside, on its right */
+.dash-answer__code {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    gap: 0.6rem;
+    min-width: 0;
+    padding: 0.7rem 0.9rem;
+    border: 1px solid var(--card-code-border);
+    border-radius: 0.9rem;
+    background: var(--card-code-bg);
+}
+
+.dash-answer .dash-answer__code .code-line {
+    display: block;
+    flex: 1 1 auto;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    font-size: 0.8rem;
+}
+
+.dash-answer__copy {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 1.6rem;
+    height: 1.6rem;
+    border-radius: 6px;
+    color: var(--card-unit);
+    cursor: pointer;
+    transition: color 120ms, background 120ms;
+}
+
+.dash-answer__copy:hover {
+    color: var(--card-name);
+    background: var(--card-code-border);
+}
+
+.dash-answer__copy.is-copied {
+    color: var(--card-win);
+}
+
+/* the ranking on a card: only the fastest is colored; the rest are neutral */
+.dash-answer .ranking__name {
+    color: var(--card-name-muted);
+}
+
+.dash-answer .ranking__row--winner .ranking__name {
+    color: var(--card-name);
+    font-weight: 700;
+}
+
+.dash-answer .ranking__value,
+.dash-answer .ranking__value .metric-ops,
+.dash-answer .ranking__value .metric-time {
+    color: var(--card-num);
+    font-size: 1rem;
+}
+
+.dash-answer .ranking__value .metric-unit {
+    color: var(--card-unit);
+    opacity: 1;
+    font-size: 0.85rem;
+}
+
+.dash-answer .ranking .ranking__row--winner .ranking__value,
+.dash-answer .ranking__row--winner .ranking__value .metric-ops,
+.dash-answer .ranking__row--winner .ranking__value .metric-time {
+    color: var(--card-win);
+    font-weight: 700;
+}
+
+.dash-answer .ranking__row--winner .ranking__value .metric-unit {
+    color: var(--card-win);
+    opacity: 0.75;
+    font-weight: 500;
+}
+
+.dash-answer .ranking__track {
+    height: 7px;
+    border-radius: 999px;
+    background: var(--card-track);
+}
+
+.dash-answer .ranking__bar {
+    border-radius: 999px;
+    background: var(--card-bar);
+}
+
+.dash-answer .ranking__row--winner .ranking__bar {
+    background: var(--card-win);
+}
+
+/* "7.7x faster" pill next to the fastest approach's name */
+.ranking__gain {
+    display: inline-block;
+    margin-right: 0.4rem;
+    padding: 0.05rem 0.55rem;
+    border: 1px solid var(--card-win-border, rgba(26, 158, 92, 0.35));
+    border-radius: 999px;
+    background: var(--card-win-soft, rgba(26, 158, 92, 0.1));
+    color: var(--card-win, #1a9e5c);
+    font-size: 0.75rem;
+    font-weight: 600;
+    line-height: 1.5;
+    white-space: nowrap;
+    vertical-align: 0.1em;
 }
 
 /* title and gain read as one unit */
@@ -1054,9 +1193,11 @@ img {
     flex: 1;
     flex-direction: column;
     gap: 0.6rem;
-    padding: 0.9rem 1.1rem 1rem;
+    /* an inset divider above the results, not an edge-to-edge band */
+    margin: 0 1.25rem;
+    padding: 1.1rem 0 1.4rem;
     border-top: 1px solid var(--bsb-card-border);
-    background: var(--bsb-card-results);
+    background: none;
 }
 
 /* the fastest approach's code on a card: one line on the code background, sized to its content */
@@ -1427,7 +1568,7 @@ img {
  * the gap above and below. Drawn as a ::before behind the row, so it doesn't shift the shared columns
  */
 .dash-answer__results {
-    --ranking-bleed: 1.1rem;
+    --ranking-bleed: 1.25rem;
 }
 
 .results-panel {
