@@ -1345,10 +1345,6 @@ img {
  * edge to edge across whatever holds the ranking (--ranking-bleed is that container's side padding) and through half
  * the gap above and below. Drawn as a ::before behind the row, so it doesn't shift the shared columns
  */
-.ranking {
-    --ranking-bleed: 0.5rem;
-}
-
 .dash-answer__results {
     --ranking-bleed: 1.1rem;
 }
@@ -1366,7 +1362,8 @@ img {
     content: '';
     position: absolute;
     z-index: -1;
-    inset: -0.225rem calc(-1 * var(--ranking-bleed));
+    /* (the fallback is for a ranking outside a card or panel) */
+    inset: -0.225rem calc(-1 * var(--ranking-bleed, 0.5rem));
     background: transparent;
     pointer-events: none;
 }
