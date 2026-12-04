@@ -36,7 +36,7 @@ export default function Dashboard() {
                 <div className="container">
                     <h1 className="dash-hero__title">Write faster BrightScript</h1>
                     <p className="dash-hero__tagline">
-                        Side-by-side benchmarks of common BrightScript and SceneGraph code, run every night on real Roku devices.
+                        Side-by-side benchmarks of common BrightScript and SceneGraph code, updated nightly.
                     </p>
                     {index && <SuiteSearch suites={suites} />}
                 </div>
