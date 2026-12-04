@@ -53,16 +53,19 @@ export default function Dashboard() {
                 {hasData && <QuickWins index={index} suites={suites} />}
                 {hasData && overview?.osLatestChanges?.changes.length > 0 && <OsLatestChanges data={overview.osLatestChanges} />}
                 {index && <Categories index={index} />}
+            </main>
 
-                <section className="dash-section dash-contribute">
-                    <h2>Got a benchmark?</h2>
-                    <p>
+            {/* a full-width band, like the hero at the top */}
+            <section className="dash-hero dash-cta">
+                <div className="container">
+                    <h2 className="dash-hero__title">Got a benchmark?</h2>
+                    <p className="dash-hero__tagline">
                         If there's something you'd like measured, we'd love to hear about it. Open
                         a <Link href={`${siteConfig.customFields.repoUrl}/issues/new`}>GitHub issue</Link> or <Link to="/docs/writing-benchmarks">add
                         a benchmark</Link> yourself. There's always room for more!
                     </p>
-                </section>
-            </main>
+                </div>
+            </section>
         </Layout>
     );
 }

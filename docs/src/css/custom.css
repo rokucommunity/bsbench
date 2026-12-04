@@ -2353,26 +2353,26 @@ html[data-theme='dark'] {
 }
 
 /* "Missing a benchmark?" */
-.dash-contribute {
-    padding: 1.5rem 1.75rem;
-    border: 1px solid var(--ifm-color-emphasis-200);
-    border-radius: var(--ifm-global-radius);
-    background: var(--ifm-background-surface-color);
+/* "Got a benchmark?": the hero's band, at the bottom of the home page, right above the footer */
+.dash-cta {
+    margin-top: 1rem;
+    padding: 3.5rem 0 3.25rem;
 }
 
-.dash-contribute h2 {
-    margin-bottom: 0.5rem;
-    font-size: 1.5rem;
+.dash-cta .dash-hero__tagline {
+    margin-bottom: 0;
 }
 
-.dash-contribute p {
-    max-width: 44rem;
+.dash-cta a {
+    color: #fff;
+    font-weight: 700;
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
 }
 
-.dash-contribute__buttons {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.75rem;
+.dash-cta a:hover {
+    color: #fff;
+    text-decoration-thickness: 2px;
 }
 
 /* ---------- Category labels ---------- */
