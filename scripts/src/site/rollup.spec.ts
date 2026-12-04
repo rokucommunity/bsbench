@@ -124,7 +124,7 @@ describe('rollup', () => {
         expect(readJson('suites/math/trend-2026.json').resolution).to.equal('daily');
     });
 
-    it('computes the dashboard overview: speed index and Roku OS changes', () => {
+    it('lists tests that changed on the latest Roku OS, each compared only with itself', () => {
         //one unit: 2 runs on 15.x at 2 µs/op, then 2 runs on 16.x at 1 µs/op (twice as fast)
         writeRun(catalog, '2026-01-01T07:00:00.000Z', 'u', '4850X', '15.1.2', 2);
         writeRun(catalog, '2026-01-02T07:00:00.000Z', 'u', '4850X', '15.1.2', 2);
@@ -133,13 +133,10 @@ describe('rollup', () => {
         publishSiteData({ dataDir, outDir, currentYear: 2026, log: () => { } });
         const overview = readJson('overview.json');
 
-        const index = overview.speedIndex[0];
-        expect(index.baseFirmware).to.equal('15.1.2.100');
-        expect(index.points.map(p => p[1])).to.eql([1, 1, 2, 2]);
-
-        const change = overview.osChanges[0];
-        expect(change).to.include({ model: '4850X', from: '15.1.2.100', to: '16.1.4.100', overall: 2, fasterCount: 1, slowerCount: 0 });
-        expect(change.faster[0]).to.include({ suite: 'math', testName: 'add', change: 2 });
+        //no cross-suite aggregates
+        expect(Object.keys(overview).sort()).to.eql(['platformOsChanges', 'schemaVersion']);
+        expect(overview.platformOsChanges).to.include({ comparedCount: 1, changedCount: 1 });
+        expect(overview.platformOsChanges.faster[0]).to.include({ suite: 'math', testName: 'add', change: 2 });
     });
 
     it('ranks approaches across every hardware model, on each model\'s latest Roku OS', () => {

@@ -479,12 +479,10 @@ export function publishSiteData(options: PublishOptions) {
     suiteIndex.sort((a, b) => a.title.localeCompare(b.title));
 
     const modelList = [...models.values()].map(m => ({ ...m, firmwares: [...m.firmwares.values()].sort(compareFirmware) })).sort((a, b) => a.modelNumber.localeCompare(b.modelNumber));
+    //nothing here averages or ranks results from different suites against each other: a suite's tests are only ever
+    //compared with each other. platformOsChanges compares each test only with its own earlier self
     write('overview.json', {
         schemaVersion: SITE_DATA_SCHEMA_VERSION,
-        //per device, for the devices page
-        speedIndex: computeSpeedIndex(rollups, currentYear, dailyYears),
-        osChanges: computeOsChanges(allGroups, modelList),
-        //platform-wide, for the dashboard
         platformOsChanges: computePlatformOsChanges(allGroups)
     });
 
@@ -644,154 +642,6 @@ export function computePlatformOsChanges(suites: Array<{ key: string; title: str
         faster: changes.filter(c => c.change > 1).sort((a, b) => b.change - a.change).slice(0, limit),
         slower: changes.filter(c => c.change < 1).sort((a, b) => a.change - b.change).slice(0, limit)
     };
-}
-
-/**
- * A single "how fast is BrightScript on this device" number per run, for the dashboard's headline chart.
- *
- * For each device unit, every series (test, variant, thread) is compared to its own median on the unit's first Roku OS
- * build. A run's index is the geometric mean of those ratios across everything it ran: 1.05 means 5% faster than the
- * unit's first OS build, on average. Older years are reduced to weekly medians, like the trend files.
- */
-export function computeSpeedIndex(rollups: YearRollup[], currentYear: number, dailyYears: number) {
-    interface Obs { at: number; us: number; fw: string; year: number }
-    const seriesByUnit = new Map<string, Map<string, Obs[]>>();
-    const modelByUnit = new Map<string, string>();
-    for (const rollup of rollups) {
-        for (const suite of rollup.suites.values()) {
-            for (const s of suite.series) {
-                modelByUnit.set(s.unit, s.model);
-                const unitSeries = seriesByUnit.get(s.unit) ?? new Map<string, Obs[]>();
-                const id = [suite.key, s.test, s.variant, s.thread, s.runtime].join('\u0000');
-                const list = unitSeries.get(id) ?? [];
-                for (const p of s.points) {
-                    if (p[1] > 0) {
-                        list.push({ at: p[0], us: p[1], fw: suite.firmwares[p[3]], year: rollup.year });
-                    }
-                }
-                unitSeries.set(id, list);
-                seriesByUnit.set(s.unit, unitSeries);
-            }
-        }
-    }
-    const result = [];
-    for (const [unit, seriesMap] of seriesByUnit) {
-        const allFirmwares = [...new Set([...seriesMap.values()].flatMap(list => list.map(o => o.fw)))].sort(compareFirmwareFull);
-        const baseFw = allFirmwares[0];
-        //per run: sum of log(reference / value), and how many series it covered
-        const runs = new Map<number, { logSum: number; count: number; fw: string; year: number }>();
-        for (const list of seriesMap.values()) {
-            const baseline = median(list.filter(o => o.fw === baseFw).map(o => o.us));
-            if (!baseline) {
-                continue;
-            }
-            for (const o of list) {
-                const run = runs.get(o.at) ?? { logSum: 0, count: 0, fw: o.fw, year: o.year };
-                run.logSum += Math.log(baseline / o.us);
-                run.count++;
-                runs.set(o.at, run);
-            }
-        }
-        const firmwares: string[] = [];
-        const daily = [...runs.entries()].sort((a, b) => a[0] - b[0]).map(([at, r]) => ({ at, value: Math.exp(r.logSum / r.count), fw: r.fw, year: r.year, count: r.count }));
-        const points: Array<[number, number, number, number]> = [];
-        //older years: one point per week (median), like the trend files
-        const weekly = new Map<number, typeof daily>();
-        for (const d of daily) {
-            if (d.year < currentYear - dailyYears) {
-                const date = new Date(d.at * 1000);
-                const weekStart = Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate() - ((date.getUTCDay() + 6) % 7)) / 1000;
-                weekly.set(weekStart, [...(weekly.get(weekStart) ?? []), d]);
-            } else {
-                points.push([d.at, round(d.value, 5), indexOf(firmwares, d.fw), d.count]);
-            }
-        }
-        const weeklyPoints = [...weekly.entries()].map(([at, list]) => [at, round(median(list.map(x => x.value)), 5), indexOf(firmwares, list[list.length - 1].fw), Math.round(median(list.map(x => x.count)))] as [number, number, number, number]);
-        result.push({
-            unit,
-            model: modelByUnit.get(unit),
-            baseFirmware: baseFw,
-            firmwares,
-            //[epochSeconds, index, firmwareIndex, seriesCount]
-            points: [...weeklyPoints, ...points].sort((a, b) => a[0] - b[0])
-        });
-    }
-    return result.sort((a, b) => a.unit.localeCompare(b.unit));
-}
-
-/**
- * For each hardware model with more than one Roku OS build: how its latest build compares to the one before, overall
- * and per test. `change` is previous / latest time per op, so 1.2 means 20% faster on the latest build
- */
-export function computeOsChanges(
-    suites: Array<{ key: string; title: string; tests: Array<{ key: string; name: string }>; variants: Array<{ key: string; name: string }>; groups: SummaryGroup[] }>,
-    models: Array<{ modelNumber: string; firmwares: Array<{ full: string }> }>,
-    minChange = 0.03,
-    limit = 8
-) {
-    const result = [];
-    for (const model of models) {
-        if (model.firmwares.length < 2) {
-            continue;
-        }
-        const to = model.firmwares[model.firmwares.length - 1].full;
-        const from = model.firmwares[model.firmwares.length - 2].full;
-        const changes = [];
-        for (const suite of suites) {
-            const byId = new Map<string, { from?: SummaryGroup; to?: SummaryGroup }>();
-            for (const g of suite.groups) {
-                if (g[4] !== model.modelNumber || (g[5] !== from && g[5] !== to)) {
-                    continue;
-                }
-                const id = [g[0], g[1], g[2], g[3]].join('\u0000');
-                const pair = byId.get(id) ?? {};
-                pair[g[5] === from ? 'from' : 'to'] = g;
-                byId.set(id, pair);
-            }
-            for (const pair of byId.values()) {
-                if (pair.from?.[6] > 0 && pair.to?.[6] > 0) {
-                    const g = pair.to;
-                    changes.push({
-                        suite: suite.key,
-                        suiteTitle: suite.title,
-                        test: g[0],
-                        testName: suite.tests.find(t => t.key === g[0])?.name ?? g[0],
-                        variant: g[1],
-                        variantName: suite.variants.find(v => v.key === g[1])?.name?.trim() || undefined,
-                        thread: g[2],
-                        runtime: g[3],
-                        change: round(pair.from[6] / pair.to[6], 4),
-                        us: g[6]
-                    });
-                }
-            }
-        }
-        if (changes.length === 0) {
-            continue;
-        }
-        const overall = Math.exp(changes.reduce((sum, c) => sum + Math.log(c.change), 0) / changes.length);
-        //one row per test in the lists: the same test on three threads usually moves together
-        const unique = (list: typeof changes) => {
-            const seen = new Set<string>();
-            return list.filter(c => {
-                const id = [c.suite, c.test, c.variant, c.runtime].join(' ');
-                return !seen.has(id) && !!seen.add(id);
-            });
-        };
-        const sorted = [...changes].sort((a, b) => b.change - a.change);
-        result.push({
-            model: model.modelNumber,
-            from,
-            to,
-            comparedCount: changes.length,
-            overall: round(overall, 4),
-            fasterCount: changes.filter(c => c.change >= 1 + minChange).length,
-            slowerCount: changes.filter(c => c.change <= 1 / (1 + minChange)).length,
-            faster: unique(sorted.filter(c => c.change >= 1 + minChange)).slice(0, limit),
-            slower: unique([...sorted].reverse().filter(c => c.change <= 1 / (1 + minChange))).slice(0, limit)
-        });
-    }
-    return result;
 }
 
 //last in the file, so every module-level constant above is initialized before the CLI runs

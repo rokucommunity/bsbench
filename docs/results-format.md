@@ -99,7 +99,7 @@ The website never loads raw run files. `npm run site:data` (`scripts/src/site/ro
 | File | Contents |
 |---|---|
 | `index.json` | hardware models, device units, Roku OS versions, categories, and each suite's title, description and headline finding |
-| `overview.json` | the dashboard: a speed index per device over time, and how each model's latest Roku OS build compares to the previous one |
+| `overview.json` | the dashboard: the tests that clearly got faster or slower on the latest Roku OS update, each compared only with its own earlier results |
 | `suites/<key>/summary.json` | names, code, and medians per test, variant, thread, runtime, model and Roku OS build |
 | `suites/<key>/trend-<yyyy>.json` | one point per run for that year (weekly medians for years before last year) |
 | `runs-<yyyy>.json` | every run that year, with a link to its raw file |

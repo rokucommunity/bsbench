@@ -169,13 +169,8 @@ function Suite({ index, summary, file }) {
             <TrendPanel {...{ summary, file, model, modelUnits, chartTests, runtimes, chartVariant, thread, metric, yAxis, range, setQuery, index, variantName }} />
 
             {firmwares.length > 1 && (
-                <Panel title={`By Roku OS version · ${thread} thread`} note={`${modelLabel(index, model)} · median per OS version${modelUnits.length > 1 ? ', across all units' : ''}`}>
-                    <BarChart labels={firmwares.map(f => f)} metric={metric} yAxis={yAxis}
-                        datasets={chartTests.flatMap((test, i) => runtimes.map((runtime, r) => ({
-                            label: runtimes.length > 1 ? `${test.name} (${runtime})` : test.name,
-                            backgroundColor: color(i * runtimes.length + r),
-                            data: firmwares.map(f => toMetric(modelGroups.find(g => g[G.fw] === f && g[G.test] === test.key && g[G.variant] === chartVariant && g[G.thread] === thread && g[G.runtime] === runtime)?.[G.median], metric) ?? null)
-                        })))} />
+                <Panel title={`Across Roku OS versions · ${thread} thread`} note={`${modelLabel(index, model)} · each line is one test compared with itself on the oldest OS version · flat means unchanged`}>
+                    <OsVersionChart {...{ modelGroups, firmwares, chartTests, runtimes, chartVariant, thread }} />
                 </Panel>
             )}
 
@@ -509,6 +504,58 @@ function TrendPanel({ summary, file, model, modelUnits, chartTests, runtimes, ch
                 : <div className="results-empty">No runs in this range. Try a longer range.</div>)}
         </Panel>
     );
+}
+
+/**
+ * One line per test across Roku OS versions (oldest to newest), as % faster or slower than that same test on the oldest
+ * version it ran on. Scales to any number of OS versions, and a test is never compared with a different test
+ */
+function OsVersionChart({ modelGroups, firmwares, chartTests, runtimes, chartVariant, thread }) {
+    const config = useMemo(() => {
+        const datasets = chartTests.flatMap((test, i) => runtimes.map((runtime, r) => {
+            const medians = firmwares.map(f => modelGroups.find(g => g[G.fw] === f && g[G.test] === test.key && g[G.variant] === chartVariant && g[G.thread] === thread && g[G.runtime] === runtime)?.[G.median]);
+            const base = medians.find(m => m > 0);
+            return {
+                label: runtimes.length > 1 ? `${test.name} (${runtime})` : test.name,
+                borderColor: color(i * runtimes.length + r),
+                backgroundColor: color(i * runtimes.length + r),
+                borderWidth: 2,
+                pointRadius: 3,
+                spanGaps: true,
+                data: medians.map(m => (m > 0 && base ? (base / m - 1) * 100 : null)),
+                medians
+            };
+        })).filter(ds => ds.data.some(v => v !== null));
+        return {
+            type: 'line',
+            data: { labels: firmwares.map(f => firmwareLabel(f)), datasets },
+            options: {
+                interaction: { mode: 'index', intersect: false },
+                scales: {
+                    x: { grid: { display: false } },
+                    //at least ±5%, so run-to-run noise looks as small as it is
+                    y: {
+                        suggestedMin: -5,
+                        suggestedMax: 5,
+                        title: { display: true, text: '% faster than on the oldest OS version' },
+                        ticks: { callback: (v) => `${v > 0 ? '+' : ''}${Number.isInteger(v) ? v : v.toFixed(1)}%` }
+                    }
+                },
+                plugins: {
+                    tooltip: {
+                        callbacks: {
+                            label: (item) => {
+                                const us = item.dataset.medians[item.dataIndex];
+                                return `${item.dataset.label}: ${item.parsed.y >= 0 ? '+' : ''}${item.parsed.y.toFixed(1)}% · ${formatNumber(1_000_000 / us)} ops/sec`;
+                            }
+                        }
+                    }
+                }
+            }
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [JSON.stringify(firmwares), JSON.stringify(chartTests.map(t => t.key)), chartVariant, thread, modelGroups]);
+    return <ChartCanvas config={config} />;
 }
 
 function BarChart({ labels, datasets, metric, yAxis }) {
