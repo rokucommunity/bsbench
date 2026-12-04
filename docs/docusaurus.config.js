@@ -12,14 +12,6 @@ const title = 'bsbench';
  */
 const config = {
     title: title,
-    //Rspack + SWC + Lightning CSS (@docusaurus/faster) instead of webpack + Babel: much faster dev starts and builds
-    future: {
-        faster: true,
-        //required by faster's SSG worker threads
-        v4: {
-            removeLegacyPostBuildHeadAttribute: true
-        }
-    },
     tagline: 'Benchmarks for BrightScript and SceneGraph on real Roku hardware',
     //the badge (purple square) reads better as a browser tab icon; the navbar uses the transparent logo.svg
     favicon: 'img/logo-badge.svg',
@@ -42,11 +34,11 @@ const config = {
     },
 
     plugins: [
-        //dev server only: send ETags, so a reload gets a 304 for unchanged bundles instead of re-downloading (and
-        //re-gzipping) the ~6 MB dev main.js every time
+        //dev server only: no gzip (re-compressing the ~6 MB dev main.js took 1-4s per request, for no gain on localhost),
+        //and ETags, so a reload gets a 304 for unchanged bundles
         () => ({
-            name: 'dev-server-etags',
-            configureWebpack: (_config, isServer) => (isServer ? {} : { devServer: { devMiddleware: { etag: 'weak' } } })
+            name: 'dev-server-speed',
+            configureWebpack: (_config, isServer) => (isServer ? {} : { devServer: { compress: false, devMiddleware: { etag: 'weak' } } })
         })
     ],
 
