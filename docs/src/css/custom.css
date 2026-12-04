@@ -1866,10 +1866,22 @@ html[data-theme='dark'] .os-change {
     font-weight: 600;
 }
 
+/* home: speedups and regressions side by side (stacked on narrow screens) */
 .os-changes {
-    display: flex;
-    flex-direction: column;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
+    align-items: start;
     gap: 1.25rem;
+}
+
+/* in a half-width panel: name and change on top, the capsule and values full width under them */
+.os-changes .os-change {
+    grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.os-changes .os-change__chart {
+    grid-column: 1 / -1;
+    grid-row: 2;
 }
 
 .os-changes__panel {

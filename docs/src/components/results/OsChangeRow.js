@@ -4,8 +4,8 @@
  *   test name [render thread]                 ▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬
  *   benchmark title                           310,988 → 742,611 ops/s       58% faster
  *
- * The bar is one split capsule: grey is the old version's speed, green or red the new one's, each its share of the two
- * together (so 2x faster is a 1:2 split). `mode` is 'pct' ("58% faster") or 'multiplier' ("2.4x faster"). Used by the
+ * The bar is one split capsule: grey is the old version, green or red the new one, each its share of the two together
+ * in the metric shown (ops/sec: 2x faster is a 1:2 split; time per op: 2:1). `mode` is 'pct' ("58% faster") or 'multiplier' ("2.4x faster"). Used by the
  * home page's "Biggest changes" and the Roku OS compare page
  */
 import React from 'react';
@@ -15,8 +15,9 @@ import { formatChange, formatMultiple } from './ui';
 
 export default function OsChangeRow({ change: c, metric, mode = 'pct' }) {
     const faster = c.change > 1;
-    //speeds (1/time), as shares of the capsule: c.change is new speed / old speed
-    const beforeShare = 1 / (1 + c.change);
+    //the capsule split follows the metric being shown: ops/sec (bigger is better, so a speedup's new part is the bigger
+    //one) or time per op (smaller is better, so a speedup's new part is the smaller one)
+    const beforeShare = metric === 'ops' ? c.toUs / (c.fromUs + c.toUs) : c.fromUs / (c.fromUs + c.toUs);
     const name = [c.testName, c.variantName].filter(x => x).join(' · ');
     const amount = mode === 'multiplier'
         ? formatMultiple(faster ? c.change : 1 / c.change)
