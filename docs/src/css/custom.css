@@ -931,6 +931,12 @@ img {
     transition: border-color 150ms, transform 150ms;
 }
 
+.dash-answers__more {
+    display: flex;
+    justify-content: center;
+    margin-top: 1.5rem;
+}
+
 .dash-answer:hover {
     color: var(--ifm-font-color-base);
     text-decoration: none;

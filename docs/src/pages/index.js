@@ -11,12 +11,15 @@ import useDocusaurusContext from '@docusaurus/useDocusaurusContext';
 import { useHistory } from '@docusaurus/router';
 import useBaseUrl from '@docusaurus/useBaseUrl';
 import { useIndex, useData } from '../components/results/data';
-import { InlineMarkdown, formatChange, CategoryBadge, RankingBars, rankingAgreement, describeRatio } from '../components/results/ui';
+import { InlineMarkdown, formatChange, describeRatio } from '../components/results/ui';
+import AnswerCard from '../components/results/AnswerCard';
 //markdown, so its code block gets the same shiki highlighting as the docs. (It lives outside src/pages so only the docs
 //plugin compiles it: the docs plugin's content folder is all of docs/, and two plugins compiling one file breaks it)
 import LandingExample from '../components/LandingExample.md';
 
 const suiteUrl = (key) => `/benchmarks/suite?key=${encodeURIComponent(key)}`;
+//`@suite({ featured: true })` suites shown on the home page; keep it to a handful
+const MAX_FEATURED = 6;
 
 export default function Dashboard() {
     const { siteConfig } = useDocusaurusContext();
@@ -116,11 +119,11 @@ function QuickAnswers({ index, suites }) {
         featured = suites
             .filter(s => s.ranking?.tests.length >= 2 && s.ranking.tests.length <= 8 && s.key !== 'baseline')
             .sort((a, b) => b.ranking.tests[b.ranking.tests.length - 1].relative - a.ranking.tests[a.ranking.tests.length - 1].relative)
-            .slice(0, 9);
+            .slice(0, MAX_FEATURED);
     }
-    //in category order, so related questions sit together
+    //in category order, so related questions sit together. A short, curated list: the library has the rest
     const order = index.categories.map(c => c.key);
-    featured = [...featured].sort((a, b) => (order.indexOf(a.category) - order.indexOf(b.category)) || a.title.localeCompare(b.title));
+    featured = [...featured].sort((a, b) => (order.indexOf(a.category) - order.indexOf(b.category)) || a.title.localeCompare(b.title)).slice(0, MAX_FEATURED);
     if (!featured.length) {
         return null;
     }
@@ -134,19 +137,10 @@ function QuickAnswers({ index, suites }) {
                 Each approach is compared to the fastest one on every Roku model we test, on its latest Roku OS, and averaged. Longer bar is faster.
             </p>
             <div className="dash-answers">
-                {featured.map(suite => (
-                    <Link key={suite.key} className="dash-answer" to={suiteUrl(suite.key)}>
-                        <div className="dash-answer__top">
-                            <CategoryBadge index={index} category={suite.category} asText />
-                        </div>
-                        <div className="dash-answer__question">{suite.question ?? suite.title}</div>
-                        <RankingBars ranking={suite.ranking} limit={6} />
-                        <div className="dash-answer__footer results-muted results-small">
-                            {rankingAgreement(suite.ranking)}
-                            {suite.ranking.thread !== 'main' && ` · ${suite.ranking.thread} thread`}
-                        </div>
-                    </Link>
-                ))}
+                {featured.map(suite => <AnswerCard key={suite.key} index={index} suite={suite} />)}
+            </div>
+            <div className="dash-answers__more">
+                <Link className="button button--primary button--lg" to="/benchmarks">See all {suites.length} benchmarks</Link>
             </div>
         </section>
     );

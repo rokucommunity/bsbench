@@ -1,6 +1,5 @@
 @suite({
     question: "Check if a value is an integer"
-    featured: true
     category: "types"
     title: "Is it an integer?"
     description: "Several ways to check for an integer, run against integers, floats, strings and booleans."

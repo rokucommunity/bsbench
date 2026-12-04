@@ -77,7 +77,7 @@ namespace StringConcatenation
 - **`category`**: one of `strings`, `arrays`, `objects`, `types`, `numbers`, `functions`, `scenegraph`, `errors`, `language`, `platform` (see `scripts/src/results/categories.ts`). The build warns about anything else.
 - **`description`**: one or two sentences on what's being compared. Use backticks for code.
 - **`question`**: the task the suite answers, short and without "What's the fastest way to" (the site already asks that), e.g. "Check if a value is a number". Used as the heading on the site instead of the title.
-- **`featured`**: `true` puts the suite under "The fastest way to…" on the home page. Save it for questions most app developers run into.
+- **`featured`**: `true` puts the suite under "The fastest way to…" on the home page. The home page shows at most six, so save it for the questions most app developers run into.
 - **The comment block directly above `@suite`** is the suite's write-up: markdown shown under "About this benchmark". Explain why the comparison matters or what's surprising, not the numbers, which the site shows for you.
 
 Tests can have descriptions too: `@test({ name: "push and join", description: "..." })`.

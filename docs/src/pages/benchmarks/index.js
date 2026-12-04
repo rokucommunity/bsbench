@@ -2,9 +2,9 @@
  * The benchmark library: every suite as a card, grouped by category, with search and category filters
  */
 import React from 'react';
-import Link from '@docusaurus/Link';
 import { useIndex, useQuery } from '../../components/results/data';
-import { ResultsLayout, Badge, DataState, InlineMarkdown, describeRatio } from '../../components/results/ui';
+import { ResultsLayout, DataState, InlineMarkdown } from '../../components/results/ui';
+import AnswerCard from '../../components/results/AnswerCard';
 
 export default function BenchmarksPage() {
     const state = useIndex();
@@ -57,39 +57,11 @@ export default function BenchmarksPage() {
                 <section key={group.key ?? 'other'} className="library-group">
                     <h2>{group.label}</h2>
                     {group.description && <p className="results-muted"><InlineMarkdown text={group.description} /></p>}
-                    <div className="library-cards">
-                        {group.suites.map(suite => <SuiteCard key={suite.key} suite={suite} />)}
+                    <div className="dash-answers">
+                        {group.suites.map(suite => <AnswerCard key={suite.key} index={index} suite={suite} showCategory={false} />)}
                     </div>
                 </section>
             ))}
         </ResultsLayout>
-    );
-}
-
-function SuiteCard({ suite }) {
-    const tests = suite.ranking?.tests ?? [];
-    const winner = tests[0];
-    const runnerUp = tests[1];
-    const slowest = tests[tests.length - 1];
-    return (
-        <Link className="library-card" to={`/benchmarks/suite?key=${encodeURIComponent(suite.key)}`}>
-            <div className="library-card__title">
-                {suite.question ?? suite.title}
-                {suite.retired && <> <Badge kind="warn">retired</Badge></>}
-            </div>
-            {suite.description && <div className="library-card__description"><InlineMarkdown text={suite.description} /></div>}
-            {winner && runnerUp && (
-                <div className="library-card__finding">
-                    <strong>{winner.name}</strong> is {describeRatio(runnerUp.relative)} <strong>{runnerUp.name}</strong>
-                    {tests.length > 2 && <span className="results-muted"> and {describeRatio(slowest.relative)} {slowest.name}</span>}
-                </div>
-            )}
-            {!winner && <div className="library-card__finding results-muted">Not run yet</div>}
-            <div className="library-card__meta results-muted results-small">
-                {suite.testCount} test{suite.testCount === 1 ? '' : 's'}
-                {suite.variantCount > 0 && ` · ${suite.variantCount} variants`}
-                {suite.hasArticle && ' · write-up'}
-            </div>
-        </Link>
     );
 }
