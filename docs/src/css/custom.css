@@ -1000,45 +1000,7 @@ img {
     gap: 0.35rem;
 }
 
-/* "</> Code": shows every approach's code inline (RankingBars showCode) */
-.code-toggle {
-    display: inline-flex;
-    align-items: center;
-    padding: 0 0.55rem;
-    border: 1px solid var(--bsb-card-border);
-    border-radius: 999px;
-    font-family: var(--ifm-font-family-monospace);
-    font-size: 0.72rem;
-    font-weight: 600;
-    line-height: 1.6;
-    color: var(--ifm-color-emphasis-700);
-    cursor: pointer;
-    user-select: none;
-}
-
-.code-toggle:hover {
-    color: var(--ifm-font-color-base);
-    border-color: var(--ifm-color-primary);
-}
-
-.code-toggle.is-open {
-    color: #fff;
-    border-color: var(--ifm-color-primary);
-    background: var(--ifm-color-primary);
-}
-
-[data-theme='dark'] .code-toggle.is-open {
-    color: #1b1033;
-}
-
-button.code-toggle {
-    background: transparent;
-}
-
-button.code-toggle.is-open {
-    background: var(--ifm-color-primary);
-}
-
+/* suite page: the "all code" disclosure above the ranking */
 .ranking-toolbar {
     display: flex;
     justify-content: flex-end;
@@ -1113,8 +1075,33 @@ button.code-toggle.is-open {
     background: rgba(0, 0, 0, 0.32);
 }
 
-.dash-answer__head > .code-line {
-    align-self: flex-start;
+/* the code line, with the "all code" disclosure on its right */
+.dash-answer__codebar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    min-width: 0;
+}
+
+.dash-answer__codebar > .code-line {
+    flex: 0 1 auto;
+}
+
+/* a quiet text link, not a button or chip, so it can't be mistaken for the category badge */
+.code-disclosure {
+    flex: none;
+    font-size: 0.75rem;
+    color: var(--ifm-color-emphasis-600);
+    white-space: nowrap;
+    cursor: pointer;
+    user-select: none;
+}
+
+.code-disclosure:hover,
+.code-disclosure[aria-expanded='true'] {
+    color: var(--ifm-color-primary);
+    text-decoration: underline;
 }
 
 /* shiki wraps the line in its own <pre>/<code>, and Docusaurus styles those as blocks with a background: flatten them */

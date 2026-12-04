@@ -74,7 +74,16 @@ export default function AnswerCard({ index, suite, limit = 6 }) {
         <Link className="dash-answer" to={`/benchmarks/suite?key=${encodeURIComponent(suite.key)}`} onPointerEnter={() => setWantCode(true)} onFocus={() => setWantCode(true)}>
             <div className="dash-answer__head">
                 <div className="dash-answer__question">{suite.question ?? suite.title}</div>
-                <CodeLine item={winner} />
+                <div className="dash-answer__codebar">
+                    <CodeLine item={winner} />
+                    {ranking?.tests.length > 0 && (
+                        <span role="button" tabIndex={0} aria-expanded={showCode} className="code-disclosure"
+                            title={showCode ? 'Hide the code' : 'Show every approach\'s code under its row'}
+                            onClick={toggleCode} onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && toggleCode(e)}>
+                            {showCode ? 'hide code ▴' : 'all code ▾'}
+                        </span>
+                    )}
+                </div>
             </div>
             <div className="dash-answer__results">
                 {ranking?.tests.length
@@ -84,13 +93,6 @@ export default function AnswerCard({ index, suite, limit = 6 }) {
             <div className="dash-answer__chin">
                 <span className={`dash-win__gain ${gain.neutral ? 'dash-win__gain--neutral' : ''}`} title={gain.title}>{gain.label}</span>
                 <div className="dash-answer__badges">
-                    {ranking?.tests.length > 0 && (
-                        <span role="button" tabIndex={0} aria-pressed={showCode} className={`code-toggle ${showCode ? 'is-open' : ''}`}
-                            title={showCode ? 'Hide the code' : 'Show every approach\'s code'}
-                            onClick={toggleCode} onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && toggleCode(e)}>
-                            {'</>'} Code
-                        </span>
-                    )}
                     {suite.retired && <Badge kind="warn">retired</Badge>}
                     <CategoryFilter index={index} category={suite.category} />
                 </div>

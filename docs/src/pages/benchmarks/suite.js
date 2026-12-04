@@ -213,9 +213,10 @@ function PlatformAnswer({ ranking, variantName, summary }) {
     return (
         <Panel title="Fastest to slowest, on every Roku device" note={where}>
             <div className="ranking-toolbar">
-                <button type="button" aria-pressed={showCode} className={`code-toggle ${showCode ? 'is-open' : ''}`} onClick={() => setShowCode(open => !open)}>
-                    {'</>'} {showCode ? 'Hide code' : 'Show code'}
-                </button>
+                <span role="button" tabIndex={0} aria-expanded={showCode} className="code-disclosure"
+                    onClick={() => setShowCode(open => !open)} onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && setShowCode(open => !open)}>
+                    {showCode ? 'hide code ▴' : 'all code ▾'}
+                </span>
             </div>
             <RankingBars ranking={ranking} codeFor={codeFor} onSelect={jumpToCode} showCode={showCode} />
             <p className="results-note">
