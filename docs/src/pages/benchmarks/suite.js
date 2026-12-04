@@ -11,7 +11,7 @@ import {
     useIndex, useData, useQuery, median, toMetric, metricLabel, formatNumber, formatDate, compareFirmware,
     firmwareLabel, modelLabel, color, UNIT_DASHES, orderThreads
 } from '../../components/results/data';
-import { ResultsLayout, Panel, Select, Segmented, Badge, DataState, HighlightedCode, InlineMarkdown, describeRatio, RankingBars, rankingAgreement, describeVsFastest } from '../../components/results/ui';
+import { ResultsLayout, Panel, Select, Segmented, Badge, DataState, HighlightedCode, InlineMarkdown, describeRatio, RankingBars, rankingAgreement, describeVsFastest, formatChange } from '../../components/results/ui';
 import ChartCanvas from '../../components/results/ChartCanvas';
 
 //summary.groups columns (see publishSiteData in scripts/src/site/rollup.ts)
@@ -123,6 +123,7 @@ function Suite({ index, summary, file }) {
 
     const yAxis = {
         type: logScale ? 'logarithmic' : 'linear',
+        metric,
         title: { display: true, text: metricLabel(metric) },
         ticks: { callback: (v) => formatNumber(v) },
         beginAtZero: !logScale
@@ -137,7 +138,7 @@ function Suite({ index, summary, file }) {
         <ResultsLayout title={title} description={summary.description}>
             {header}
 
-            <PlatformAnswer ranking={ranking} variantName={variantName} />
+            <PlatformAnswer ranking={ranking} variantName={variantName} summary={summary} />
 
             <h2 className="suite-subhead">By device</h2>
             <KeyFinding {...{ selected: selected.filter(g => !isBaseline(g[G.test])), testName, index, model, fw, thread, chartVariant, variantName, runtimes }} />
@@ -193,10 +194,14 @@ function Suite({ index, summary, file }) {
 /**
  * The answer across every Roku model: each approach ranked, with any clear change on the latest Roku OS update
  */
-function PlatformAnswer({ ranking, variantName }) {
+function PlatformAnswer({ ranking, variantName, summary }) {
     if (!ranking?.tests.length) {
         return null;
     }
+    const codeFor = (testKey) => {
+        const test = summary.tests.find(t => t.key === testKey);
+        return test && { code: test.code, html: test.codeHtml };
+    };
     const where = [
         rankingAgreement(ranking),
         `${ranking.thread} thread`,
@@ -204,8 +209,9 @@ function PlatformAnswer({ ranking, variantName }) {
     ].filter(x => x).join(' · ');
     return (
         <Panel title="Fastest to slowest, on every Roku device" note={where}>
-            <RankingBars ranking={ranking} />
+            <RankingBars ranking={ranking} codeFor={codeFor} onSelect={jumpToCode} />
             <p className="results-note">
+                Hover an approach to see its code, or click it to jump to the code below.
                 On each Roku model (on its latest Roku OS), every approach is compared to the fastest one, then averaged across models.
                 Speeds shown are typical across models (geometric mean); pick a device below for its exact numbers.
                 Changes are flagged only when an approach got more than 5% faster or slower on the latest Roku OS update, on every model.
@@ -268,7 +274,7 @@ function LatestBars({ selected, testName, isBaseline, metric, logScale, runtimes
             options: {
                 indexAxis: 'y',
                 scales: {
-                    x: { type: logScale ? 'logarithmic' : 'linear', beginAtZero: !logScale, ticks: { callback: (v) => formatNumber(v) }, title: { display: true, text: metricLabel(metric) } },
+                    x: { type: logScale ? 'logarithmic' : 'linear', metric, beginAtZero: !logScale, ticks: { callback: (v) => formatNumber(v) }, title: { display: true, text: metricLabel(metric) } },
                     y: { grid: { display: false }, ticks: { autoSkip: false } }
                 },
                 plugins: {
@@ -385,7 +391,7 @@ function ResultsTable({ summary, modelGroups, fw, threads, runtimes, variants, v
                                             <td key={i} className="num results-bar-cell"
                                                 title={cell ? `${cell[G.count]} run(s) · middle 50%: ${formatNumber(low)} – ${formatNumber(high)} · sample spread ±${formatNumber(cell[G.cv])}%` : ''}>
                                                 {value && <div className="results-bar" style={{ width: `${Math.max(2, (value / maxMetric) * 100)}%` }} />}
-                                                <span>{formatNumber(value)}</span>
+                                                <span className={metric === 'ops' ? 'metric-ops' : 'metric-time'}>{formatNumber(value)}</span>
                                             </td>
                                         );
                                     })}
@@ -556,9 +562,10 @@ function OsVersionChart({ modelGroups, firmwares, chartTests, runtimes, chartVar
                                 const us = medians[item.dataIndex];
                                 const previous = medians.slice(0, item.dataIndex).reverse().find(m => m > 0);
                                 const change = previous ? previous / us : undefined;
-                                const vsPrevious = change && Math.abs(change - 1) >= 0.005
-                                    ? ` · ${change > 1 ? '+' : '−'}${Math.abs((change - 1) * 100).toFixed(1)}% vs previous`
-                                    : change ? ' · same as previous' : '';
+                                const formatted = change ? formatChange(change) : '';
+                                const vsPrevious = !change ? '' : formatted === '±0%'
+                                    ? ' · same as previous'
+                                    : ` · ${formatted.replace(/^[+−]/, '')} ${change > 1 ? 'faster' : 'slower'} than previous`;
                                 return `${item.dataset.label}: ${formatNumber(item.parsed.y)} ${metricLabel(metric)}${vsPrevious}`;
                             }
                         }
@@ -618,16 +625,35 @@ function ErrorsPanel({ summary, units, testName }) {
     );
 }
 
+/**
+ * Open the "Benchmark code" panel and scroll to one test's code, with a brief highlight
+ */
+function jumpToCode(testKey) {
+    const details = document.getElementById('benchmark-code');
+    if (details) {
+        details.open = true;
+    }
+    const target = document.getElementById(`code-${testKey}`);
+    if (!target) {
+        return;
+    }
+    target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    target.classList.remove('code-flash');
+    //restart the animation if it's already playing
+    void target.offsetWidth;
+    target.classList.add('code-flash');
+}
+
 function CodePanel({ summary }) {
     return (
         <Panel>
-            <details>
+            <details id="benchmark-code">
                 <summary>Benchmark code</summary>
                 <p className="results-muted results-small">Each test body runs inside a timed loop. Setup and teardown run once per sample, outside the timer.</p>
                 {summary.setupCode && <><div className="results-muted results-small">setup (not timed)</div><HighlightedCode code={summary.setupCode} html={summary.setupHtml} /></>}
                 {summary.tests.map(test => (
-                    <div key={test.key}>
-                        <div className="results-small"><strong>{test.name}</strong>{test.description && <span className="results-muted"> · {test.description}</span>}</div>
+                    <div key={test.key} id={`code-${test.key}`}>
+                        <div className="results-small"><strong>{test.name}</strong>{test.baseline && <> <Badge>baseline</Badge></>}{test.description && <span className="results-muted"> · {test.description}</span>}</div>
                         <HighlightedCode code={test.code} html={test.codeHtml} />
                     </div>
                 ))}

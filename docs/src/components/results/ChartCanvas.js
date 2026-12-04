@@ -4,6 +4,7 @@
  */
 import React, { useEffect, useRef } from 'react';
 import { useColorMode } from '@docusaurus/theme-common';
+import { METRIC_COLORS } from './data';
 
 let chartModule;
 
@@ -50,11 +51,13 @@ export default function ChartCanvas({ config, height = 360 }) {
             const textColor = colorMode === 'dark' ? '#a8a8b3' : '#5f5f6b';
             const gridColor = colorMode === 'dark' ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.07)';
             const options = config.options ?? {};
+            //an axis with `metric: 'ops' | 'us'` gets that metric's site-wide color on its title and tick labels
+            const metricColor = (scale) => METRIC_COLORS[scale.metric]?.[colorMode === 'dark' ? 'dark' : 'light'];
             const scales = Object.fromEntries(Object.entries(options.scales ?? {}).map(([key, scale]) => [key, {
                 ...scale,
-                ticks: { color: textColor, ...scale.ticks },
+                ticks: { color: metricColor(scale) ?? textColor, ...scale.ticks },
                 grid: { color: gridColor, ...scale.grid },
-                title: scale.title ? { color: textColor, ...scale.title } : undefined
+                title: scale.title ? { color: metricColor(scale) ?? textColor, ...scale.title } : undefined
             }]));
             chart = new chartModule(canvasRef.current, {
                 ...config,

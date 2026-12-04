@@ -9,6 +9,11 @@
 @import '@fontsource/open-sans/600.css';
 
 :root {
+    /* one color for ops/sec and one for time per op, everywhere on the site (see METRIC_COLORS in components/results/data.js) */
+    --bsb-ops: #0b7f91;
+    --bsb-ops-bg: rgba(11, 127, 145, 0.1);
+    --bsb-time: #a35f00;
+    --bsb-time-bg: rgba(163, 95, 0, 0.1);
     /* RokuCommunity purple */
     --brand: #662d91;
     --brand-deep: #4a2069;
@@ -42,6 +47,10 @@
 }
 
 [data-theme='dark'] {
+    --bsb-ops: #4fd1e0;
+    --bsb-ops-bg: rgba(79, 209, 224, 0.12);
+    --bsb-time: #f4b456;
+    --bsb-time-bg: rgba(244, 180, 86, 0.12);
     --ifm-color-primary: #b48ae0;
     --ifm-color-primary-dark: #a575da;
     --ifm-color-primary-darker: #9d69d6;
@@ -1030,17 +1039,126 @@ img {
     background: repeating-linear-gradient(-45deg, var(--ifm-color-emphasis-500) 0 4px, transparent 4px 7px);
 }
 
-.ranking__stats {
-    margin-right: 0.5rem;
-    font-size: 0.76rem;
+/* ops/sec and time-per-op values (OpsValue / TimeValue in components/results/ui.js) */
+.metric-ops {
+    color: var(--bsb-ops);
+}
+
+.metric-time {
+    color: var(--bsb-time);
+}
+
+.metric-unit-suffix {
+    opacity: 0.7;
+    font-weight: 500;
+}
+
+.metric-chip {
+    display: inline-block;
+    padding: 0.05rem 0.45rem;
+    border-radius: 999px;
+    font-size: 0.74rem;
+    font-weight: 600;
     font-variant-numeric: tabular-nums;
-    color: var(--ifm-color-emphasis-600);
+    line-height: 1.5;
     white-space: nowrap;
+}
+
+.metric-chip.metric-ops {
+    background: var(--bsb-ops-bg);
+}
+
+.metric-chip.metric-time {
+    background: var(--bsb-time-bg);
+}
+
+.ranking__stats {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 0.3rem;
+    margin: 0 0.6rem 0 0.35rem;
+    vertical-align: 1px;
 }
 
 .ranking__row--baseline .badge,
 .ranking__row--baseline .results-badge {
     margin-right: 0.4rem;
+}
+
+/* rows with code: hover or focus shows it, click jumps to it */
+.ranking__row--has-code {
+    position: relative;
+    cursor: pointer;
+    border-radius: 6px;
+    margin: -0.2rem -0.4rem;
+    padding: 0.2rem 0.4rem;
+}
+
+.ranking__row--has-code:hover,
+.ranking__row--has-code:focus-visible {
+    background: var(--ifm-color-emphasis-100);
+    outline: none;
+}
+
+.ranking__popover {
+    position: absolute;
+    z-index: 30;
+    top: calc(100% + 4px);
+    left: 0;
+    width: min(44rem, 100%);
+    padding: 0.5rem;
+    border: 1px solid var(--ifm-color-emphasis-300);
+    border-radius: 8px;
+    background: var(--ifm-background-surface-color);
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.3);
+    cursor: default;
+    visibility: hidden;
+    opacity: 0;
+    transition: opacity 120ms ease, visibility 0s linear 120ms;
+}
+
+.ranking__row--has-code:hover > .ranking__popover,
+.ranking__row--has-code:focus-visible > .ranking__popover {
+    visibility: visible;
+    opacity: 1;
+    /* a short delay so moving the mouse down the list doesn't flash every popover */
+    transition: opacity 120ms ease 200ms, visibility 0s linear 200ms;
+}
+
+.ranking__popover-title {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    margin: 0 0.2rem 0.4rem;
+    font-size: 0.8rem;
+    font-weight: 600;
+}
+
+.ranking__popover-title span {
+    font-weight: 400;
+    color: var(--ifm-color-emphasis-600);
+}
+
+.ranking__popover .shiki-code-block,
+.ranking__popover pre {
+    margin: 0;
+    max-height: 18rem;
+    overflow: auto;
+}
+
+/* a code block the ranking just jumped to */
+.code-flash {
+    animation: code-flash 1.6s ease-out;
+    border-radius: 8px;
+}
+
+@keyframes code-flash {
+    0%, 30% {
+        box-shadow: 0 0 0 3px var(--ifm-color-primary);
+    }
+    100% {
+        box-shadow: 0 0 0 3px transparent;
+    }
 }
 
 .ranking__os {

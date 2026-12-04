@@ -89,16 +89,31 @@ export function InlineMarkdown({ text }) {
 }
 
 /**
- * "3.2x faster", "45% faster", "about the same"
+ * Every "faster" / "slower" on the site is about time, which is what an app actually spends (ops/sec is just
+ * iterations divided by time). `timeRatio` is the slower time divided by the faster time (≥ 1):
+ *  - faster: the share of time saved. 0.6 µs vs 1 µs is "40% faster"; 2x or more is "3.2x faster"
+ *  - slower: the extra time. 1.4 µs vs 1 µs is "40% slower"; 2x or more is "3.2x slower"
+ */
+function formatMultiple(timeRatio) {
+    return `${timeRatio >= 10 ? Math.round(timeRatio) : timeRatio.toFixed(1)}x`;
+}
+
+export function describeFaster(timeRatio) {
+    return timeRatio < 2 ? `${Math.round((1 - 1 / timeRatio) * 100)}% faster` : `${formatMultiple(timeRatio)} faster`;
+}
+
+function describeSlowerBy(timeRatio) {
+    return timeRatio < 2 ? `${Math.round((timeRatio - 1) * 100)}% slower` : `${formatMultiple(timeRatio)} slower`;
+}
+
+/**
+ * "3.2x faster than", "45% faster than", "about the same speed as". `ratio` = slower time / faster time
  */
 export function describeRatio(ratio) {
     if (!ratio || ratio < 1.05) {
         return 'about the same speed as';
     }
-    if (ratio < 2) {
-        return `${Math.round((ratio - 1) * 100)}% faster than`;
-    }
-    return `${ratio >= 10 ? Math.round(ratio) : ratio.toFixed(1)}x faster than`;
+    return `${describeFaster(ratio)} than`;
 }
 
 /**
@@ -111,10 +126,7 @@ export function describeSlower(relative) {
     if (relative < 1.05) {
         return 'about the same';
     }
-    if (relative < 2) {
-        return `${Math.round((relative - 1) * 100)}% slower`;
-    }
-    return `${relative >= 10 ? Math.round(relative) : relative.toFixed(1)}x slower`;
+    return describeSlowerBy(relative);
 }
 
 /** changes smaller than this are noise (matches OS_CHANGE_THRESHOLD in scripts/src/site/rollup.ts) */
@@ -139,22 +151,49 @@ export function OsChangeNote({ osChange }) {
  * Every approach in a suite, fastest first, platform-wide (see computeRanking in scripts/src/site/rollup.ts).
  * Bar length is speed relative to the fastest
  */
-export function RankingBars({ ranking, limit, showOsChanges = true, numbers = 'full' }) {
+export function RankingBars({ ranking, limit, showOsChanges = true, numbers = 'full', codeFor, onSelect }) {
     if (!ranking?.tests.length) {
         return <div className="results-muted results-small">Not run yet</div>;
     }
+    //with `codeFor(testKey) => { code, html }`, hovering (or focusing) a row shows its code; clicking calls `onSelect(testKey)`
+    const interactive = (t) => !codeFor ? {} : {
+        role: 'button',
+        tabIndex: 0,
+        'aria-label': `${t.name}: show its code`,
+        onClick: () => onSelect?.(t.test),
+        onKeyDown: (e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                onSelect?.(t.test);
+            }
+        }
+    };
+    const popover = (t) => {
+        const code = codeFor?.(t.test);
+        if (!code?.code && !code?.html) {
+            return null;
+        }
+        return (
+            <div className="ranking__popover" role="tooltip">
+                <div className="ranking__popover-title">{t.name}<span>click to jump to the code</span></div>
+                <HighlightedCode code={code.code} html={code.html} />
+            </div>
+        );
+    };
+    const rowClass = (extra) => `ranking__row ${extra}${codeFor ? ' ranking__row--has-code' : ''}`;
     const shown = limit ? ranking.tests.slice(0, limit) : ranking.tests;
     const hidden = ranking.tests.length - shown.length;
-    //typical speed (geometric mean across models): "1.2M ops/sec · 830 ns", or just ops/sec where space is tight
+    //typical speed (geometric mean across models): "1.2M ops/sec" "830 ns", or just ops/sec where space is tight
     const stats = (t) => numbers === 'none' ? null : (
         <span className="ranking__stats" title="Typical speed: geometric mean across Roku models, each on its latest Roku OS">
-            {formatOpsPerSec(t.us)}{numbers === 'full' && ` · ${formatDuration(t.us)}`}
+            {numbers === 'full' && <TimeValue us={t.us} chip />}
+            <OpsValue us={t.us} chip />
         </span>
     );
     return (
         <div className="ranking">
             {shown.map((t, i) => (
-                <div key={t.test} className={`ranking__row ${i === 0 ? 'ranking__row--winner' : ''}`}>
+                <div key={t.test} className={rowClass(i === 0 ? 'ranking__row--winner' : '')} {...interactive(t)}>
                     <div className="ranking__label">
                         <span className="ranking__name">{t.name}</span>
                         {stats(t)}
@@ -164,11 +203,12 @@ export function RankingBars({ ranking, limit, showOsChanges = true, numbers = 'f
                         <div className="ranking__bar" style={{ width: `${Math.max(2, 100 / t.relative)}%` }} />
                     </div>
                     <div className="ranking__value">{i === 0 ? 'fastest' : describeSlower(t.relative)}</div>
+                    {popover(t)}
                 </div>
             ))}
             {hidden > 0 && <div className="ranking__more results-muted results-small">+{hidden} more</div>}
             {ranking.baselines?.map(t => (
-                <div key={t.test} className="ranking__row ranking__row--baseline" title="A reference point, not one of the approaches: left out of the ranking">
+                <div key={t.test} className={rowClass('ranking__row--baseline')} title={codeFor ? undefined : 'A reference point, not one of the approaches: left out of the ranking'} {...interactive(t)}>
                     <div className="ranking__label">
                         <span className="ranking__name">{t.name}</span>
                         <Badge>baseline</Badge>
@@ -178,6 +218,7 @@ export function RankingBars({ ranking, limit, showOsChanges = true, numbers = 'f
                         <div className="ranking__bar" style={{ width: `${Math.min(100, Math.max(2, 100 / t.relative))}%` }} />
                     </div>
                     <div className="ranking__value">{describeVsFastest(t.relative)}</div>
+                    {popover(t)}
                 </div>
             ))}
         </div>
@@ -185,12 +226,25 @@ export function RankingBars({ ranking, limit, showOsChanges = true, numbers = 'f
 }
 
 /**
+ * ops/sec, always in the ops color. `chip` draws it as a small pill
+ */
+export function OpsValue({ us, chip }) {
+    return <span className={`metric-ops ${chip ? 'metric-chip' : ''}`}>{formatOpsPerSec(us)}</span>;
+}
+
+/**
+ * Time per op ("830 ns", "1.24 µs", "3.4 ms"), always in the time color. `chip` draws it as a small pill
+ */
+export function TimeValue({ us, chip }) {
+    return <span className={`metric-time ${chip ? 'metric-chip' : ''}`}>{formatDuration(us)}<span className="metric-unit-suffix">/op</span></span>;
+}
+
+/**
  * A baseline's speed against the fastest approach: "4x faster", "about the same", "45% slower"
  */
 export function describeVsFastest(relative) {
     if (relative < 1 / 1.05) {
-        const ratio = 1 / relative;
-        return ratio < 2 ? `${Math.round((ratio - 1) * 100)}% faster` : `${ratio >= 10 ? Math.round(ratio) : ratio.toFixed(1)}x faster`;
+        return describeFaster(1 / relative);
     }
     return relative < 1.05 ? 'about the same' : describeSlower(relative);
 }
@@ -212,14 +266,15 @@ export function rankingAgreement(ranking) {
 }
 
 /**
- * "+12%" / "−8%" for a speed change (1.12 = 12% faster)
+ * "+12%" (faster) / "−8%" (slower) for a speed change, by time: `change` is previous time / new time, so 1.25 means
+ * the new time is 20% lower ("+20%") and 0.8 means it's 25% higher ("−25%")
  */
 export function formatChange(change) {
-    const pct = (change - 1) * 100;
+    const pct = change >= 1 ? (1 - 1 / change) * 100 : (1 / change - 1) * 100;
     if (Math.abs(pct) < 0.5) {
         return '±0%';
     }
-    return `${pct > 0 ? '+' : '−'}${Math.abs(pct) >= 10 ? Math.round(Math.abs(pct)) : Math.abs(pct).toFixed(1)}%`;
+    return `${change > 1 ? '+' : '−'}${pct >= 10 ? Math.round(pct) : pct.toFixed(1)}%`;
 }
 
 /**

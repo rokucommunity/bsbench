@@ -116,6 +116,14 @@ export function formatNumber(value) {
 }
 
 /**
+ * The site-wide colors for ops/sec and time per op, for charts (CSS uses --bsb-ops / --bsb-time in custom.css)
+ */
+export const METRIC_COLORS = {
+    ops: { light: '#0b7f91', dark: '#4fd1e0' },
+    us: { light: '#a35f00', dark: '#f4b456' }
+};
+
+/**
  * "1.2M ops/sec", "48,300 ops/sec", "12.5 ops/sec" from µs per op
  */
 export function formatOpsPerSec(us) {
