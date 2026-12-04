@@ -197,6 +197,7 @@ function Suite({ index, summary, file }) {
  * The answer across every Roku model: each approach ranked, with any clear change on the latest Roku OS update
  */
 function PlatformAnswer({ ranking, variantName, summary }) {
+    const [showCode, setShowCode] = useState(false);
     if (!ranking?.tests.length) {
         return null;
     }
@@ -211,9 +212,14 @@ function PlatformAnswer({ ranking, variantName, summary }) {
     ].filter(x => x).join(' · ');
     return (
         <Panel title="Fastest to slowest, on every Roku device" note={where}>
-            <RankingBars ranking={ranking} codeFor={codeFor} onSelect={jumpToCode} />
+            <div className="ranking-toolbar">
+                <button type="button" aria-pressed={showCode} className={`code-toggle ${showCode ? 'is-open' : ''}`} onClick={() => setShowCode(open => !open)}>
+                    {'</>'} {showCode ? 'Hide code' : 'Show code'}
+                </button>
+            </div>
+            <RankingBars ranking={ranking} codeFor={codeFor} onSelect={jumpToCode} showCode={showCode} />
             <p className="results-note">
-                Hover an approach to see its code, or click it to jump to the code below.
+                Hover an approach to see its code (or show it all inline), or click it to jump to the code below.
                 On each Roku model (on its latest Roku OS), every approach is compared to the fastest one, then averaged across models.
                 Speeds shown are typical across models (geometric mean); pick a device below for its exact numbers.
                 Changes are flagged only when an approach got more than 5% faster or slower on the latest Roku OS update, on every model.

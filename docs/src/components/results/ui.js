@@ -151,7 +151,7 @@ export function OsChangeNote({ osChange }) {
  * Every approach in a suite, fastest first, platform-wide (see computeRanking in scripts/src/site/rollup.ts).
  * Bar length is speed relative to the fastest
  */
-export function RankingBars({ ranking, limit, showOsChanges = true, showSpeed = true, codeFor, onSelect }) {
+export function RankingBars({ ranking, limit, showOsChanges = true, showSpeed = true, codeFor, onSelect, showCode = false }) {
     const [metric] = useMetricPreference();
     if (!ranking?.tests.length) {
         return <div className="results-muted results-small">Not run yet</div>;
@@ -172,8 +172,18 @@ export function RankingBars({ ranking, limit, showOsChanges = true, showSpeed = 
             }
         }
     };
+    //with `showCode`, every row's code sits right under it instead of in a hover popover
     const popover = (t) => {
         const code = codeFor?.(codeKey(t));
+        if (showCode) {
+            return (
+                <div className="ranking__code">
+                    {code?.code || code?.html
+                        ? <HighlightedCode code={code.code} html={code.html} />
+                        : <span className="results-muted results-small">Loading code…</span>}
+                </div>
+            );
+        }
         if (!code?.code && !code?.html) {
             return null;
         }
@@ -183,7 +193,7 @@ export function RankingBars({ ranking, limit, showOsChanges = true, showSpeed = 
             </div>
         );
     };
-    const rowClass = (extra) => `ranking__row ${extra}${codeFor ? ' ranking__row--has-code' : ''}`;
+    const rowClass = (extra) => `ranking__row ${extra}${codeFor && !showCode ? ' ranking__row--has-code' : ''}${showCode ? ' ranking__row--code-open' : ''}`;
     const shown = limit ? ranking.tests.slice(0, limit) : ranking.tests;
     const hidden = ranking.tests.length - shown.length;
     //typical speed (geometric mean across models) as one badge, in the metric picked in the navbar

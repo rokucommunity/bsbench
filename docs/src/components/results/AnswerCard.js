@@ -57,6 +57,14 @@ export default function AnswerCard({ index, suite, limit = 6 }) {
     //full code for the hover popovers, fetched on first hover. (onPointerEnter below, not onMouseEnter: Docusaurus's Link
     //replaces onMouseEnter with its own preload handler)
     const [wantCode, setWantCode] = useState(false);
+    //the chin's Code toggle: every approach's code inline, under its row
+    const [showCode, setShowCode] = useState(false);
+    const toggleCode = (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        setWantCode(true);
+        setShowCode(open => !open);
+    };
     const summary = useData(wantCode && suite.file ? `suites/${suite.file}/summary.json` : undefined).data;
     const codeFor = summary ? (testKey) => {
         const test = summary.tests?.find(t => t.key === testKey);
@@ -70,12 +78,19 @@ export default function AnswerCard({ index, suite, limit = 6 }) {
             </div>
             <div className="dash-answer__results">
                 {ranking?.tests.length
-                    ? <RankingBars ranking={ranking} limit={limit} codeFor={codeFor} />
+                    ? <RankingBars ranking={ranking} limit={limit} codeFor={codeFor} showCode={showCode} />
                     : <div className="results-muted results-small">Not run yet</div>}
             </div>
             <div className="dash-answer__chin">
                 <span className={`dash-win__gain ${gain.neutral ? 'dash-win__gain--neutral' : ''}`} title={gain.title}>{gain.label}</span>
                 <div className="dash-answer__badges">
+                    {ranking?.tests.length > 0 && (
+                        <span role="button" tabIndex={0} aria-pressed={showCode} className={`code-toggle ${showCode ? 'is-open' : ''}`}
+                            title={showCode ? 'Hide the code' : 'Show every approach\'s code'}
+                            onClick={toggleCode} onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && toggleCode(e)}>
+                            {'</>'} Code
+                        </span>
+                    )}
                     {suite.retired && <Badge kind="warn">retired</Badge>}
                     <CategoryFilter index={index} category={suite.category} />
                 </div>
