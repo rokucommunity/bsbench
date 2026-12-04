@@ -151,8 +151,6 @@ function QuickWins({ index, suites }) {
  */
 function OsLatestChanges({ data }) {
     const [metric] = useMetricPreference();
-    //"58% faster" or "2.4x faster"
-    const [mode, setMode] = useState('pct');
     const speedups = data.changes.filter(c => c.change > 1);
     const regressions = data.changes.filter(c => c.change < 1);
     const from = shortFirmware(data.from);
@@ -164,7 +162,7 @@ function OsLatestChanges({ data }) {
                 <span className="os-changes__label"><span className="os-changes__dot" aria-hidden="true" />{title}</span>
                 <span className="os-changes__count">{list.length} benchmark{list.length === 1 ? '' : 's'}</span>
             </div>
-            {list.map(c => <OsChangeRow key={key(c)} change={c} metric={metric} mode={mode} />)}
+            {list.map(c => <OsChangeRow key={key(c)} change={c} metric={metric} />)}
             <div className="os-changes__foot">
                 <span className="os-changes__legend"><span className="os-changes__swatch os-changes__swatch--before" />{from} baseline</span>
                 <span className="os-changes__legend"><span className="os-changes__swatch os-changes__swatch--after" />{to} current</span>
@@ -182,10 +180,6 @@ function OsLatestChanges({ data }) {
                     </span>
                 </h2>
                 <div className="os-changes__actions">
-                    <div className="os-changes__mode" role="group" aria-label="Show changes as">
-                        <button type="button" className={mode === 'pct' ? 'is-active' : ''} onClick={() => setMode('pct')}>% delta</button>
-                        <button type="button" className={mode === 'multiplier' ? 'is-active' : ''} onClick={() => setMode('multiplier')}>× multiplier</button>
-                    </div>
                     <Link to={`/roku-os?from=${encodeURIComponent(data.from)}&to=${encodeURIComponent(data.to)}`}>See all changes →</Link>
                 </div>
             </div>

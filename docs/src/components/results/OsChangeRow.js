@@ -5,23 +5,22 @@
  *   benchmark title                           310,988 → 742,611 ops/s       58% faster
  *
  * The bar is one split capsule: grey is the old version, green or red the new one, each its share of the two together
- * in the metric shown (ops/sec: 2x faster is a 1:2 split; time per op: 2:1). `mode` is 'pct' ("58% faster") or 'multiplier' ("2.4x faster"). Used by the
+ * in the metric shown (ops/sec: 2x faster is a 1:2 split; time per op: 2:1). The change reads "2.4x faster" / "1.3x slower". Used by the
  * home page's "Biggest changes" and the Roku OS compare page
  */
 import React from 'react';
 import Link from '@docusaurus/Link';
 import { formatOpsPerSec, formatDuration } from './data';
-import { formatChange, formatMultiple } from './ui';
+import { formatMultiple } from './ui';
 
-export default function OsChangeRow({ change: c, metric, mode = 'pct' }) {
+export default function OsChangeRow({ change: c, metric }) {
     const faster = c.change > 1;
     //the capsule split follows the metric being shown: ops/sec (bigger is better, so a speedup's new part is the bigger
     //one) or time per op (smaller is better, so a speedup's new part is the smaller one)
     const beforeShare = metric === 'ops' ? c.toUs / (c.fromUs + c.toUs) : c.fromUs / (c.fromUs + c.toUs);
     const name = c.testName;
-    const amount = mode === 'multiplier'
-        ? formatMultiple(faster ? c.change : 1 / c.change)
-        : formatChange(c.change).replace(/^[+−]/, '');
+    //always as a multiple: "2.4x faster", "1.3x slower"
+    const amount = formatMultiple(faster ? c.change : 1 / c.change);
     return (
         <Link className={`os-change ${faster ? 'is-up' : 'is-down'}`} to={`/benchmarks/suite?key=${encodeURIComponent(c.suite)}`}>
             <div className="os-change__what" title={`${c.suiteTitle}: ${name}`}>
