@@ -80,6 +80,8 @@ namespace StringConcatenation
 
 Tests can have descriptions too: `@test({ name: "push and join", description: "..." })`.
 
+Cards on the site show one line of each test's code: by default the first line of its body, without a leading `result = `. If that line doesn't say much (setup-like first lines, long expressions), pick the line yourself: `@test({ name: "getInterface", snippet: "GetInterface(value, ""ifString"") <> invalid" })`.
+
 Mark the way most code does it today with `common: true`, for example `@test({ name: "multi type check", common: true })`. The home page's "Quick wins" lists the suites where the common way is much slower than the fastest approach, biggest gain first, so marking it is how a suite gets there. Only mark it when the tests are directly comparable (same input, same scenario).
 
 When the same approaches are measured in several scenarios that can't be variants (because the code itself differs, like spreading 2 vs. 32 literal elements), tag each test with the scenario (`case`) and the way of doing it (`approach`):

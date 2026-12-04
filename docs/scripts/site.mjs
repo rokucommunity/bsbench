@@ -124,6 +124,33 @@ async function highlightSiteData() {
     if (count) {
         console.log(`[site] highlighted the benchmark code for ${count} suite(s)`);
     }
+
+    //the one-line snippets on the cards (index.json: each ranked approach, and each quick win's two sides)
+    const indexFile = path.join(siteDataDir, 'index.json');
+    if (fs.existsSync(indexFile)) {
+        const index = JSON.parse(fs.readFileSync(indexFile, 'utf8'));
+        if (!index.highlighted) {
+            const cache = new Map();
+            const highlight = async (item) => {
+                if (item?.snippet) {
+                    if (!cache.has(item.snippet)) {
+                        cache.set(item.snippet, await highlightCode(item.snippet));
+                    }
+                    item.snippetHtml = cache.get(item.snippet);
+                }
+            };
+            for (const suite of index.suites ?? []) {
+                for (const t of [...(suite.ranking?.tests ?? []), ...(suite.ranking?.baselines ?? [])]) {
+                    await highlight(t);
+                }
+                await highlight(suite.quickWin?.common);
+                await highlight(suite.quickWin?.fastest);
+            }
+            index.highlighted = true;
+            fs.writeFileSync(indexFile, JSON.stringify(index));
+            console.log(`[site] highlighted ${cache.size} card snippet(s)`);
+        }
+    }
 }
 
 function warnIfNoData() {

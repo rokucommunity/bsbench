@@ -3,7 +3,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { DataStore } from '../data/DataStore';
 import { Catalog, computeCatalogHash, getRunFilePath, RunFile } from '../results/schema';
-import { buildYear, computeLatestOsChanges, computeOsTrend, computeQuickWin, computeRanking, downsampleWeekly, getCachedYears, publishSiteData, TrendPoint, updateYearCaches } from './rollup';
+import { buildYear, computeLatestOsChanges, computeOsTrend, computeQuickWin, computeRanking, toSnippet, downsampleWeekly, getCachedYears, publishSiteData, TrendPoint, updateYearCaches } from './rollup';
 
 const tempDir = path.join(__dirname, '../../../.tmp/rollup-spec');
 const dataDir = path.join(tempDir, 'data');
@@ -245,6 +245,16 @@ describe('rollup', () => {
         expect(result).to.include({ from: '15.0.0.1', to: '16.0.0.1' });
         //biggest change either way first: 4x slower beats ~2.4x faster
         expect(result.changes.map(c => [c.suite, c.test, c.change, c.models])).to.eql([['s2', 'a', 0.25, 1], ['s1', 'a', 2.449, 2]]);
+    });
+
+    it('makes one-line code snippets for cards', () => {
+        expect(toSnippet('result = GetInterface(value, "ifArray") <> invalid')).to.equal('GetInterface(value, "ifArray") <> invalid');
+        //comments and blank lines are skipped; more lines get a trailing ellipsis
+        expect(toSnippet(`\n' build it\narray = []\narray.push(1)`)).to.equal('array = [] …');
+        expect(toSnippet('x = "' + 'a'.repeat(100) + '"')).to.have.length(70);
+        //an explicit @test({ snippet }) wins
+        expect(toSnippet('result = a + b', 'a + b (inline)')).to.equal('a + b (inline)');
+        expect(toSnippet('')).to.equal(undefined);
     });
 
     it('finds the quick win: how much faster the best approach is than the common one', () => {

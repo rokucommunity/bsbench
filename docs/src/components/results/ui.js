@@ -159,7 +159,8 @@ export function RankingBars({ ranking, limit, showOsChanges = true, showSpeed = 
     //with `codeFor(testKey) => { code, html }`, hovering (or focusing) a row shows its code; clicking calls `onSelect(testKey)`
     //in a case suite a row is an approach; its code is the approach's first case
     const codeKey = (t) => t.codeTest ?? t.test;
-    const interactive = (t) => !codeFor ? {} : {
+    //without onSelect (cards, which are links already) a row only shows its code on hover; clicks go to the card's link
+    const interactive = (t) => !codeFor || !onSelect ? {} : {
         role: 'button',
         tabIndex: 0,
         'aria-label': `${t.name}: show its code`,

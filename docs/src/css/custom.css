@@ -945,14 +945,69 @@ img {
     transition: border-color 150ms, transform 150ms;
 }
 
-/* quick-win headline on a card: "12x faster · common way → faster way" */
+/* quick-win headline on a card: the gain, then the common code vs. the fastest code as a diff */
 .dash-win {
     display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+}
+
+/* one or two lines of code on a card, diff-style */
+.code-diff {
+    overflow: hidden;
+    border: 1px solid var(--ifm-color-emphasis-200);
+    border-radius: 6px;
+    font-family: var(--ifm-font-family-monospace);
+    font-size: 0.76rem;
+}
+
+.code-line {
+    display: flex;
     align-items: baseline;
-    flex-wrap: wrap;
-    gap: 0.25rem 0.75rem;
-    padding-bottom: 0.6rem;
-    border-bottom: 1px solid var(--ifm-color-emphasis-200);
+    min-width: 0;
+    padding: 0.2rem 0.5rem 0.2rem 0;
+}
+
+.code-line--minus {
+    background: rgba(214, 69, 69, 0.1);
+}
+
+.code-line--plus {
+    background: rgba(26, 158, 92, 0.11);
+}
+
+.code-line__sign {
+    flex: none;
+    width: 1.5rem;
+    text-align: center;
+    font-weight: 700;
+}
+
+.code-line--minus .code-line__sign {
+    color: #d64545;
+}
+
+.code-line--plus .code-line__sign {
+    color: #1a9e5c;
+}
+
+.code-line__code {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* shiki's own <pre>, flattened to one inline line */
+.code-line__code pre,
+.code-line__code code {
+    display: inline;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    font-size: inherit;
+    white-space: nowrap;
+    background: transparent !important;
 }
 
 .dash-win__gain {
@@ -964,26 +1019,6 @@ img {
 
 [data-theme='dark'] .dash-win__gain {
     color: #4cc38a;
-}
-
-.dash-win__swap {
-    min-width: 0;
-    font-size: 0.85rem;
-}
-
-.dash-win__from {
-    color: var(--ifm-color-emphasis-700);
-    text-decoration: line-through;
-    text-decoration-color: rgba(180, 35, 24, 0.6);
-}
-
-.dash-win__arrow {
-    margin: 0 0.35rem;
-    color: var(--ifm-color-emphasis-600);
-}
-
-.dash-win__to {
-    font-weight: 650;
 }
 
 .dash-answers__more {
@@ -1256,15 +1291,15 @@ img {
 }
 
 /*
- * The code for the hovered row. It ignores the mouse, so moving down the list hovers the next row (and shows its code)
- * instead of getting stuck on this popover. It sits on the right so the names below stay visible to aim at
+ * The code for the hovered row, right under it. It ignores the mouse, so moving off the row hides it at once and the
+ * next row's code shows instead
  */
 .ranking__popover {
     position: absolute;
     z-index: 30;
-    top: calc(100% + 6px);
-    right: 0;
-    width: min(40rem, 70%);
+    top: calc(100% + 4px);
+    left: 0;
+    width: min(40rem, 100%);
     pointer-events: none;
     padding: 0.5rem;
     border: 1px solid var(--ifm-color-emphasis-300);
@@ -1404,44 +1439,37 @@ img {
     color: #1b1033;
 }
 
+/* two columns of condensed rows: what | bar (from the left, green faster / red slower) with times | change */
 .dash-changes {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 24rem), 1fr));
-    gap: 0.75rem;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 28rem), 1fr));
+    column-gap: 2rem;
+    padding: 0.35rem 1rem;
 }
 
 .dash-change {
-    display: flex;
-    flex-direction: column;
-    gap: 0.15rem;
-    padding: 0.7rem 0.9rem 0.8rem;
-    border: 1px solid var(--ifm-color-emphasis-200);
-    border-radius: 10px;
-    background: var(--ifm-background-surface-color);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 7.5rem 6.5rem;
+    gap: 0 0.9rem;
+    align-items: center;
+    padding: 0.55rem 0.35rem;
+    border-bottom: 1px solid var(--ifm-color-emphasis-200);
+    border-radius: 4px;
     color: var(--ifm-font-color-base);
-    transition: border-color 150ms;
 }
 
 .dash-change:hover {
     color: var(--ifm-font-color-base);
     text-decoration: none;
-    border-color: var(--ifm-color-primary);
+    background: var(--ifm-color-emphasis-100);
 }
 
-.dash-change__line {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 0.75rem;
+.dash-change__what {
     min-width: 0;
 }
 
-.dash-change__line--sub {
-    font-size: 0.8rem;
-}
-
-.dash-change__line > :first-child {
-    min-width: 0;
+.dash-change__test,
+.dash-change__suite {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -1451,57 +1479,60 @@ img {
     font-weight: 600;
 }
 
-.dash-change__pct {
-    flex: none;
-    font-weight: 700;
-    white-space: nowrap;
+.dash-change__chart {
+    min-width: 0;
 }
 
-.dash-change__times {
-    flex: none;
-    font-size: 0.76rem;
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
-}
-
-.dash-change__arrow {
-    margin: 0 0.3rem;
-    color: var(--ifm-color-emphasis-600);
-}
-
-/* two halves around a center line: slower fills leftward, faster fills rightward */
-.dash-change__bar {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
+.dash-change__track {
     height: 8px;
-    margin-top: 0.45rem;
-}
-
-.dash-change__half {
-    display: flex;
-    height: 100%;
+    border-radius: 4px;
     background: var(--ifm-color-emphasis-100);
 }
 
-.dash-change__half--slower {
-    justify-content: flex-end;
-    border-right: 2px solid var(--ifm-color-emphasis-500);
-    border-radius: 4px 0 0 4px;
-}
-
-.dash-change__half--faster {
-    border-radius: 0 4px 4px 0;
+.dash-change__fill {
+    height: 100%;
+    border-radius: 4px;
 }
 
 .dash-change__fill.is-faster {
     background: #1a9e5c;
-    border-radius: 0 4px 4px 0;
 }
 
 .dash-change__fill.is-slower {
     background: #d64545;
-    border-radius: 4px 0 0 4px;
+}
+
+.dash-change__times {
+    margin-top: 0.25rem;
+    font-size: 0.7rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.dash-change__arrow {
+    margin: 0 0.25rem;
+    color: var(--ifm-color-emphasis-600);
+}
+
+.dash-change__pct {
+    text-align: right;
+    white-space: nowrap;
+    font-weight: 700;
+}
+
+@media (max-width: 500px) {
+    .dash-change {
+        grid-template-columns: minmax(0, 1fr) auto;
+    }
+
+    .dash-change__chart {
+        grid-column: 1 / -1;
+        grid-row: 2;
+        margin-top: 0.35rem;
+    }
 }
 
 .suite-subhead {

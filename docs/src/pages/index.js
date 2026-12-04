@@ -57,7 +57,10 @@ export default function Dashboard() {
 
                 <section className="dash-section dash-contribute">
                     <h2>Missing a benchmark?</h2>
-                    <p>Add one, or ask for it.</p>
+                    <p>
+                        bsbench is built by the Roku developer community. If there's a pattern you'd like to see measured, you can
+                        add the benchmark yourself, or open a request and someone in the community can pick it up.
+                    </p>
                     <div className="dash-contribute__buttons">
                         <Link className="button button--primary" to="/docs/writing-benchmarks">Write a benchmark</Link>
                         <Link className="button button--secondary" href={`${siteConfig.customFields.repoUrl}/issues/new`}>Request one</Link>
@@ -163,29 +166,25 @@ function OsLatestChanges({ data }) {
                     </span>
                 </h2>
             </div>
-            <div className="dash-changes">
+            <div className="results-panel dash-changes">
                 {data.changes.map(c => {
                     const faster = c.change > 1;
-                    const width = `${Math.max(4, (Math.abs(Math.log(c.change)) / maxLog) * 100)}%`;
+                    //one bar from the left: length is the size of the change, color is the direction
+                    const width = `${Math.max(6, (Math.abs(Math.log(c.change)) / maxLog) * 100)}%`;
                     return (
                         <Link key={`${c.suite}|${c.test}`} className="dash-change" to={suiteUrl(c.suite)}>
-                            <div className="dash-change__line">
-                                <span className="dash-change__test">{c.testName}{c.variantName ? ` · ${c.variantName}` : ''}</span>
-                                <span className={`dash-change__pct ${faster ? 'is-faster' : 'is-slower'}`}>
-                                    {formatChange(c.change).replace(/^[+−]/, '')} {faster ? 'faster' : 'slower'}
-                                </span>
+                            <div className="dash-change__what" title={`${c.suiteTitle}: ${c.testName}`}>
+                                <div className="dash-change__test">{c.testName}{c.variantName ? ` · ${c.variantName}` : ''}</div>
+                                <div className="results-muted results-small dash-change__suite">{c.suiteTitle}</div>
                             </div>
-                            <div className="dash-change__line dash-change__line--sub">
-                                <span className="results-muted">{c.suiteTitle}</span>
+                            <div className="dash-change__chart">
+                                <div className="dash-change__track" aria-hidden="true">
+                                    <div className={`dash-change__fill ${faster ? 'is-faster' : 'is-slower'}`} style={{ width }} />
+                                </div>
                                 <BeforeAfter fromUs={c.fromUs} toUs={c.toUs} metric={metric} />
                             </div>
-                            <div className="dash-change__bar" aria-hidden="true">
-                                <div className="dash-change__half dash-change__half--slower">
-                                    {!faster && <div className="dash-change__fill is-slower" style={{ width }} />}
-                                </div>
-                                <div className="dash-change__half dash-change__half--faster">
-                                    {faster && <div className="dash-change__fill is-faster" style={{ width }} />}
-                                </div>
+                            <div className={`dash-change__pct ${faster ? 'is-faster' : 'is-slower'}`}>
+                                {formatChange(c.change).replace(/^[+−]/, '')} {faster ? 'faster' : 'slower'}
                             </div>
                         </Link>
                     );

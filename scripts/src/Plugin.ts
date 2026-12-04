@@ -293,6 +293,7 @@ class BsBenchPlugin implements CompilerPlugin {
                     common: test.common,
                     case: test.case,
                     approach: test.approach,
+                    snippet: test.snippet,
                     code: code,
                     codeHash: hash([
                         normalizeCode(setupCode),
@@ -699,6 +700,7 @@ class BsBenchPlugin implements CompilerPlugin {
                     description: typeof config.description === 'string' ? config.description.replace(/""/g, '"') : undefined,
                     baseline: config.baseline === true ? true : undefined,
                     common: config.common === true ? true : undefined,
+                    snippet: typeof config.snippet === 'string' ? config.snippet.replace(/""/g, '"') : undefined,
                     case: typeof config.case === 'string' ? config.case.replace(/""/g, '"') : undefined,
                     approach: typeof config.approach === 'string' ? config.approach.replace(/""/g, '"') : undefined,
                     functionName: func.getName(ParseMode.BrightScript)

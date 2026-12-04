@@ -424,7 +424,7 @@ export function publishSiteData(options: PublishOptions) {
         });
         const suite = definition?.suite;
         const title = suite?.title ?? suite?.name ?? key;
-        const tests = (suite?.tests ?? []).map(t => ({ key: t.key, name: t.name, baseline: t.baseline, common: t.common, case: t.case, approach: t.approach }));
+        const tests = (suite?.tests ?? []).map(t => ({ key: t.key, name: t.name, baseline: t.baseline, common: t.common, case: t.case, approach: t.approach, snippet: toSnippet(t.code, t.snippet) }));
         const variants = (suite?.variants ?? []).map(v => ({ key: v.key, name: v.name }));
         allGroups.push({ key, title, question: suite?.question, tests, variants, groups: summaryGroups });
         write(`suites/${fileKey}/summary.json`, {
@@ -548,6 +548,8 @@ export interface RankedTest {
     codeTest?: string;
     /** in a case suite: how many cases this approach was measured in (`fastestOn` counts wins among those) */
     cases?: number;
+    /** one line of code for cards (see toSnippet) */
+    snippet?: string;
     /**
      * How this test changed on the most recent Roku OS update, across the platform: geometric mean of (previous / latest)
      * time per op over the models that have both. 1.2 means 20% faster. `consistent` is false when models disagree
@@ -582,7 +584,33 @@ export interface Ranking {
     cases?: CaseResult[];
 }
 
-type RankingTest = { key: string; name: string; baseline?: boolean; common?: boolean; case?: string; approach?: string };
+type RankingTest = { key: string; name: string; baseline?: boolean; common?: boolean; case?: string; approach?: string; snippet?: string };
+
+/** longest snippet shown on a card */
+export const SNIPPET_MAX_LENGTH = 70;
+
+/**
+ * The one line of code a card shows for a test: `@test({ snippet })` if given, otherwise the first meaningful line of the
+ * test body (blank lines and comments skipped, a leading `result = ` dropped since that's just the benchmark's sink).
+ * Cut at SNIPPET_MAX_LENGTH with an ellipsis; a body longer than one line gets a trailing " …"
+ */
+export function toSnippet(code: string | undefined, override?: string) {
+    if (override) {
+        return override;
+    }
+    const lines = (code ?? '').split(/\r?\n/).map(line => line.trim()).filter(line => line && !line.startsWith(`'`) && !/^rem\b/i.test(line));
+    if (!lines.length) {
+        return undefined;
+    }
+    let line = lines[0].replace(/\s*'.*$/, '').replace(/^result\s*=\s*/i, '');
+    const more = lines.length > 1;
+    if (line.length > SNIPPET_MAX_LENGTH) {
+        line = line.slice(0, SNIPPET_MAX_LENGTH - 1).trimEnd() + '…';
+    } else if (more) {
+        line += ' …';
+    }
+    return line;
+}
 
 /** the thread and variant a ranking uses: main (or the first thread), first variant */
 function selectForRanking(groups: SummaryGroup[], variants: Array<{ key: string }>) {
@@ -688,6 +716,7 @@ export function computeCaseRanking(groups: SummaryGroup[], tests: RankingTest[],
         cases: e.relatives.length,
         common: e.common || undefined,
         codeTest: e.codeTest,
+        snippet: tagOf.get(e.codeTest)?.snippet,
         osChange: osChangeOf(e.changes)
     }));
     const best = Math.min(...approaches.map(t => t.relative));
@@ -759,6 +788,7 @@ export function computeRanking(groups: SummaryGroup[], tests: RankingTest[], var
         us: round(geomean(e.us), 4),
         fastestOn: e.fastestOn,
         common: tests.find(t => t.key === test)?.common || undefined,
+        snippet: tests.find(t => t.key === test)?.snippet,
         osChange: osChangeOf(e.changes)
     }));
     const approaches = ranked.filter(t => !baselineKeys.has(t.test));
@@ -787,8 +817,8 @@ export function computeQuickWin(ranking: Ranking | undefined) {
         return undefined;
     }
     return {
-        common: { test: common.test, name: common.name, us: common.us },
-        fastest: { test: fastest.test, name: fastest.name, us: fastest.us },
+        common: { test: common.test, name: common.name, us: common.us, ...(common.snippet ? { snippet: common.snippet } : {}) },
+        fastest: { test: fastest.test, name: fastest.name, us: fastest.us, ...(fastest.snippet ? { snippet: fastest.snippet } : {}) },
         //time of the common way / time of the fastest way (platform-wide, see computeRanking)
         ratio: round(common.relative / fastest.relative, 4)
     };

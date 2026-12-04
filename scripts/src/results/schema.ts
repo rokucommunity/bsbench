@@ -184,6 +184,11 @@ export interface CatalogTest {
      */
     case?: string;
     approach?: string;
+    /**
+     * From `@test({ snippet })`: the one line of code shown for this test on the website's cards. Defaults to the first
+     * meaningful line of the test body
+     */
+    snippet?: string;
     code: string;
     /**
      * Hash of everything that affects what is timed (setup + code + teardown + component config).
