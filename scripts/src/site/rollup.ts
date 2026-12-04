@@ -584,6 +584,11 @@ export interface Ranking {
     caseCount?: number;
     /** per case, in the order the suite declares them */
     cases?: CaseResult[];
+    /**
+     * Only when hardware models disagree on the fastest approach (by more than OS_CHANGE_THRESHOLD): each model's fastest
+     * approach, and how much slower its runner-up is there (`margin`, time ratio)
+     */
+    winnersByModel?: Array<{ model: string; test: string; margin: number }>;
 }
 
 type RankingTest = { key: string; name: string; baseline?: boolean; common?: boolean; case?: string; approach?: string; snippet?: string };
@@ -758,6 +763,7 @@ export function computeRanking(groups: SummaryGroup[], tests: RankingTest[], var
     }
 
     const perTest = new Map<string, { ratios: number[]; us: number[]; fastestOn: number; changes: number[] }>();
+    const winners: Array<{ model: string; test: string; margin: number }> = [];
     for (const model of models) {
         const modelGroups = selected.filter(g => g[4] === model);
         const firmwares = [...new Set(modelGroups.map(g => g[5]))].sort(compareFirmwareFull);
@@ -768,6 +774,10 @@ export function computeRanking(groups: SummaryGroup[], tests: RankingTest[], var
             continue;
         }
         const fastest = Math.min(...approaches.map(g => g[6]));
+        const byTime = [...approaches].sort((a, b) => a[6] - b[6]);
+        if (byTime.length > 1) {
+            winners.push({ model, test: byTime[0][0], margin: round(byTime[1][6] / byTime[0][6], 4) });
+        }
         for (const g of latest) {
             const entry = perTest.get(g[0]) ?? { ratios: [], us: [], fastestOn: 0, changes: [] };
             entry.ratios.push(g[6] / fastest);
@@ -801,7 +811,9 @@ export function computeRanking(groups: SummaryGroup[], tests: RankingTest[], var
         t.relative = round(t.relative / best, 4);
     }
     approaches.sort((a, b) => a.relative - b.relative);
-    return { thread, variant, modelCount: models.length, tests: approaches, baselines };
+    //models disagree on the winner, and at least one of them by a real margin (not a coin flip between near-ties)
+    const disagree = new Set(winners.map(w => w.test)).size > 1 && winners.some(w => w.test !== approaches[0]?.test && w.margin >= 1 + OS_CHANGE_THRESHOLD);
+    return { thread, variant, modelCount: models.length, tests: approaches, baselines, ...(disagree ? { winnersByModel: winners } : {}) };
 }
 
 /** a common approach must take at least this much longer than the fastest one to count as a quick win */

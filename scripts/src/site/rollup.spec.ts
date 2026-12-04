@@ -247,6 +247,26 @@ describe('rollup', () => {
         expect(result.changes.map(c => [c.suite, c.test, c.change, c.models])).to.eql([['s2', 'a', 0.25, 1], ['s1', 'a', 2.449, 2]]);
     });
 
+    it('lists each model\'s winner only when models really disagree', () => {
+        const tests = [{ key: 'a', name: 'A' }, { key: 'b', name: 'B' }];
+        //a wins on X by 2x, b wins on Y by 1.5x
+        const split = computeRanking([
+            ['a', '', 'main', 'brightscript', 'X', '16.0.0.1', 1, 1, 1, 1, 0, 1, ['x']],
+            ['b', '', 'main', 'brightscript', 'X', '16.0.0.1', 2, 2, 2, 1, 0, 1, ['x']],
+            ['a', '', 'main', 'brightscript', 'Y', '16.0.0.1', 3, 3, 3, 1, 0, 1, ['y']],
+            ['b', '', 'main', 'brightscript', 'Y', '16.0.0.1', 2, 2, 2, 1, 0, 1, ['y']]
+        ] as any[], tests, [{ key: '' }]);
+        expect(split.winnersByModel).to.eql([{ model: 'X', test: 'a', margin: 2 }, { model: 'Y', test: 'b', margin: 1.5 }]);
+        //b wins on Y by 1%: a near-tie, not a real disagreement
+        const tie = computeRanking([
+            ['a', '', 'main', 'brightscript', 'X', '16.0.0.1', 1, 1, 1, 1, 0, 1, ['x']],
+            ['b', '', 'main', 'brightscript', 'X', '16.0.0.1', 2, 2, 2, 1, 0, 1, ['x']],
+            ['a', '', 'main', 'brightscript', 'Y', '16.0.0.1', 2.02, 2.02, 2.02, 1, 0, 1, ['y']],
+            ['b', '', 'main', 'brightscript', 'Y', '16.0.0.1', 2, 2, 2, 1, 0, 1, ['y']]
+        ] as any[], tests, [{ key: '' }]);
+        expect(tie.winnersByModel).to.be.undefined;
+    });
+
     it('packs per-version medians for comparing any two Roku OS versions', () => {
         const groups: any[] = [
             ['a', '', 'main', 'brightscript', 'X', '16.0.0.1', 2, 2, 2, 1, 0, 2, ['x']],

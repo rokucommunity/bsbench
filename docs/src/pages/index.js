@@ -51,6 +51,7 @@ export default function Dashboard() {
                 )}
 
                 {hasData && <QuickWins index={index} suites={suites} />}
+                {hasData && <ItDepends index={index} suites={suites} />}
                 {hasData && overview?.osLatestChanges?.changes.length > 0 && <OsLatestChanges data={overview.osLatestChanges} />}
                 {index && <Categories index={index} />}
 
@@ -196,6 +197,129 @@ function OsLatestChanges({ data }) {
         </section>
     );
 }
+
+//how many benchmarks each "It depends" panel lists
+const MAX_DEPENDS = 5;
+//a case's winner only changes when the new one beats the previous winner by more than this (otherwise it's a tie)
+const FLIP_MARGIN = 1.05;
+const APPROACH_COLORS = ['#34d399', '#a78bfa', '#fbbf24', '#38bdf8'];
+
+/**
+ * Benchmarks measured at several sizes (`@test({ case, approach })`) where the fastest approach changes with the size:
+ * each case's winner, ties (within FLIP_MARGIN) going to the previous case's winner, grouped into runs
+ */
+function sizeFlips(suites) {
+    return suites.flatMap(s => {
+        const cases = s.ranking?.byCase ? s.ranking.cases : undefined;
+        if (!cases?.length) {
+            return [];
+        }
+        const runs = [];
+        for (const c of cases) {
+            const previous = runs[runs.length - 1]?.approach;
+            const keep = previous && c.tests.find(t => t.approach === previous && t.relative < FLIP_MARGIN);
+            const approach = keep ? previous : c.tests[0].approach;
+            if (approach === previous) {
+                runs[runs.length - 1].to = c.case;
+                runs[runs.length - 1].count++;
+            } else {
+                runs.push({ approach, from: c.case, to: c.case, count: 1 });
+            }
+        }
+        return runs.length > 1 ? [{ suite: s, runs, caseCount: cases.length }] : [];
+    }).sort((a, b) => b.runs.length - a.runs.length || a.suite.title.localeCompare(b.suite.title)).slice(0, MAX_DEPENDS);
+}
+
+/**
+ * When there's no single right answer: the fastest approach changes with the input size, or with the Roku model. Each
+ * benchmark only ever compares its own approaches
+ */
+function ItDepends({ index, suites }) {
+    const flips = sizeFlips(suites);
+    const byDevice = suites.filter(s => s.ranking?.winnersByModel).slice(0, MAX_DEPENDS);
+    if (!flips.length && !byDevice.length) {
+        return null;
+    }
+    const modelName = (number) => {
+        const m = index.models?.find(x => x.modelNumber === number);
+        return m?.friendlyModelName ?? m?.modelName ?? number;
+    };
+    return (
+        <section className="dash-section">
+            <div className="dash-section__header">
+                <h2>It depends</h2>
+            </div>
+            <p className="results-muted results-small dash-section__lede">
+                Benchmarks where the fastest way isn't always the same: it changes with the input (its size or shape), or with the Roku it runs on.
+            </p>
+            <div className="os-changes">
+                {flips.length > 0 && (
+                    <div className="os-changes__panel depends__panel--size">
+                        <div className="os-changes__head">
+                            <span className="os-changes__label"><span className="os-changes__dot" aria-hidden="true" />Depends on the input</span>
+                            <span className="os-changes__count">{flips.length} benchmark{flips.length === 1 ? '' : 's'}</span>
+                        </div>
+                        {flips.map(({ suite, runs, caseCount }) => {
+                            const approaches = [...new Set(runs.map(r => r.approach))];
+                            const color = (a) => APPROACH_COLORS[approaches.indexOf(a) % APPROACH_COLORS.length];
+                            return (
+                                <Link key={suite.key} className="depends__row" to={suiteUrl(suite.key)}>
+                                    <div className="depends__title">{suite.question ?? suite.title}</div>
+                                    <div className="depends__strip" aria-hidden="true">
+                                        {runs.map((r, i) => (
+                                            <div key={i} className="depends__segment" style={{ flexGrow: r.count, background: color(r.approach) }} title={`${r.approach}: ${r.from} – ${r.to}`} />
+                                        ))}
+                                    </div>
+                                    <ul className="depends__runs">
+                                        {runs.map((r, i) => (
+                                            <li key={i}>
+                                                <span className="depends__swatch" style={{ background: color(r.approach) }} />
+                                                <span className="depends__approach">{r.approach}</span>
+                                                <span className="depends__range">{r.from === r.to ? r.from : `${r.from} – ${r.to}`}</span>
+                                            </li>
+                                        ))}
+                                    </ul>
+                                    <span className="depends__note">{caseCount} cases</span>
+                                </Link>
+                            );
+                        })}
+                    </div>
+                )}
+                {byDevice.length > 0 && (
+                    <div className="os-changes__panel depends__panel--device">
+                        <div className="os-changes__head">
+                            <span className="os-changes__label"><span className="os-changes__dot" aria-hidden="true" />Depends on the Roku</span>
+                            <span className="os-changes__count">{byDevice.length} benchmark{byDevice.length === 1 ? '' : 's'}</span>
+                        </div>
+                        {byDevice.map(suite => {
+                            const name = (test) => suite.ranking.tests.find(t => t.test === test)?.name ?? test;
+                            const approaches = [...new Set(suite.ranking.winnersByModel.map(w => w.test))];
+                            const color = (a) => APPROACH_COLORS[approaches.indexOf(a) % APPROACH_COLORS.length];
+                            return (
+                                <Link key={suite.key} className="depends__row" to={suiteUrl(suite.key)}>
+                                    <div className="depends__title">{suite.question ?? suite.title}</div>
+                                    <ul className="depends__runs">
+                                        {suite.ranking.winnersByModel.map(w => (
+                                            <li key={w.model}>
+                                                <span className="depends__swatch" style={{ background: color(w.test) }} />
+                                                <span className="depends__range">{modelName(w.model)}</span>
+                                                <span className="depends__approach">{name(w.test)}</span>
+                                                <span className="depends__range">by {formatMargin(w.margin)}</span>
+                                            </li>
+                                        ))}
+                                    </ul>
+                                </Link>
+                            );
+                        })}
+                    </div>
+                )}
+            </div>
+        </section>
+    );
+}
+
+/** how much the winner beats its runner-up: "12%" or "2.1x" */
+const formatMargin = (ratio) => ratio < 2 ? `${Math.round((ratio - 1) * 100)}%` : `${ratio.toFixed(1)}x`;
 
 function Categories({ index }) {
     const categories = index.categories.filter(c => c.suiteCount > 0);
