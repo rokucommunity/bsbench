@@ -956,23 +956,33 @@ img {
 }
 
 /* title and gain read as one unit */
-/* the title (cut off with "…" when long) and the category on one line */
-.dash-answer__titlebar {
+.dash-answer__head > .dash-win__gain {
+    margin-top: -0.4rem;
+}
+
+/* the chin: a short note on the left, the category on the right, always at the very bottom of the card */
+.dash-answer__chin {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 0.75rem;
+    padding: 0.45rem 1.1rem;
+    border-top: 1px solid var(--ifm-color-emphasis-200);
+    border-radius: 0 0 var(--ifm-global-radius) var(--ifm-global-radius);
+    background: rgba(0, 0, 0, 0.06);
 }
 
-.dash-answer__titlebar .dash-answer__question {
+[data-theme='dark'] .dash-answer__chin {
+    background: rgba(0, 0, 0, 0.28);
+}
+
+.dash-answer__chin-text {
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-}
-
-.dash-answer__head > .dash-win__gain {
-    margin-top: -0.3rem;
+    font-size: 0.75rem;
+    color: var(--ifm-color-emphasis-600);
 }
 
 .dash-answer__badges {
@@ -999,7 +1009,6 @@ img {
     gap: 0.6rem;
     padding: 0.9rem 1.1rem 1rem;
     border-top: 1px solid var(--ifm-color-emphasis-200);
-    border-radius: 0 0 var(--ifm-global-radius) var(--ifm-global-radius);
     background: rgba(0, 0, 0, 0.035);
 }
 
