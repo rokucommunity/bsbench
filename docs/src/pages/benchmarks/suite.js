@@ -576,14 +576,16 @@ function HardwareChart({ groups, modelKeys, chartTests, runtimes, chartVariant, 
         const fws = Array.from(new Set(groups.filter(g => g[G.model] === m).map(g => g[G.fw]))).sort(compareFirmware);
         return { model: m, fw: fws[fws.length - 1] };
     });
+    //one cluster per test, one bar per model inside it, so each approach's spread across hardware sits together
+    const columns = chartTests.flatMap(test => runtimes.map(runtime => ({ test, runtime })));
     return (
         <BarChart metric={metric} yAxis={yAxis}
-            labels={latest.map(x => `${modelLabel(index, x.model)} · OS ${x.fw.split('.').slice(0, 2).join('.')}`)}
-            datasets={chartTests.flatMap((test, i) => runtimes.map((runtime, r) => ({
-                label: runtimes.length > 1 ? `${test.name} (${runtime})` : test.name,
-                backgroundColor: color(i * runtimes.length + r),
-                data: latest.map(x => toMetric(groups.find(g => g[G.model] === x.model && g[G.fw] === x.fw && g[G.test] === test.key && g[G.variant] === chartVariant && g[G.thread] === thread && g[G.runtime] === runtime)?.[G.median], metric) ?? null)
-            })))} />
+            labels={columns.map(c => runtimes.length > 1 ? `${c.test.name} (${c.runtime})` : c.test.name)}
+            datasets={latest.map((x, i) => ({
+                label: `${modelLabel(index, x.model)} · OS ${x.fw.split('.').slice(0, 2).join('.')}`,
+                backgroundColor: color(i),
+                data: columns.map(c => toMetric(groups.find(g => g[G.model] === x.model && g[G.fw] === x.fw && g[G.test] === c.test.key && g[G.variant] === chartVariant && g[G.thread] === thread && g[G.runtime] === c.runtime)?.[G.median], metric) ?? null)
+            }))} />
     );
 }
 
