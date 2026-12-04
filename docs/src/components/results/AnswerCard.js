@@ -1,12 +1,13 @@
 /**
- * One benchmark as a card, the same everywhere (home page "Quick wins" and the benchmark library):
+ * One benchmark as a card, the same everywhere (home page "Quick wins" and the benchmark library). Change the defaults
+ * here, not per page, so both stay identical:
  *
  *   title
  *   one line of the fastest approach's code
  *   ---------------------------------------
- *   every approach ranked, with bars
+ *   every approach ranked, with bars and its speed (µs/op or ops/sec)
  *   ---------------------------------------
- *   gain                           category      (the chin)
+ *   gain                           category      (the chin: off by default, `showChin`)
  *
  * The gain is the suite's quick win when it has one (the fastest approach vs. the way most code does it, see
  * computeQuickWin), otherwise the fastest approach vs. the slowest ("up to 23x faster"). Hovering an approach shows its
@@ -50,7 +51,7 @@ export function cardGain(suite) {
     };
 }
 
-export default function AnswerCard({ index, suite, limit = 6, showSpeed = true, showCategory = true, showChin = true, speedAsValue = false }) {
+export default function AnswerCard({ index, suite, limit = 6, showSpeed = true, showCategory = true, showChin = false, speedAsValue = true }) {
     const ranking = suite.ranking;
     const gain = cardGain(suite);
     const winner = ranking?.tests[0];

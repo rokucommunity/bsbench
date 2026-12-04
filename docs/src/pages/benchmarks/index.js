@@ -51,7 +51,7 @@ export default function BenchmarksPage() {
 
             {sorted.length === 0 && <div className="results-empty">No benchmarks match.</div>}
             <div className="dash-answers">
-                {sorted.map(suite => <AnswerCard key={suite.key} index={index} suite={suite} showChin={false} speedAsValue />)}
+                {sorted.map(suite => <AnswerCard key={suite.key} index={index} suite={suite} />)}
             </div>
         </ResultsLayout>
     );

@@ -41,6 +41,15 @@ const config = {
         }
     },
 
+    plugins: [
+        //dev server only: send ETags, so a reload gets a 304 for unchanged bundles instead of re-downloading (and
+        //re-gzipping) the ~6 MB dev main.js every time
+        () => ({
+            name: 'dev-server-etags',
+            configureWebpack: (_config, isServer) => (isServer ? {} : { devServer: { devMiddleware: { etag: 'weak' } } })
+        })
+    ],
+
     //values the results pages need at runtime
     customFields: {
         repoUrl: repoUrl,
