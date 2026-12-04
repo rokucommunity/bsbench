@@ -171,8 +171,8 @@ function Suite({ index, summary, file }) {
             <TrendPanel {...{ summary, file, model, modelUnits, chartTests, runtimes, chartVariant, thread, metric, yAxis, range, setQuery, index, variantName }} />
 
             {firmwares.length > 1 && (
-                <Panel title={`Across Roku OS versions · ${thread} thread`} note={`${modelLabel(index, model)} · each line is one test compared with itself on the oldest OS version · flat means unchanged`}>
-                    <OsVersionChart {...{ modelGroups, firmwares, chartTests, runtimes, chartVariant, thread }} />
+                <Panel title={`Across Roku OS versions · ${thread} thread`} note={`${modelLabel(index, model)} · median per OS version · one line per test · ${metric === 'ops' ? 'higher' : 'lower'} is faster`}>
+                    <OsVersionChart {...{ modelGroups, firmwares, chartTests, runtimes, chartVariant, thread, metric, yAxis }} />
                 </Panel>
             )}
 
@@ -521,14 +521,13 @@ function TrendPanel({ summary, file, model, modelUnits, chartTests, runtimes, ch
 }
 
 /**
- * One line per test across Roku OS versions (oldest to newest), as % faster or slower than that same test on the oldest
- * version it ran on. Scales to any number of OS versions, and a test is never compared with a different test
+ * One line per test across Roku OS versions (oldest to newest): its median speed on each version. Scales to any number
+ * of OS versions; the tooltip also shows how much each test changed since the previous version
  */
-function OsVersionChart({ modelGroups, firmwares, chartTests, runtimes, chartVariant, thread }) {
+function OsVersionChart({ modelGroups, firmwares, chartTests, runtimes, chartVariant, thread, metric, yAxis }) {
     const config = useMemo(() => {
         const datasets = chartTests.flatMap((test, i) => runtimes.map((runtime, r) => {
             const medians = firmwares.map(f => modelGroups.find(g => g[G.fw] === f && g[G.test] === test.key && g[G.variant] === chartVariant && g[G.thread] === thread && g[G.runtime] === runtime)?.[G.median]);
-            const base = medians.find(m => m > 0);
             return {
                 label: runtimes.length > 1 ? `${test.name} (${runtime})` : test.name,
                 borderColor: color(i * runtimes.length + r),
@@ -536,7 +535,7 @@ function OsVersionChart({ modelGroups, firmwares, chartTests, runtimes, chartVar
                 borderWidth: 2,
                 pointRadius: 3,
                 spanGaps: true,
-                data: medians.map(m => (m > 0 && base ? (base / m - 1) * 100 : null)),
+                data: medians.map(m => toMetric(m, metric) ?? null),
                 medians
             };
         })).filter(ds => ds.data.some(v => v !== null));
@@ -547,20 +546,20 @@ function OsVersionChart({ modelGroups, firmwares, chartTests, runtimes, chartVar
                 interaction: { mode: 'index', intersect: false },
                 scales: {
                     x: { grid: { display: false } },
-                    //at least ±5%, so run-to-run noise looks as small as it is
-                    y: {
-                        suggestedMin: -5,
-                        suggestedMax: 5,
-                        title: { display: true, text: '% faster than on the oldest OS version' },
-                        ticks: { callback: (v) => `${v > 0 ? '+' : ''}${Number.isInteger(v) ? v : v.toFixed(1)}%` }
-                    }
+                    y: yAxis
                 },
                 plugins: {
                     tooltip: {
                         callbacks: {
                             label: (item) => {
-                                const us = item.dataset.medians[item.dataIndex];
-                                return `${item.dataset.label}: ${item.parsed.y >= 0 ? '+' : ''}${item.parsed.y.toFixed(1)}% · ${formatNumber(1_000_000 / us)} ops/sec`;
+                                const medians = item.dataset.medians;
+                                const us = medians[item.dataIndex];
+                                const previous = medians.slice(0, item.dataIndex).reverse().find(m => m > 0);
+                                const change = previous ? previous / us : undefined;
+                                const vsPrevious = change && Math.abs(change - 1) >= 0.005
+                                    ? ` · ${change > 1 ? '+' : '−'}${Math.abs((change - 1) * 100).toFixed(1)}% vs previous`
+                                    : change ? ' · same as previous' : '';
+                                return `${item.dataset.label}: ${formatNumber(item.parsed.y)} ${metricLabel(metric)}${vsPrevious}`;
                             }
                         }
                     }
@@ -568,7 +567,7 @@ function OsVersionChart({ modelGroups, firmwares, chartTests, runtimes, chartVar
             }
         };
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [JSON.stringify(firmwares), JSON.stringify(chartTests.map(t => t.key)), chartVariant, thread, modelGroups]);
+    }, [JSON.stringify(firmwares), JSON.stringify(chartTests.map(t => t.key)), chartVariant, thread, modelGroups, metric, yAxis.type]);
     return <ChartCanvas config={config} />;
 }
 
