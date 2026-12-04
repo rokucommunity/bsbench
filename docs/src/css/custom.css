@@ -15,8 +15,6 @@
     --bsb-card-chin: #f1edf8;
     --bsb-card-border: rgba(102, 45, 145, 0.14);
     --bsb-card-shadow: 0 1px 2px rgba(40, 20, 70, 0.06), 0 4px 14px rgba(40, 20, 70, 0.06);
-    --bsb-bar-slow: #b3adc0;
-    --bsb-bar-track: rgba(60, 40, 90, 0.09);
     /* one color for ops/sec and one for time per op, everywhere on the site (see METRIC_COLORS in components/results/data.js) */
     --bsb-ops: #0b7f91;
     --bsb-ops-bg: rgba(11, 127, 145, 0.1);
@@ -60,11 +58,7 @@
     --bsb-card-results: #211f28;
     --bsb-card-chin: #292732;
     --bsb-card-border: rgba(180, 138, 224, 0.16);
-    /* a crisp 1px top highlight plus a soft drop shadow lifts the card off the canvas without brightening it */
-    --bsb-card-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 22px rgba(0, 0, 0, 0.35);
-    /* ranking bars: only the fastest is colored; the rest are neutral, on a faint track */
-    --bsb-bar-slow: #5f5c6b;
-    --bsb-bar-track: rgba(255, 255, 255, 0.08);
+    --bsb-card-shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 6px 18px rgba(0, 0, 0, 0.28);
     --bsb-ops: #4fd1e0;
     --bsb-ops-bg: rgba(79, 209, 224, 0.12);
     --bsb-time: #f4b456;
@@ -1288,17 +1282,17 @@ img {
 .ranking__track {
     grid-column: 1 / -1;
     grid-row: 2;
-    height: 6px;
-    border-radius: 999px;
-    /* the unfilled part: faint, but visible on the card in both themes */
-    background: var(--bsb-bar-track);
+    height: 8px;
+    border-radius: 4px;
+    /* the unfilled part: a faint tint of the bar's purple, visible on the card in both themes */
+    background: rgba(140, 110, 220, 0.2);
     overflow: hidden;
 }
 
 .ranking__bar {
     height: 100%;
-    border-radius: 999px;
-    background: var(--bsb-bar-slow);
+    border-radius: 4px;
+    background: rgba(108, 63, 197, 0.55);
 }
 
 .ranking__row--winner .ranking__bar {
