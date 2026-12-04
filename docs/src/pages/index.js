@@ -10,7 +10,7 @@ import Layout from '@theme/Layout';
 import useDocusaurusContext from '@docusaurus/useDocusaurusContext';
 import { useHistory } from '@docusaurus/router';
 import useBaseUrl from '@docusaurus/useBaseUrl';
-import { useIndex, useData, formatDate } from '../components/results/data';
+import { useIndex, useData } from '../components/results/data';
 import { InlineMarkdown, formatChange, CategoryBadge, RankingBars, rankingAgreement, describeRatio } from '../components/results/ui';
 //markdown, so its code block gets the same shiki highlighting as the docs. (It lives outside src/pages so only the docs
 //plugin compiles it: the docs plugin's content folder is all of docs/, and two plugins compiling one file breaks it)
@@ -37,11 +37,6 @@ export default function Dashboard() {
                         measured every night on real Roku devices.
                     </p>
                     {index && <SuiteSearch suites={suites} />}
-                    {hasData && (
-                        <p className="dash-hero__stats">
-                            {index.models.length} Roku model{index.models.length === 1 ? '' : 's'} · {index.runCount} runs · last run {formatDate(index.lastRunAt)}
-                        </p>
-                    )}
                 </div>
             </header>
 
