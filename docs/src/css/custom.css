@@ -864,6 +864,22 @@ img {
     margin-bottom: 2.5rem;
 }
 
+/* home: one full-width band per section, alternating background */
+.dash-band {
+    padding: 3rem 0 0.5rem;
+}
+
+.dash-band:nth-child(even) {
+    border-top: 1px solid var(--ifm-color-emphasis-200);
+    border-bottom: 1px solid var(--ifm-color-emphasis-200);
+    background: #f4f2f8;
+}
+
+html[data-theme='dark'] .dash-band:nth-child(even) {
+    border-color: rgba(255, 255, 255, 0.05);
+    background: #131318;
+}
+
 .dash-section__header {
     display: flex;
     flex-wrap: wrap;
@@ -1777,7 +1793,8 @@ img {
 }
 
 html[data-theme='dark'] {
-    --osc-panel: #141519;
+    /* the card color, so the panels still stand out on the lighter alternate band */
+    --osc-panel: #1a1b20;
     --osc-border: rgba(255, 255, 255, 0.08);
     --osc-head-up: rgba(52, 211, 153, 0.035);
     --osc-head-down: rgba(248, 113, 113, 0.045);
@@ -2354,7 +2371,6 @@ html[data-theme='dark'] .os-change {
 .dash-cta {
     position: relative;
     overflow: hidden;
-    margin-top: 2rem;
     padding: 5.5rem 0 5.75rem;
 }
 

@@ -42,17 +42,18 @@ export default function Dashboard() {
                 </div>
             </header>
 
-            <main className="container margin-vert--lg dash">
-                {indexState.loading && <p className="results-muted">Loading results…</p>}
+            {/* each section is a full-width band; bands alternate background (see .dash-band) */}
+            <main className="dash">
+                {indexState.loading && <Band><p className="results-muted">Loading results…</p></Band>}
                 {!indexState.loading && !hasData && (
-                    <section className="dash-section">
+                    <Band>
                         <p className="results-muted">No results have been published yet. Once the first run finishes, this page shows which BrightScript patterns are fastest.</p>
-                    </section>
+                    </Band>
                 )}
 
-                {hasData && <QuickWins index={index} suites={suites} />}
-                {hasData && overview?.osLatestChanges?.changes.length > 0 && <OsLatestChanges data={overview.osLatestChanges} />}
-                {index && <Categories index={index} />}
+                {hasData && <Band><QuickWins index={index} suites={suites} /></Band>}
+                {hasData && overview?.osLatestChanges?.changes.length > 0 && <Band><OsLatestChanges data={overview.osLatestChanges} /></Band>}
+                {index && <Band><Categories index={index} /></Band>}
             </main>
 
             {/* a full-width band, like the hero at the top */}
@@ -71,6 +72,15 @@ export default function Dashboard() {
                 </div>
             </section>
         </Layout>
+    );
+}
+
+/** a full-width band holding one home section */
+function Band({ children }) {
+    return (
+        <div className="dash-band">
+            <div className="container">{children}</div>
+        </div>
     );
 }
 
