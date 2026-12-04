@@ -159,20 +159,18 @@ function OsLatestChanges({ data }) {
     const from = shortFirmware(data.from);
     const to = shortFirmware(data.to);
     const key = (c) => `${c.suite}|${c.test}|${c.variantName ?? ''}|${c.thread}`;
-    const group = (kind, title, list, last) => list.length > 0 && (
+    const group = (kind, title, list) => list.length > 0 && (
         <div className={`os-changes__panel os-changes__panel--${kind}`}>
             <div className="os-changes__head">
                 <span className="os-changes__label"><span className="os-changes__dot" aria-hidden="true" />{title}</span>
                 <span className="os-changes__count">{list.length} benchmark{list.length === 1 ? '' : 's'}</span>
             </div>
             {list.map(c => <OsChangeRow key={key(c)} change={c} metric={metric} mode={mode} />)}
-            {last && (
-                <div className="os-changes__foot">
-                    <span className="os-changes__legend"><span className="os-changes__swatch os-changes__swatch--before" />{from} baseline</span>
-                    <span className="os-changes__legend"><span className="os-changes__swatch os-changes__swatch--after" />{to} current</span>
-                    <span className="os-changes__sorted">Sorted by magnitude</span>
-                </div>
-            )}
+            <div className="os-changes__foot">
+                <span className="os-changes__legend"><span className="os-changes__swatch os-changes__swatch--before" />{from} baseline</span>
+                <span className="os-changes__legend"><span className="os-changes__swatch os-changes__swatch--after" />{to} current</span>
+                <span className="os-changes__sorted">Sorted by magnitude</span>
+            </div>
         </div>
     );
     return (
@@ -193,8 +191,8 @@ function OsLatestChanges({ data }) {
                 </div>
             </div>
             <div className="os-changes">
-                {group('up', 'Biggest speedups', speedups, regressions.length === 0)}
-                {group('down', 'Biggest regressions', regressions, true)}
+                {group('up', 'Biggest speedups', speedups)}
+                {group('down', 'Biggest regressions', regressions)}
             </div>
         </section>
     );
