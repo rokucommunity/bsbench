@@ -10,8 +10,8 @@ import Layout from '@theme/Layout';
 import useDocusaurusContext from '@docusaurus/useDocusaurusContext';
 import { useHistory } from '@docusaurus/router';
 import useBaseUrl from '@docusaurus/useBaseUrl';
-import { useIndex, useData, useMetricPreference, firmwareLabel } from '../components/results/data';
-import { InlineMarkdown, formatChange, describeRatio, SpeedValue } from '../components/results/ui';
+import { useIndex, useData, useMetricPreference, firmwareLabel, formatOpsPerSec, formatDuration } from '../components/results/data';
+import { InlineMarkdown, formatChange, describeRatio } from '../components/results/ui';
 import AnswerCard from '../components/results/AnswerCard';
 import ChartCanvas from '../components/results/ChartCanvas';
 
@@ -170,21 +170,19 @@ function OsLatestChanges({ data }) {
                                 <div className="dash-change__test">{c.testName}{c.variantName ? ` · ${c.variantName}` : ''}</div>
                                 <div className="results-muted results-small">{c.suiteTitle}</div>
                             </div>
-                            <div className="dash-change__bar" aria-hidden="true">
-                                <div className="dash-change__half dash-change__half--slower">
-                                    {!faster && <div className="dash-change__fill is-slower" style={{ width }} />}
+                            <div className="dash-change__chart">
+                                <div className="dash-change__bar" aria-hidden="true">
+                                    <div className="dash-change__half dash-change__half--slower">
+                                        {!faster && <div className="dash-change__fill is-slower" style={{ width }} />}
+                                    </div>
+                                    <div className="dash-change__half dash-change__half--faster">
+                                        {faster && <div className="dash-change__fill is-faster" style={{ width }} />}
+                                    </div>
                                 </div>
-                                <div className="dash-change__half dash-change__half--faster">
-                                    {faster && <div className="dash-change__fill is-faster" style={{ width }} />}
-                                </div>
+                                <BeforeAfter fromUs={c.fromUs} toUs={c.toUs} metric={metric} />
                             </div>
-                            <div className="dash-change__value">
-                                <div className={`dash-change__pct ${faster ? 'is-faster' : 'is-slower'}`}>
-                                    {formatChange(c.change).replace(/^[+−]/, '')} {faster ? 'faster' : 'slower'}
-                                </div>
-                                <div className="dash-change__times">
-                                    <SpeedValue us={c.fromUs} metric={metric} /> → <SpeedValue us={c.toUs} metric={metric} />
-                                </div>
+                            <div className={`dash-change__pct ${faster ? 'is-faster' : 'is-slower'}`}>
+                                {formatChange(c.change).replace(/^[+−]/, '')} {faster ? 'faster' : 'slower'}
                             </div>
                         </Link>
                     );
@@ -195,6 +193,27 @@ function OsLatestChanges({ data }) {
             </p>
         </section>
     );
+}
+
+/**
+ * "310,480 → 418,571 ops/sec" / "3.22 → 2.39 µs/op": the unit once when both values share it
+ */
+function BeforeAfter({ fromUs, toUs, metric }) {
+    const format = metric === 'ops' ? formatOpsPerSec : (us) => `${formatDuration(us)}/op`;
+    const [fromValue, fromUnit] = splitUnit(format(fromUs));
+    const [toValue, toUnit] = splitUnit(format(toUs));
+    return (
+        <div className={`dash-change__times ${metric === 'ops' ? 'metric-ops' : 'metric-time'}`}>
+            {fromValue}{fromUnit !== toUnit && <span className="metric-unit">{fromUnit}</span>}
+            <span className="dash-change__arrow">→</span>
+            {toValue}<span className="metric-unit">{toUnit}</span>
+        </div>
+    );
+}
+
+function splitUnit(text) {
+    const space = text.indexOf(' ');
+    return space < 0 ? [text, ''] : [text.slice(0, space), text.slice(space + 1)];
 }
 
 /**
