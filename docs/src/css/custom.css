@@ -1533,14 +1533,3 @@ a.results-category:hover {
 .suite-article > :last-child {
     margin-bottom: 0;
 }
-
-/* fake preview data warning (src/theme/Root.js) */
-.synthetic-banner {
-    position: relative;
-    padding: 0.35rem 1rem;
-    background: #ffb224;
-    color: #1d1d22;
-    font-size: 0.85rem;
-    font-weight: 600;
-    text-align: center;
-}

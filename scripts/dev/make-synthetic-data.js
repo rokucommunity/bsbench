@@ -5,7 +5,7 @@
 // Where a real measurement exists (from a real run file), it's used as the starting point; everything else is invented.
 //
 // usage: npm run site:demo   (or: node scripts/dev/make-synthetic-data.js <realResultsDir> <catalog.json> <outDir>)
-// The output goes to .tmp/synthetic, which is git-ignored. The site shows a "demo data" banner whenever synthetic runs are present.
+// The output goes to .tmp/synthetic, which is git-ignored. data:ingest refuses these runs, so they can't reach the real results.
 const fs = require('fs');
 const path = require('path');
 const [realDir = 'results', catalogPath = 'out/bsbench-catalog.json', out = '.tmp/synthetic'] = process.argv.slice(2);

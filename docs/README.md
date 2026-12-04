@@ -13,7 +13,7 @@ npm run build-docs                        # the full site, into docs/build
 
 Without `site:data`, the results pages say there's no data yet. To see real nightly data locally, clone [bsbench-results](https://github.com/rokucommunity/bsbench-results) and point `--data-dir` at it.
 
-To see how the site looks with lots of data, `npm run site:demo` generates made-up runs for every suite on several fake devices (into `.tmp/synthetic`, git-ignored) and publishes them. The site shows a "demo data" banner whenever synthetic runs are present. Run `npm run site:data -- --data-dir results` to go back to real data.
+To see how the site looks with lots of data, `npm run site:demo` generates made-up runs for every suite on several fake devices (into `.tmp/synthetic`, git-ignored) and publishes them. Synthetic runs are flagged in the data (`syntheticRunCount` in index.json) but not on the page, so don't publish them; `data:ingest` refuses them. Run `npm run site:data -- --data-dir results` to go back to real data.
 
 `npm run start --prefix docs -- --root --host 0.0.0.0` serves the site at `/` instead of `/bsbench/`, for opening a dev server from another machine.
 

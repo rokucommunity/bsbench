@@ -180,7 +180,7 @@ export function buildYear(store: DataStore, year: number): YearRollup {
             dirty: run.harness.dirty,
             filtered: !!(run.harness.options?.only?.length || run.harness.options?.threads?.length),
             measurementVersion: run.harness.measurementVersion,
-            //made-up preview data (see the synthetic data generator). The site shows a banner when there is any
+            //made-up preview data (see the synthetic data generator); counted as syntheticRunCount in index.json
             synthetic: run.trigger === 'synthetic' || (run.harness as any).synthetic === true || undefined,
             resultCount: run.results.length,
             errorCount: run.errors.length
