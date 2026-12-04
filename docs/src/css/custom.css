@@ -9,6 +9,12 @@
 @import '@fontsource/open-sans/600.css';
 
 :root {
+    /* benchmark cards: their own raised surfaces, so they don't blend into the page */
+    --bsb-card: #ffffff;
+    --bsb-card-results: #f8f6fc;
+    --bsb-card-chin: #f1edf8;
+    --bsb-card-border: rgba(102, 45, 145, 0.14);
+    --bsb-card-shadow: 0 1px 2px rgba(40, 20, 70, 0.06), 0 4px 14px rgba(40, 20, 70, 0.06);
     /* one color for ops/sec and one for time per op, everywhere on the site (see METRIC_COLORS in components/results/data.js) */
     --bsb-ops: #0b7f91;
     --bsb-ops-bg: rgba(11, 127, 145, 0.1);
@@ -47,6 +53,12 @@
 }
 
 [data-theme='dark'] {
+    /* lighter than the page (not darker), with a faint purple tint */
+    --bsb-card: #25232d;
+    --bsb-card-results: #211f28;
+    --bsb-card-chin: #292732;
+    --bsb-card-border: rgba(180, 138, 224, 0.16);
+    --bsb-card-shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 6px 18px rgba(0, 0, 0, 0.28);
     --bsb-ops: #4fd1e0;
     --bsb-ops-bg: rgba(79, 209, 224, 0.12);
     --bsb-time: #f4b456;
@@ -470,9 +482,10 @@ img {
 .results-panel {
     padding: 1rem 1.25rem;
     margin-bottom: 1.25rem;
-    border: 1px solid var(--ifm-color-emphasis-200);
+    border: 1px solid var(--bsb-card-border);
     border-radius: var(--ifm-global-radius);
-    background: var(--ifm-background-surface-color);
+    background: var(--bsb-card);
+    box-shadow: var(--bsb-card-shadow);
 }
 
 .results-panel h2 {
@@ -941,9 +954,10 @@ img {
     display: flex;
     flex-direction: column;
     overflow: visible;
-    border: 1px solid var(--ifm-color-emphasis-200);
+    border: 1px solid var(--bsb-card-border);
     border-radius: var(--ifm-global-radius);
-    background: var(--ifm-background-surface-color);
+    background: var(--bsb-card);
+    box-shadow: var(--bsb-card-shadow);
     color: var(--ifm-font-color-base);
     transition: border-color 150ms, transform 150ms;
 }
@@ -969,13 +983,9 @@ img {
     justify-content: space-between;
     gap: 0.75rem;
     padding: 0.45rem 1.1rem;
-    border-top: 1px solid var(--ifm-color-emphasis-200);
+    border-top: 1px solid var(--bsb-card-border);
     border-radius: 0 0 var(--ifm-global-radius) var(--ifm-global-radius);
-    background: rgba(0, 0, 0, 0.06);
-}
-
-[data-theme='dark'] .dash-answer__chin {
-    background: rgba(0, 0, 0, 0.28);
+    background: var(--bsb-card-chin);
 }
 
 .dash-answer__badges {
@@ -1001,12 +1011,8 @@ img {
     flex-direction: column;
     gap: 0.6rem;
     padding: 0.9rem 1.1rem 1rem;
-    border-top: 1px solid var(--ifm-color-emphasis-200);
-    background: rgba(0, 0, 0, 0.035);
-}
-
-[data-theme='dark'] .dash-answer__results {
-    background: rgba(0, 0, 0, 0.18);
+    border-top: 1px solid var(--bsb-card-border);
+    background: var(--bsb-card-results);
 }
 
 /* the fastest approach's code on a card: one line on the code background, sized to its content */
@@ -1642,10 +1648,11 @@ img {
     flex-direction: column;
     gap: 0.3rem;
     padding: 0.9rem 1rem;
-    border: 1px solid var(--ifm-color-emphasis-200);
+    border: 1px solid var(--bsb-card-border);
     border-left: 4px solid var(--ifm-color-primary);
     border-radius: var(--ifm-global-radius);
-    background: var(--ifm-background-surface-color);
+    background: var(--bsb-card);
+    box-shadow: var(--bsb-card-shadow);
     color: var(--ifm-font-color-base);
 }
 
@@ -1698,10 +1705,10 @@ img {
 
 .device-card {
     overflow: hidden;
-    border: 1px solid var(--ifm-color-emphasis-200);
+    border: 1px solid var(--bsb-card-border);
     border-radius: 12px;
-    background: var(--ifm-background-surface-color);
-    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.12);
+    background: var(--bsb-card);
+    box-shadow: var(--bsb-card-shadow);
 }
 
 /* a brand-gradient band, so the header stands apart from the rows below */
