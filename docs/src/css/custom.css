@@ -1240,6 +1240,11 @@ img {
     white-space: nowrap;
 }
 
+/* slower rows' numbers a step quieter, so the eye lands on the winner */
+.ranking__row:not(.ranking__row--winner) .ranking__value {
+    opacity: 0.8;
+}
+
 .ranking__row--winner .ranking__value {
     color: #1a7f4b;
     font-weight: 650;
