@@ -57,13 +57,17 @@ export default function Dashboard() {
 
             {/* a full-width band, like the hero at the top */}
             <section className="dash-hero dash-cta">
-                <div className="container">
-                    <h2 className="dash-hero__title">Got a benchmark?</h2>
-                    <p className="dash-hero__tagline">
-                        If there's something you'd like measured, we'd love to hear about it. Open
-                        a <Link href={`${siteConfig.customFields.repoUrl}/issues/new`}>GitHub issue</Link> or <Link to="/docs/writing-benchmarks">add
-                        a benchmark</Link> yourself. There's always room for more!
+                <div className="container dash-cta__inner">
+                    <img className="dash-cta__mark" src={useBaseUrl('/img/logo.svg')} alt="" aria-hidden="true" />
+                    <h2 className="dash-cta__title">Got a benchmark?</h2>
+                    <p className="dash-cta__text">
+                        If there's something you'd like measured, we'd love to hear about it. Open a GitHub issue or add a
+                        benchmark yourself. There's always room for more!
                     </p>
+                    <div className="dash-cta__buttons">
+                        <Link className="button button--lg dash-cta__primary" to="/docs/writing-benchmarks">Add a benchmark</Link>
+                        <Link className="button button--lg dash-hero__outline" href={`${siteConfig.customFields.repoUrl}/issues/new`}>Open a GitHub issue</Link>
+                    </div>
                 </div>
             </section>
         </Layout>

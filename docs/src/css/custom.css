@@ -2352,24 +2352,68 @@ html[data-theme='dark'] .os-change {
 /* "Missing a benchmark?" */
 /* "Got a benchmark?": the hero's band, at the bottom of the home page, right above the footer */
 .dash-cta {
-    margin-top: 1rem;
-    padding: 3.5rem 0 3.25rem;
+    position: relative;
+    overflow: hidden;
+    margin-top: 2rem;
+    padding: 5.5rem 0 5.75rem;
 }
 
-.dash-cta .dash-hero__tagline {
-    margin-bottom: 0;
+/* a soft glow behind the middle, so the band has some depth */
+.dash-cta::before {
+    content: '';
+    position: absolute;
+    inset: -40% 15%;
+    background: radial-gradient(closest-side, rgba(255, 255, 255, 0.16), transparent);
+    pointer-events: none;
 }
 
-.dash-cta a {
-    color: #fff;
-    font-weight: 700;
-    text-decoration: underline;
-    text-underline-offset: 0.2em;
+.dash-cta__inner {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
 }
 
-.dash-cta a:hover {
-    color: #fff;
-    text-decoration-thickness: 2px;
+.dash-cta__mark {
+    width: 4.5rem;
+    height: 4.5rem;
+    margin-bottom: 1.25rem;
+    opacity: 0.95;
+}
+
+.dash-cta__title {
+    margin-bottom: 1rem;
+    font-family: 'Open Sans', var(--ifm-heading-font-family);
+    font-size: clamp(2.2rem, 5vw, 3.2rem);
+    font-weight: 800;
+    letter-spacing: -0.01em;
+}
+
+.dash-cta__text {
+    max-width: 38rem;
+    margin-bottom: 2rem;
+    font-size: 1.2rem;
+    line-height: 1.6;
+    opacity: 0.92;
+}
+
+.dash-cta__buttons {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.9rem;
+}
+
+.dash-cta__primary {
+    border: 2px solid #fff;
+    background: #fff;
+    color: var(--brand-deep);
+}
+
+.dash-cta__primary:hover {
+    background: rgba(255, 255, 255, 0.88);
+    color: var(--brand-deep);
 }
 
 /* ---------- Category labels ---------- */
