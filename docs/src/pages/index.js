@@ -138,7 +138,7 @@ function QuickWins({ index, suites }) {
                 Common BrightScript code, and the faster way to write it, biggest gain first. Measured on every Roku model we test, on its latest Roku OS.
             </p>
             <div className="dash-answers">
-                {wins.map(suite => <AnswerCard key={suite.key} index={index} suite={suite} showWin limit={4} />)}
+                {wins.map(suite => <AnswerCard key={suite.key} index={index} suite={suite} />)}
             </div>
             <div className="dash-answers__more">
                 <Link className="button button--primary button--lg" to="/benchmarks">See all {suites.length} benchmarks</Link>

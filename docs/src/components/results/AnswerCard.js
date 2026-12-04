@@ -1,19 +1,49 @@
 /**
- * One benchmark as a card: its question (or title), a line of code, and every approach ranked with bars. Links to the
- * suite page. Used on the home page ("Quick wins") and in the benchmark library.
+ * One benchmark as a card, the same everywhere (home page "Quick wins" and the benchmark library):
  *
- * With `showWin`, the card leads with the suite's quick win (how much faster). Every card shows one line of the fastest
- * approach's code. Hovering an approach shows its full code; the suite's code is only downloaded the first time someone
- * hovers the card
+ *   title…                       category
+ *   gain
+ *   one line of the fastest approach's code
+ *   ---------------------------------------
+ *   every approach ranked, with bars
+ *
+ * The gain is the suite's quick win when it has one (the fastest approach vs. the way most code does it, see
+ * computeQuickWin), otherwise the fastest approach vs. the slowest ("up to 23x faster"). Hovering an approach shows its
+ * full code; the suite's code is only downloaded the first time someone hovers the card
  */
 import React, { useState } from 'react';
 import Link from '@docusaurus/Link';
+import { useHistory } from '@docusaurus/router';
+import useBaseUrl from '@docusaurus/useBaseUrl';
 import { useData } from './data';
 import { CategoryBadge, RankingBars, rankingAgreement, Badge, describeFaster } from './ui';
 
-export default function AnswerCard({ index, suite, showCategory = true, showWin = false, limit = 6 }) {
+/**
+ * How much faster this suite's best approach is: `{ ratio, label, title }`, or undefined when there's nothing to compare
+ */
+export function cardGain(suite) {
+    if (suite.quickWin) {
+        return {
+            ratio: suite.quickWin.ratio,
+            label: describeFaster(suite.quickWin.ratio),
+            title: `${suite.quickWin.fastest.name} vs. ${suite.quickWin.common.name}, the way most code does it`
+        };
+    }
+    const tests = suite.ranking?.tests ?? [];
+    const slowest = tests[tests.length - 1];
+    if (tests.length < 2 || !(slowest.relative >= 1.05)) {
+        return undefined;
+    }
+    return {
+        ratio: slowest.relative,
+        label: `up to ${describeFaster(slowest.relative)}`,
+        title: `${tests[0].name} vs. ${slowest.name}, the slowest approach`
+    };
+}
+
+export default function AnswerCard({ index, suite, limit = 6 }) {
     const ranking = suite.ranking;
-    const win = showWin ? suite.quickWin : undefined;
+    const gain = cardGain(suite);
     const winner = ranking?.tests[0];
     //only what isn't obvious: how many cases the winner won (case suites), and a non-main thread
     const footer = [rankingAgreement(ranking), ranking && ranking.thread !== 'main' ? `${ranking.thread} thread` : ''].filter(x => x).join(' · ');
@@ -28,16 +58,14 @@ export default function AnswerCard({ index, suite, showCategory = true, showWin 
     return (
         <Link className="dash-answer" to={`/benchmarks/suite?key=${encodeURIComponent(suite.key)}`} onPointerEnter={() => setWantCode(true)} onFocus={() => setWantCode(true)}>
             <div className="dash-answer__head">
-                {(showCategory || suite.retired) && (
-                    <div className="dash-answer__top">
-                        {showCategory && <CategoryBadge index={index} category={suite.category} asText />}
+                <div className="dash-answer__titlebar">
+                    <div className="dash-answer__question" title={suite.question ?? suite.title}>{suite.question ?? suite.title}</div>
+                    <div className="dash-answer__badges">
                         {suite.retired && <Badge kind="warn">retired</Badge>}
+                        <CategoryFilter index={index} category={suite.category} />
                     </div>
-                )}
-                <div className="dash-answer__heading">
-                    <div className="dash-answer__question">{suite.question ?? suite.title}</div>
-                    {win && <div className="dash-win__gain">{describeFaster(win.ratio)}</div>}
                 </div>
+                {gain && <div className="dash-win__gain" title={gain.title}>{gain.label}</div>}
                 <CodeLine item={winner} />
             </div>
             <div className="dash-answer__results">
@@ -47,6 +75,29 @@ export default function AnswerCard({ index, suite, showCategory = true, showWin 
                 {footer && <div className="dash-answer__footer results-muted results-small">{footer}</div>}
             </div>
         </Link>
+    );
+}
+
+/**
+ * The category badge, which filters the benchmark library to that category instead of opening the card's benchmark.
+ * (A span acting as a button: the whole card is already a link, and links can't nest)
+ */
+function CategoryFilter({ index, category }) {
+    const history = useHistory();
+    const libraryUrl = useBaseUrl('/benchmarks');
+    if (!index?.categories?.some(c => c.key === category)) {
+        return null;
+    }
+    const go = (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        history.push(`${libraryUrl}?category=${encodeURIComponent(category)}`);
+    };
+    return (
+        <span role="button" tabIndex={0} className="dash-answer__category" title="Show all benchmarks in this category"
+            onClick={go} onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && go(e)}>
+            <CategoryBadge index={index} category={category} asText />
+        </span>
     );
 }
 

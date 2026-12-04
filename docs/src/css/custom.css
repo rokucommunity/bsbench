@@ -956,10 +956,40 @@ img {
 }
 
 /* title and gain read as one unit */
-.dash-answer__heading {
+/* the title (cut off with "…" when long) and the category on one line */
+.dash-answer__titlebar {
     display: flex;
-    flex-direction: column;
-    gap: 0.1rem;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+}
+
+.dash-answer__titlebar .dash-answer__question {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.dash-answer__head > .dash-win__gain {
+    margin-top: -0.3rem;
+}
+
+.dash-answer__badges {
+    display: flex;
+    flex: none;
+    gap: 0.35rem;
+}
+
+/* the category badge filters the library (it doesn't open the card) */
+.dash-answer__category {
+    cursor: pointer;
+    border-radius: 999px;
+}
+
+.dash-answer__category:hover .results-category {
+    filter: brightness(1.12);
+    text-decoration: underline;
 }
 
 .dash-answer__results {
@@ -1298,20 +1328,33 @@ img {
     border-radius: 4px;
 }
 
+/* every other result row on a card gets a faint tint, to break the list up (drawn outside the row like the hover) */
+.dash-answer .ranking__row:nth-child(even) {
+    border-radius: 4px;
+    background: rgba(0, 0, 0, 0.03);
+    box-shadow: 0 0 0 0.35rem rgba(0, 0, 0, 0.03);
+}
+
+[data-theme='dark'] .dash-answer .ranking__row:nth-child(even) {
+    background: rgba(255, 255, 255, 0.03);
+    box-shadow: 0 0 0 0.35rem rgba(255, 255, 255, 0.03);
+}
+
 /*
  * The row under the mouse, so it's clear which approach the code popover belongs to. Drawn partly outside the row
  * (box-shadow) so it doesn't shift the shared columns. Applies to every ranking row, even before a card's code loads
  */
-.ranking__row:hover,
-.ranking__row--has-code:focus-visible {
+/* (".ranking .ranking__row" so it wins over the alternating-row tint above) */
+.ranking .ranking__row:hover,
+.ranking .ranking__row--has-code:focus-visible {
     border-radius: 4px;
     background: rgba(108, 63, 197, 0.1);
     box-shadow: 0 0 0 0.35rem rgba(108, 63, 197, 0.1);
     outline: none;
 }
 
-[data-theme='dark'] .ranking__row:hover,
-[data-theme='dark'] .ranking__row--has-code:focus-visible {
+[data-theme='dark'] .ranking .ranking__row:hover,
+[data-theme='dark'] .ranking .ranking__row--has-code:focus-visible {
     background: rgba(180, 138, 224, 0.13);
     box-shadow: 0 0 0 0.35rem rgba(180, 138, 224, 0.13);
 }
