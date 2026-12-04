@@ -1004,6 +1004,51 @@ img {
     color: #4cc38a;
 }
 
+/* speed columns: fixed widths with right-aligned values, so they line up from row to row */
+.ranking__row--numbers-full {
+    grid-template-columns: minmax(0, 1fr) 7rem 9rem 5.8rem;
+    grid-template-areas: 'label time ops value' 'track track track track';
+}
+
+.ranking__row--numbers-ops {
+    grid-template-columns: minmax(0, 1fr) 8.5rem 5.8rem;
+    grid-template-areas: 'label ops value' 'track track track';
+}
+
+.ranking__time,
+.ranking__ops {
+    text-align: right;
+    /* level with the name, even when an OS-change note wraps under it */
+    align-self: start;
+}
+
+.ranking__time {
+    grid-area: time;
+}
+
+.ranking__ops {
+    grid-area: ops;
+}
+
+/* narrow screens: the speeds go on their own line under the name */
+@media (max-width: 600px) {
+    .ranking__row--numbers-full {
+        grid-template-columns: auto auto minmax(0, 1fr) 5.8rem;
+        grid-template-areas: 'label label label value' 'time ops . .' 'track track track track';
+    }
+
+    .ranking__row--numbers-ops {
+        grid-template-columns: auto minmax(0, 1fr) 5.8rem;
+        grid-template-areas: 'label label value' 'ops . .' 'track track track';
+    }
+
+    .ranking__time,
+    .ranking__ops {
+        text-align: left;
+        margin-right: 0.3rem;
+    }
+}
+
 .ranking__track {
     grid-area: track;
     height: 8px;
@@ -1072,13 +1117,6 @@ img {
     background: var(--bsb-time-bg);
 }
 
-.ranking__stats {
-    display: inline-flex;
-    flex-wrap: wrap;
-    gap: 0.3rem;
-    margin: 0 0.6rem 0 0.35rem;
-    vertical-align: 1px;
-}
 
 .ranking__row--baseline .badge,
 .ranking__row--baseline .results-badge {

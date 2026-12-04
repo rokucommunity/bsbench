@@ -180,15 +180,17 @@ export function RankingBars({ ranking, limit, showOsChanges = true, numbers = 'f
             </div>
         );
     };
-    const rowClass = (extra) => `ranking__row ${extra}${codeFor ? ' ranking__row--has-code' : ''}`;
+    const rowClass = (extra) => `ranking__row ranking__row--numbers-${numbers} ${extra}${codeFor ? ' ranking__row--has-code' : ''}`;
     const shown = limit ? ranking.tests.slice(0, limit) : ranking.tests;
     const hidden = ranking.tests.length - shown.length;
-    //typical speed (geometric mean across models): "1.2M ops/sec" "830 ns", or just ops/sec where space is tight
+    //typical speed (geometric mean across models), in their own right-aligned columns so values line up row to row.
+    //'full': time per op and ops/sec; 'ops': ops/sec only (dashboard cards); 'none': neither
+    const statsTitle = 'Typical speed: geometric mean across Roku models, each on its latest Roku OS';
     const stats = (t) => numbers === 'none' ? null : (
-        <span className="ranking__stats" title="Typical speed: geometric mean across Roku models, each on its latest Roku OS">
-            {numbers === 'full' && <TimeValue us={t.us} chip />}
-            <OpsValue us={t.us} chip />
-        </span>
+        <>
+            {numbers === 'full' && <div className="ranking__time" title={statsTitle}><TimeValue us={t.us} chip /></div>}
+            <div className="ranking__ops" title={statsTitle}><OpsValue us={t.us} chip /></div>
+        </>
     );
     return (
         <div className="ranking">
@@ -196,9 +198,9 @@ export function RankingBars({ ranking, limit, showOsChanges = true, numbers = 'f
                 <div key={t.test} className={rowClass(i === 0 ? 'ranking__row--winner' : '')} {...interactive(t)}>
                     <div className="ranking__label">
                         <span className="ranking__name">{t.name}</span>
-                        {stats(t)}
                         {showOsChanges && <OsChangeNote osChange={t.osChange} />}
                     </div>
+                    {stats(t)}
                     <div className="ranking__track">
                         <div className="ranking__bar" style={{ width: `${Math.max(2, 100 / t.relative)}%` }} />
                     </div>
@@ -212,8 +214,8 @@ export function RankingBars({ ranking, limit, showOsChanges = true, numbers = 'f
                     <div className="ranking__label">
                         <span className="ranking__name">{t.name}</span>
                         <Badge>baseline</Badge>
-                        {stats(t)}
                     </div>
+                    {stats(t)}
                     <div className="ranking__track">
                         <div className="ranking__bar" style={{ width: `${Math.min(100, Math.max(2, 100 / t.relative))}%` }} />
                     </div>
