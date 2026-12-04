@@ -194,19 +194,21 @@ export function RankingBars({ ranking, limit, showOsChanges = true, showSpeed = 
         );
     };
     const rowClass = (extra) => `ranking__row ${extra}${codeFor && !showCode ? ' ranking__row--has-code' : ''}${showCode ? ' ranking__row--code-open' : ''}`;
+    //every row's speed in one unit, picked from the fastest (a ranking compares them side by side)
+    const refUs = ranking.tests.find(t => t.us > 0)?.us;
     const shown = limit ? ranking.tests.slice(0, limit) : ranking.tests;
     const hidden = ranking.tests.length - shown.length;
     //typical speed (geometric mean across models) as one badge, in the metric picked in the navbar
     //(approaches in a case suite have no single speed: it depends on the case)
     const stats = (t) => !showSpeed || speedAsValue || !t.us ? null : (
         <div className="ranking__speed" title="Typical speed: geometric mean across Roku models, each on its latest Roku OS">
-            <SpeedValue us={t.us} metric={metric} chip />
+            <SpeedValue us={t.us} metric={metric} chip refUs={refUs} />
         </div>
     );
     //with `speedAsValue`, the right-hand column is the speed itself instead of "4.7x slower" (falling back to that when
     //there's no single speed)
     const value = (t, relativeText) => speedAsValue && t.us
-        ? <SpeedValue us={t.us} metric={metric} />
+        ? <SpeedValue us={t.us} metric={metric} refUs={refUs} />
         : relativeText;
     return (
         <div className="ranking">
@@ -259,23 +261,24 @@ function ValueWithUnit({ text, className }) {
 /**
  * ops/sec, always in the ops color. `chip` draws it as a small pill
  */
-export function OpsValue({ us, chip }) {
-    return <ValueWithUnit className={`metric-ops${chip ? ' metric-chip' : ''}`} text={formatOpsPerSec(us)} />;
+export function OpsValue({ us, chip, refUs }) {
+    return <ValueWithUnit className={`metric-ops${chip ? ' metric-chip' : ''}`} text={formatOpsPerSec(us, refUs)} />;
 }
 
 /**
  * Time per op ("830 ns/op", "1.24 µs/op", "3.4 ms/op"), always in the time color. `chip` draws it as a small pill
  */
-export function TimeValue({ us, chip }) {
-    const text = formatDuration(us);
+export function TimeValue({ us, chip, refUs }) {
+    const text = formatDuration(us, refUs);
     return <ValueWithUnit className={`metric-time${chip ? ' metric-chip' : ''}`} text={text === '–' ? text : `${text}/op`} />;
 }
 
 /**
- * A speed in the given metric ('us' or 'ops'; see useMetricPreference)
+ * A speed in the given metric ('us' or 'ops'; see useMetricPreference). Pass the same `refUs` to every value in a group
+ * that's compared side by side, so they all share one unit
  */
-export function SpeedValue({ us, metric, chip }) {
-    return metric === 'ops' ? <OpsValue us={us} chip={chip} /> : <TimeValue us={us} chip={chip} />;
+export function SpeedValue({ us, metric, chip, refUs }) {
+    return metric === 'ops' ? <OpsValue us={us} chip={chip} refUs={refUs} /> : <TimeValue us={us} chip={chip} refUs={refUs} />;
 }
 
 /**

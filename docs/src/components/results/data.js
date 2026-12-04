@@ -170,32 +170,35 @@ export const METRIC_COLORS = {
 /**
  * "1.2M ops/sec", "48,300 ops/sec", "12.5 ops/sec" from µs per op
  */
-export function formatOpsPerSec(us) {
+export function formatOpsPerSec(us, refUs) {
     if (!(us > 0)) {
         return '–';
     }
     const ops = 1_000_000 / us;
-    if (ops >= 1_000_000) {
+    //values that sit side by side (refUs given) are never abbreviated, so "1,612,345" lines up with "322,373"
+    if (ops >= 1_000_000 && !refUs) {
         return `${(ops / 1_000_000).toFixed(ops >= 10_000_000 ? 0 : 1)}M ops/sec`;
     }
     return `${ops >= 100 ? Math.round(ops).toLocaleString('en-US') : ops.toFixed(1)} ops/sec`;
 }
 
 /**
- * Time per op in the most readable unit: "830 ns", "1.24 µs", "3.4 ms", "1.2 s"
+ * Time per op in the most readable unit: "830 ns", "1.24 µs", "3.4 ms", "1.2 s". With `refUs` (values shown side by
+ * side), the unit is picked from that value instead, so every value in the group shares one unit ("620 ns", "3,100 ns")
  */
-export function formatDuration(us) {
+export function formatDuration(us, refUs) {
     if (!(us > 0)) {
         return '–';
     }
-    const fmt = (v) => (v >= 100 ? Math.round(v) : v >= 10 ? v.toFixed(1) : v.toFixed(2)).toString();
-    if (us < 1) {
+    const fmt = (v) => (v >= 100 ? Math.round(v).toLocaleString('en-US') : v >= 10 ? v.toFixed(1) : v.toFixed(2)).toString();
+    const unitOf = refUs > 0 ? refUs : us;
+    if (unitOf < 1) {
         return `${fmt(us * 1000)} ns`;
     }
-    if (us < 1000) {
+    if (unitOf < 1000) {
         return `${fmt(us)} µs`;
     }
-    if (us < 1_000_000) {
+    if (unitOf < 1_000_000) {
         return `${fmt(us / 1000)} ms`;
     }
     return `${fmt(us / 1_000_000)} s`;
