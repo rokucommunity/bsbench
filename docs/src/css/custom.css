@@ -1284,7 +1284,8 @@ img {
     grid-row: 2;
     height: 8px;
     border-radius: 4px;
-    background: var(--ifm-color-emphasis-100);
+    /* the unfilled part: a faint tint of the bar's purple, visible on the card in both themes */
+    background: rgba(140, 110, 220, 0.2);
     overflow: hidden;
 }
 
