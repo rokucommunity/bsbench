@@ -55,15 +55,12 @@ export default function Dashboard() {
                 {index && <Categories index={index} />}
 
                 <section className="dash-section dash-contribute">
-                    <h2>Missing a benchmark?</h2>
+                    <h2>Got a benchmark?</h2>
                     <p>
-                        bsbench is built by the Roku developer community. If there's a pattern you'd like to see measured, you can
-                        add the benchmark yourself, or open a request and someone in the community can pick it up.
+                        If there's something you'd like measured, we'd love to hear about it. Open
+                        a <Link href={`${siteConfig.customFields.repoUrl}/issues/new`}>GitHub issue</Link> or <Link to="/docs/writing-benchmarks">add
+                        a benchmark</Link> yourself. There's always room for more!
                     </p>
-                    <div className="dash-contribute__buttons">
-                        <Link className="button button--primary" to="/docs/writing-benchmarks">Write a benchmark</Link>
-                        <Link className="button button--secondary" href={`${siteConfig.customFields.repoUrl}/issues/new`}>Request one</Link>
-                    </div>
                 </section>
             </main>
         </Layout>
