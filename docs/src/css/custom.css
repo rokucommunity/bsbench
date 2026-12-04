@@ -1002,7 +1002,7 @@ img {
     padding: 1.4rem 1.25rem 1.25rem;
 }
 
-/* the fastest approach's code: a rounded code box with a copy button inside, on its right */
+/* the fastest approach's code: a rounded code box */
 .dash-answer__code {
     display: flex;
     flex: 1 1 auto;
@@ -1023,28 +1023,6 @@ img {
     border-radius: 0;
     background: none;
     font-size: 0.8rem;
-}
-
-.dash-answer__copy {
-    display: inline-flex;
-    flex: none;
-    align-items: center;
-    justify-content: center;
-    width: 1.6rem;
-    height: 1.6rem;
-    border-radius: 6px;
-    color: var(--card-unit);
-    cursor: pointer;
-    transition: color 120ms, background 120ms;
-}
-
-.dash-answer__copy:hover {
-    color: var(--card-name);
-    background: var(--card-code-border);
-}
-
-.dash-answer__copy.is-copied {
-    color: var(--card-win);
 }
 
 /* the ranking on a card: only the fastest is colored; the rest are neutral */

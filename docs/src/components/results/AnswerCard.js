@@ -77,7 +77,6 @@ export default function AnswerCard({ index, suite, limit = 6, showSpeed = true, 
                     {winner?.snippet && (
                         <div className="dash-answer__code">
                             <CodeLine item={winner} />
-                            <CopyCode text={codeFor?.(winner.codeTest ?? winner.test)?.code ?? winner.snippet} />
                         </div>
                     )}
                     {ranking?.tests.length > 0 && <CodeEyeToggle open={showCode} onToggle={toggleCode} />}
@@ -106,30 +105,6 @@ export default function AnswerCard({ index, suite, limit = 6, showSpeed = true, 
 function runnerUpGain(ranking) {
     const runnerUp = ranking?.tests[1];
     return runnerUp?.relative >= 1.05 ? describeFaster(runnerUp.relative) : undefined;
-}
-
-/**
- * Copies the fastest approach's code (the full code once it's loaded, else the snippet). A span acting as a button:
- * the whole card is a link
- */
-function CopyCode({ text }) {
-    const [copied, setCopied] = useState(false);
-    const copy = (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        navigator.clipboard?.writeText(text).then(() => {
-            setCopied(true);
-            setTimeout(() => setCopied(false), 1200);
-        }, () => {});
-    };
-    return (
-        <span role="button" tabIndex={0} className={`dash-answer__copy${copied ? ' is-copied' : ''}`} title={copied ? 'Copied' : 'Copy code'} aria-label="Copy code"
-            onClick={copy} onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && copy(e)}>
-            {copied
-                ? <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7" /></svg>
-                : <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2" /><path d="M5 15V6a2 2 0 0 1 2-2h9" /></svg>}
-        </span>
-    );
 }
 
 /**
