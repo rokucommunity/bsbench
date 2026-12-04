@@ -2,12 +2,11 @@
  * One benchmark as a card, the same everywhere (home page "Quick wins" and the benchmark library):
  *
  *   title
- *   gain
  *   one line of the fastest approach's code
  *   ---------------------------------------
  *   every approach ranked, with bars
  *   ---------------------------------------
- *   3 approaches                   category      (the chin)
+ *   gain                           category      (the chin)
  *
  * The gain is the suite's quick win when it has one (the fastest approach vs. the way most code does it, see
  * computeQuickWin), otherwise the fastest approach vs. the slowest ("up to 23x faster"). Hovering an approach shows its
@@ -18,7 +17,7 @@ import Link from '@docusaurus/Link';
 import { useHistory } from '@docusaurus/router';
 import useBaseUrl from '@docusaurus/useBaseUrl';
 import { useData } from './data';
-import { CategoryBadge, RankingBars, rankingAgreement, Badge, describeFaster } from './ui';
+import { CategoryBadge, RankingBars, Badge, describeFaster } from './ui';
 
 /**
  * How much faster this suite's best approach is: `{ ratio, label, title }`, or undefined when there's nothing to compare
@@ -47,13 +46,6 @@ export default function AnswerCard({ index, suite, limit = 6 }) {
     const ranking = suite.ranking;
     const gain = cardGain(suite);
     const winner = ranking?.tests[0];
-    //the chin's left side: how many approaches, how many cases the winner won (case suites), and a non-main thread
-    const approaches = ranking?.tests.length ?? 0;
-    const footer = [
-        approaches ? `${approaches} approach${approaches === 1 ? '' : 'es'}` : '',
-        rankingAgreement(ranking),
-        ranking && ranking.thread !== 'main' ? `${ranking.thread} thread` : ''
-    ].filter(x => x).join(' · ');
     //full code for the hover popovers, fetched on first hover. (onPointerEnter below, not onMouseEnter: Docusaurus's Link
     //replaces onMouseEnter with its own preload handler)
     const [wantCode, setWantCode] = useState(false);
@@ -66,7 +58,6 @@ export default function AnswerCard({ index, suite, limit = 6 }) {
         <Link className="dash-answer" to={`/benchmarks/suite?key=${encodeURIComponent(suite.key)}`} onPointerEnter={() => setWantCode(true)} onFocus={() => setWantCode(true)}>
             <div className="dash-answer__head">
                 <div className="dash-answer__question">{suite.question ?? suite.title}</div>
-                {gain && <div className="dash-win__gain" title={gain.title}>{gain.label}</div>}
                 <CodeLine item={winner} />
             </div>
             <div className="dash-answer__results">
@@ -75,7 +66,7 @@ export default function AnswerCard({ index, suite, limit = 6 }) {
                     : <div className="results-muted results-small">Not run yet</div>}
             </div>
             <div className="dash-answer__chin">
-                <span className="dash-answer__chin-text">{footer}</span>
+                {gain ? <span className="dash-win__gain" title={gain.title}>{gain.label}</span> : <span />}
                 <div className="dash-answer__badges">
                     {suite.retired && <Badge kind="warn">retired</Badge>}
                     <CategoryFilter index={index} category={suite.category} />

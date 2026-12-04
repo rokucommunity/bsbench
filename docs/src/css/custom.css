@@ -956,11 +956,13 @@ img {
 }
 
 /* title and gain read as one unit */
-.dash-answer__head > .dash-win__gain {
-    margin-top: -0.4rem;
+.dash-answer__chin .dash-win__gain {
+    font-size: 1.05rem;
+    line-height: 1.3;
+    white-space: nowrap;
 }
 
-/* the chin: a short note on the left, the category on the right, always at the very bottom of the card */
+/* the chin: the gain on the left, the category on the right, always at the very bottom of the card */
 .dash-answer__chin {
     display: flex;
     align-items: center;
@@ -974,15 +976,6 @@ img {
 
 [data-theme='dark'] .dash-answer__chin {
     background: rgba(0, 0, 0, 0.28);
-}
-
-.dash-answer__chin-text {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    font-size: 0.75rem;
-    color: var(--ifm-color-emphasis-600);
 }
 
 .dash-answer__badges {
