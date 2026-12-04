@@ -846,43 +846,41 @@ export function computeLatestOsChanges(
     const to = latest.fw;
     const changes = [];
     for (const suite of suites) {
-        //series id -> model -> { from, to }
-        const series = new Map<string, Map<string, { from?: number; to?: number }>>();
+        //overall per test: test -> (model, variant, thread, runtime) -> { from, to }
+        const series = new Map<string, Map<string, { model: string; from?: number; to?: number }>>();
         for (const g of suite.groups) {
             if (!(g[6] > 0) || (g[5] !== from && g[5] !== to)) {
                 continue;
             }
-            const id = [g[0], g[1], g[2], g[3]].join('\u0000');
-            const models = series.get(id) ?? new Map<string, { from?: number; to?: number }>();
-            series.set(id, models);
-            const pair = models.get(g[4]) ?? {};
+            const cells = series.get(g[0]) ?? new Map<string, { model: string; from?: number; to?: number }>();
+            series.set(g[0], cells);
+            const cellId = [g[4], g[1], g[2], g[3]].join('\u0000');
+            const pair = cells.get(cellId) ?? { model: g[4] };
             pair[g[5] === from ? 'from' : 'to'] = g[6];
-            models.set(g[4], pair);
+            cells.set(cellId, pair);
         }
         let best;
-        for (const [id, models] of series) {
-            const pairs = [...models.values()].filter(p => p.from && p.to);
+        for (const [test, cells] of series) {
+            const pairs = [...cells.values()].filter(p => p.from && p.to);
             if (!pairs.length) {
                 continue;
             }
-            const perModel = pairs.map(p => p.from / p.to);
-            const faster = perModel.every(c => c >= 1 + minChange);
-            const slower = perModel.every(c => c <= 1 / (1 + minChange));
+            //counts only if every model, thread and variant moved the same way
+            const each = pairs.map(p => p.from / p.to);
+            const faster = each.every(c => c >= 1 + minChange);
+            const slower = each.every(c => c <= 1 / (1 + minChange));
             if (!faster && !slower) {
                 continue;
             }
-            const change = geomean(perModel);
+            const change = geomean(each);
             if (!best || Math.abs(Math.log(change)) > Math.abs(Math.log(best.change))) {
-                const [test, variant, thread] = id.split('\u0000');
                 best = {
                     suite: suite.key,
                     suiteTitle: suite.question ?? suite.title,
                     test,
                     testName: suite.tests.find(t => t.key === test)?.name ?? test,
-                    variantName: suite.variants.find(v => v.key === variant)?.name?.trim() || undefined,
-                    thread,
                     change: round(change, 4),
-                    models: pairs.length,
+                    models: new Set(pairs.map(p => p.model)).size,
                     fromUs: round(geomean(pairs.map(p => p.from))),
                     toUs: round(geomean(pairs.map(p => p.to)))
                 };

@@ -104,10 +104,11 @@ function Compare({ data }) {
 function compare(data, from, to) {
     const fromIndex = data.versions.indexOf(from);
     const toIndex = data.versions.indexOf(to);
-    const changes = [];
     const allLogs = [];
     const modelsUsed = new Set();
-    for (const [suiteIndex, testIndex, variantIndex, thread, cells] of data.series) {
+    //one entry per test, overall: its (model, variant, thread) results on both versions, combined
+    const byTest = new Map();
+    for (const [suiteIndex, testIndex, , , cells] of data.series) {
         const before = new Map();
         const after = new Map();
         for (let i = 0; i < cells.length; i += 3) {
@@ -121,26 +122,30 @@ function compare(data, from, to) {
         if (!pairs.length) {
             continue;
         }
+        const id = `${suiteIndex}|${testIndex}`;
+        const entry = byTest.get(id) ?? { suiteIndex, testIndex, pairs: [] };
+        entry.pairs.push(...pairs);
+        byTest.set(id, entry);
+    }
+    const geomean = (values) => Math.exp(values.reduce((a, v) => a + Math.log(v), 0) / values.length);
+    const changes = [...byTest.entries()].map(([id, { suiteIndex, testIndex, pairs }]) => {
         pairs.forEach(p => modelsUsed.add(p.model));
-        const perModel = pairs.map(p => p.from / p.to);
-        const logs = perModel.map(Math.log);
-        const change = Math.exp(logs.reduce((a, b) => a + b, 0) / logs.length);
+        const each = pairs.map(p => p.from / p.to);
+        const change = geomean(each);
         allLogs.push(Math.log(change));
-        const significant = perModel.every(c => c >= 1 + THRESHOLD) || perModel.every(c => c <= 1 / (1 + THRESHOLD));
         const suite = data.suites[suiteIndex];
-        changes.push({
-            id: `${suiteIndex}|${testIndex}|${variantIndex}|${thread}`,
+        return {
+            id,
             suite: suite.key,
             suiteTitle: suite.title,
             testName: suite.tests[testIndex]?.name ?? '',
-            variantName: suite.variants[variantIndex]?.name?.trim() || undefined,
-            thread,
             change,
-            significant,
-            fromUs: Math.exp(pairs.reduce((a, p) => a + Math.log(p.from), 0) / pairs.length),
-            toUs: Math.exp(pairs.reduce((a, p) => a + Math.log(p.to), 0) / pairs.length)
-        });
-    }
+            //every model, thread and variant moved the same way
+            significant: each.every(c => c >= 1 + THRESHOLD) || each.every(c => c <= 1 / (1 + THRESHOLD)),
+            fromUs: geomean(pairs.map(p => p.from)),
+            toUs: geomean(pairs.map(p => p.to))
+        };
+    });
     changes.sort((a, b) => Math.abs(Math.log(b.change)) - Math.abs(Math.log(a.change)));
     return {
         changes,

@@ -18,7 +18,7 @@ export default function OsChangeRow({ change: c, metric, mode = 'pct' }) {
     //the capsule split follows the metric being shown: ops/sec (bigger is better, so a speedup's new part is the bigger
     //one) or time per op (smaller is better, so a speedup's new part is the smaller one)
     const beforeShare = metric === 'ops' ? c.toUs / (c.fromUs + c.toUs) : c.fromUs / (c.fromUs + c.toUs);
-    const name = [c.testName, c.variantName].filter(x => x).join(' · ');
+    const name = c.testName;
     const amount = mode === 'multiplier'
         ? formatMultiple(faster ? c.change : 1 / c.change)
         : formatChange(c.change).replace(/^[+−]/, '');
@@ -27,7 +27,6 @@ export default function OsChangeRow({ change: c, metric, mode = 'pct' }) {
             <div className="os-change__what" title={`${c.suiteTitle}: ${name}`}>
                 <div className="os-change__name">
                     <span className="os-change__test">{name}</span>
-                    {c.thread && <span className="os-change__thread">{c.thread} thread</span>}
                 </div>
                 <div className="os-change__suite">{c.suiteTitle}</div>
             </div>

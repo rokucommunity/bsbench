@@ -1889,10 +1889,6 @@ html[data-theme='dark'] .os-change {
     font-size: 0.85rem;
 }
 
-.os-changes .os-change__thread {
-    font-size: 0.7rem;
-}
-
 .os-changes .os-change__values {
     font-size: 0.7rem;
 }
@@ -2039,17 +2035,6 @@ html[data-theme='dark'] .os-change {
     white-space: nowrap;
     font-size: 1.05rem;
     font-weight: 700;
-}
-
-.os-change__thread {
-    flex: none;
-    padding: 0.05rem 0.5rem;
-    border: 1px solid var(--osc-border);
-    border-radius: 0.4rem;
-    background: var(--osc-chip);
-    font-family: var(--ifm-font-family-monospace);
-    font-size: 0.78rem;
-    color: var(--osc-muted);
 }
 
 .os-change__suite {

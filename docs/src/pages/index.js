@@ -157,7 +157,7 @@ function OsLatestChanges({ data }) {
     const regressions = data.changes.filter(c => c.change < 1);
     const from = shortFirmware(data.from);
     const to = shortFirmware(data.to);
-    const key = (c) => `${c.suite}|${c.test}|${c.variantName ?? ''}|${c.thread}`;
+    const key = (c) => `${c.suite}|${c.test}`;
     const group = (kind, title, list) => list.length > 0 && (
         <div className={`os-changes__panel os-changes__panel--${kind}`}>
             <div className="os-changes__head">
