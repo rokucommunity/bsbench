@@ -1773,6 +1773,7 @@ img {
     --osc-track: #ececf0;
     --osc-chip: #f4f4f6;
     --osc-muted: #6b6d76;
+    --osc-text: #2a2b31;
 }
 
 html[data-theme='dark'] {
@@ -1787,7 +1788,14 @@ html[data-theme='dark'] {
     --osc-before: #5f616a;
     --osc-track: #26272c;
     --osc-chip: #1c1d22;
-    --osc-muted: #8b8d96;
+    --osc-muted: #71717a;
+    --osc-text: #e4e4e7;
+}
+
+/* the capsule's colors in dark mode: emerald and rose */
+html[data-theme='dark'] .os-change {
+    --osc-up: #10b981;
+    --osc-down: #f43f5e;
 }
 
 .os-changes__header {
@@ -2077,38 +2085,28 @@ html[data-theme='dark'] {
     color: var(--osc-muted);
 }
 
+/* text stays neutral; only the capsule carries the green/red */
 .os-change__to {
-    font-weight: 700;
-}
-
-.os-change.is-up .os-change__to {
-    color: var(--osc-up-text);
-}
-
-.os-change.is-down .os-change__to {
-    color: var(--osc-down-text);
+    color: var(--osc-text);
 }
 
 .os-change__unit {
     margin-left: 0.4rem;
-    color: var(--osc-muted);
+    color: var(--osc-text);
 }
 
-/* the change, as plain colored text (no box) */
+/* the change, as plain neutral text: the amount bold, the word muted */
 .os-change__verdict {
     justify-self: end;
     font-family: var(--ifm-font-family-monospace);
     font-size: 1rem;
-    font-weight: 700;
+    color: var(--osc-muted);
     white-space: nowrap;
 }
 
-.os-change.is-up .os-change__verdict {
-    color: var(--osc-up);
-}
-
-.os-change.is-down .os-change__verdict {
-    color: var(--osc-down);
+.os-change__verdict strong {
+    color: var(--osc-text);
+    font-weight: 700;
 }
 
 @media (max-width: 760px) {

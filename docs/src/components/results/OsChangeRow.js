@@ -18,9 +18,9 @@ export default function OsChangeRow({ change: c, metric, mode = 'pct' }) {
     //speeds (1/time), as shares of the capsule: c.change is new speed / old speed
     const beforeShare = 1 / (1 + c.change);
     const name = [c.testName, c.variantName].filter(x => x).join(' · ');
-    const verdict = mode === 'multiplier'
-        ? `${formatMultiple(faster ? c.change : 1 / c.change)} ${faster ? 'faster' : 'slower'}`
-        : `${formatChange(c.change).replace(/^[+−]/, '')} ${faster ? 'faster' : 'slower'}`;
+    const amount = mode === 'multiplier'
+        ? formatMultiple(faster ? c.change : 1 / c.change)
+        : formatChange(c.change).replace(/^[+−]/, '');
     return (
         <Link className={`os-change ${faster ? 'is-up' : 'is-down'}`} to={`/benchmarks/suite?key=${encodeURIComponent(c.suite)}`}>
             <div className="os-change__what" title={`${c.suiteTitle}: ${name}`}>
@@ -37,7 +37,7 @@ export default function OsChangeRow({ change: c, metric, mode = 'pct' }) {
                 </div>
                 <BeforeAfter fromUs={c.fromUs} toUs={c.toUs} metric={metric} />
             </div>
-            <div className="os-change__verdict">{verdict}</div>
+            <div className="os-change__verdict"><strong>{amount}</strong> {faster ? 'faster' : 'slower'}</div>
         </Link>
     );
 }
@@ -51,7 +51,6 @@ function BeforeAfter({ fromUs, toUs, metric }) {
     return (
         <div className="os-change__values">
             <span className="os-change__from">{fromValue}</span>
-            <span className="os-change__unit">{metric === 'ops' ? 'ops/s' : `${unit}/op`}</span>
             <span className="os-change__arrow">→</span>
             <span className="os-change__to">{toValue}</span>
             <span className="os-change__unit">{metric === 'ops' ? 'ops/s' : `${unit}/op`}</span>
