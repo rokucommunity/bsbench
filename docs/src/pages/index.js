@@ -195,6 +195,9 @@ function OsLatestChanges({ data }) {
                     <Link to={`/roku-os?from=${encodeURIComponent(data.from)}&to=${encodeURIComponent(data.to)}`}>See all changes →</Link>
                 </div>
             </div>
+            <p className="results-muted results-small dash-section__lede">
+                Same code, new Roku OS. Roku OS {to} made these faster or slower without a single line changing, on every model we test.
+            </p>
             <div className="os-changes">
                 {group('up', 'Biggest speedups', speedups)}
                 {group('down', 'Biggest regressions', regressions)}
