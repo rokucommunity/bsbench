@@ -132,7 +132,7 @@ function QuickAnswers({ index, suites }) {
     return (
         <section className="dash-section">
             <div className="dash-section__header">
-                <h2>Quick answers</h2>
+                <h2>The fastest way to…</h2>
                 <Link to="/benchmarks">All {suites.length} benchmarks →</Link>
             </div>
             <p className="results-muted results-small dash-section__lede">

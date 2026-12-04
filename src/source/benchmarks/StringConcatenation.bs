@@ -1,4 +1,4 @@
-@suite({ question: "What's the fastest way to join strings?", featured: true, category: "strings", title: "Joining strings", description: "Ten ways to join 26 strings: `+`, literals, `join`, `.format()`, `.arg()`, a custom helper and more." })
+@suite({ question: "Join strings", featured: true, category: "strings", title: "Joining strings", description: "Ten ways to join 26 strings: `+`, literals, `join`, `.format()`, `.arg()`, a custom helper and more." })
 namespace StringConcatenation
     sub setup()
         value = 1

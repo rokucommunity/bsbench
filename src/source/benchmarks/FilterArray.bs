@@ -1,5 +1,5 @@
 @suite({
-    question: "What's the fastest way to filter an array?"
+    question: "Filter an array"
     featured: true
     category: "arrays"
     title: "Filtering an array"

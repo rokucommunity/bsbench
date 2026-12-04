@@ -827,9 +827,9 @@ interface Suite {
         description?: string;
         /** one of the keys in scripts/src/results/categories.ts */
         category?: string;
-        /** the developer question this suite answers, e.g. "What's the fastest way to check if a value is a number?" */
+        /** the task this suite answers, short: "Check if a value is a number" (the site supplies "the fastest way to…") */
         question?: string;
-        /** show this suite in the website's "quick answers" */
+        /** show this suite under "The fastest way to…" on the website's home page */
         featured?: boolean;
     };
     file: BrsFile;

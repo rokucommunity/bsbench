@@ -1,5 +1,5 @@
 @suite({
-    question: "What's the fastest way to check if a value is an integer?"
+    question: "Check if a value is an integer"
     featured: true
     category: "types"
     title: "Is it an integer?"

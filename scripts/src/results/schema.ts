@@ -146,7 +146,7 @@ export interface CatalogSuite {
     category?: string;
     /** the developer question this suite answers, from `@suite({ question })` */
     question?: string;
-    /** from `@suite({ featured: true })`: shown in the website's quick answers */
+    /** from `@suite({ featured: true })`: shown under "The fastest way to…" on the website's home page */
     featured?: boolean;
     /** markdown from the comment block above the suite */
     article?: string;

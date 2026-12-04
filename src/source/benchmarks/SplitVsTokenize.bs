@@ -1,4 +1,4 @@
-@suite({ question: "What's the fastest way to split a string?", featured: true, category: "strings", title: "split vs. tokenize", description: "`.split()` vs. `.tokenize().toArray()` on lists of 3, 50 and 100 items." })
+@suite({ question: "Split a string", featured: true, category: "strings", title: "split vs. tokenize", description: "`.split()` vs. `.tokenize().toArray()` on lists of 3, 50 and 100 items." })
 namespace SplitVsTokenize
 
     sub setup()

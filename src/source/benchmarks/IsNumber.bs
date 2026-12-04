@@ -4,7 +4,7 @@
 ' Each approach runs twice: once with a number (`1`) and once with a string (`"a"`). Some checks are fast when the answer
 ' is yes and slow when it's no (try/catch especially), so look at both before picking one.
 @suite({
-    question: "What's the fastest way to check if a value is a number?"
+    question: "Check if a value is a number"
     featured: true
     category: "types"
     title: "Is it a number?"
