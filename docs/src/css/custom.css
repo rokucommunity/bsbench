@@ -1007,11 +1007,13 @@ img {
     margin: -0.25rem 0 0.6rem;
 }
 
-/* a row's code, inline under its bar, indented under the row's name */
+/* a row's code, inline under its bar: indented, with a rail on the left tying it to that row's name */
 .ranking__code {
     grid-column: 1 / -1;
     grid-row: 3;
-    margin: 0.4rem 0 0 1.1rem;
+    margin: 0.4rem 0 0 0.35rem;
+    padding-left: 0.75rem;
+    border-left: 2px solid var(--bsb-card-border);
     min-width: 0;
 }
 
