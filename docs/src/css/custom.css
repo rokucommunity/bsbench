@@ -1007,14 +1007,11 @@ img {
     margin: -0.25rem 0 0.6rem;
 }
 
-/* a row's code, inline under its bar */
-/* indented under its row, with a rail on the left tying it to that row's name */
+/* a row's code, inline under its bar, indented under the row's name */
 .ranking__code {
     grid-column: 1 / -1;
     grid-row: 3;
-    margin: 0.4rem 0 0 0.35rem;
-    padding-left: 0.75rem;
-    border-left: 2px solid var(--bsb-card-border);
+    margin: 0.4rem 0 0 1.1rem;
     min-width: 0;
 }
 
@@ -1037,18 +1034,6 @@ img {
 /* rows with open code: a little more room between them, so each code block clearly belongs to the row above it */
 .ranking:has(.ranking__row--code-open) {
     row-gap: 1.1rem;
-}
-
-/* a hairline divider centered in the gap between open rows, so it's clear where one ends and the next begins */
-.ranking__row--code-open + .ranking__row--code-open::after {
-    content: '';
-    position: absolute;
-    left: 0;
-    right: 0;
-    top: -0.55rem;
-    height: 1px;
-    background: var(--bsb-card-border);
-    pointer-events: none;
 }
 
 /* the category badge filters the library (it doesn't open the card) */
