@@ -864,20 +864,29 @@ img {
     margin-bottom: 2.5rem;
 }
 
-/* home: one full-width band per section, alternating background */
+/*
+ * Nothing may widen the page sideways: hidden hover popovers (ranking__popover) are still laid out, and a long line of
+ * code would otherwise push the page past the viewport. `clip`, not `hidden`, so the sticky navbar keeps working
+ */
+.main-wrapper {
+    overflow-x: clip;
+}
+
+/* home: one full-width band per section, alternating background (clearly different, not a shade off) */
 .dash-band {
     padding: 3rem 0 0.5rem;
 }
 
 .dash-band:nth-child(even) {
-    border-top: 1px solid var(--ifm-color-emphasis-200);
-    border-bottom: 1px solid var(--ifm-color-emphasis-200);
-    background: #f4f2f8;
+    background: #e9e4f2;
+    --osc-panel: #ffffff;
 }
 
 html[data-theme='dark'] .dash-band:nth-child(even) {
-    border-color: rgba(255, 255, 255, 0.05);
-    background: #131318;
+    background: #1d1b26;
+    /* panels go darker than the band, so they still read as panels */
+    --osc-panel: #111116;
+    --osc-chip: #19191f;
 }
 
 .dash-section__header {
