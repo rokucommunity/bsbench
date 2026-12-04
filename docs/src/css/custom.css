@@ -976,6 +976,12 @@ img {
     white-space: nowrap;
 }
 
+/* "All about the same" and friends: same size and spot, without the green */
+.dash-answer__chin .dash-win__gain--neutral,
+[data-theme='dark'] .dash-answer__chin .dash-win__gain--neutral {
+    color: var(--ifm-color-emphasis-700);
+}
+
 /* the chin: the gain on the left, the category on the right, always at the very bottom of the card */
 .dash-answer__chin {
     display: flex;

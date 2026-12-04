@@ -20,7 +20,8 @@ import { useData } from './data';
 import { CategoryBadge, RankingBars, Badge, describeFaster } from './ui';
 
 /**
- * How much faster this suite's best approach is: `{ ratio, label, title }`, or undefined when there's nothing to compare
+ * How much faster this suite's best approach is: `{ ratio, label, title, neutral }`. Always returns something
+ * ("All about the same", "One approach", "Not run yet" are `neutral`), so every card's chin is filled
  */
 export function cardGain(suite) {
     if (suite.quickWin) {
@@ -32,8 +33,15 @@ export function cardGain(suite) {
     }
     const tests = suite.ranking?.tests ?? [];
     const slowest = tests[tests.length - 1];
-    if (tests.length < 2 || !(slowest.relative >= 1.05)) {
-        return undefined;
+    //every card's chin says something, so they all line up
+    if (tests.length === 0) {
+        return { label: 'Not run yet', neutral: true };
+    }
+    if (tests.length === 1) {
+        return { label: 'One approach', neutral: true };
+    }
+    if (!(slowest.relative >= 1.05)) {
+        return { ratio: slowest.relative, label: 'All about the same', neutral: true, title: 'Every approach is within 5% of the fastest' };
     }
     return {
         ratio: slowest.relative,
@@ -66,7 +74,7 @@ export default function AnswerCard({ index, suite, limit = 6 }) {
                     : <div className="results-muted results-small">Not run yet</div>}
             </div>
             <div className="dash-answer__chin">
-                {gain ? <span className="dash-win__gain" title={gain.title}>{gain.label}</span> : <span />}
+                <span className={`dash-win__gain ${gain.neutral ? 'dash-win__gain--neutral' : ''}`} title={gain.title}>{gain.label}</span>
                 <div className="dash-answer__badges">
                     {suite.retired && <Badge kind="warn">retired</Badge>}
                     <CategoryFilter index={index} category={suite.category} />
