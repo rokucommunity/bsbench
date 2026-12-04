@@ -82,6 +82,8 @@ namespace StringConcatenation
 
 Tests can have descriptions too: `@test({ name: "push and join", description: "..." })`.
 
+A test that's only there for reference, like doing the work inline to show what a function call costs, can be marked as a baseline: `@test({ name: "1 + 1", baseline: true })`. The site still shows it, tagged "baseline", but it's never ranked or called the fastest, and the other tests are compared with each other, not with it.
+
 ## Other suite options
 
 | Option | Example | What it does |

@@ -11,7 +11,7 @@ import {
     useIndex, useData, useQuery, median, toMetric, metricLabel, formatNumber, formatDate, compareFirmware,
     firmwareLabel, modelLabel, color, UNIT_DASHES, orderThreads
 } from '../../components/results/data';
-import { ResultsLayout, Panel, Select, Segmented, Badge, DataState, HighlightedCode, InlineMarkdown, describeRatio, RankingBars, rankingAgreement } from '../../components/results/ui';
+import { ResultsLayout, Panel, Select, Segmented, Badge, DataState, HighlightedCode, InlineMarkdown, describeRatio, RankingBars, rankingAgreement, describeVsFastest } from '../../components/results/ui';
 import ChartCanvas from '../../components/results/ChartCanvas';
 
 //summary.groups columns (see publishSiteData in scripts/src/site/rollup.ts)
@@ -81,6 +81,8 @@ function Suite({ index, summary, file }) {
     const range = RANGES.find(r => r.value === query.get('range')) ?? RANGES[0];
 
     const testName = (testKey) => summary.tests.find(t => t.key === testKey)?.name ?? testKey;
+    //`@test({ baseline: true })`: shown for reference, never ranked or called the fastest
+    const isBaseline = (testKey) => !!summary.tests.find(t => t.key === testKey)?.baseline;
     const variantName = (variantKey) => summary.variants.find(v => v.key === variantKey)?.name?.trim() || variantKey;
     const chartTests = summary.tests.filter(t => modelGroups.some(g => g[G.test] === t.key));
 
@@ -138,7 +140,7 @@ function Suite({ index, summary, file }) {
             <PlatformAnswer ranking={ranking} variantName={variantName} />
 
             <h2 className="suite-subhead">By device</h2>
-            <KeyFinding {...{ selected, testName, index, model, fw, thread, chartVariant, variantName, runtimes }} />
+            <KeyFinding {...{ selected: selected.filter(g => !isBaseline(g[G.test])), testName, index, model, fw, thread, chartVariant, variantName, runtimes }} />
 
             <div className="results-controls suite-toolbar">
                 <Select label="Hardware" value={model} onChange={value => setQuery({ model: value, fw: '' })}
@@ -161,7 +163,7 @@ function Suite({ index, summary, file }) {
             </div>
 
             <Panel title="Results" note={`${modelLabel(index, model)} · Roku OS ${firmwareLabel(fw)} · ${thread} thread${chartVariant ? ` · ${variantName(chartVariant)}` : ''} · ${metric === 'ops' ? 'longer is faster' : 'shorter is faster'}`}>
-                <LatestBars {...{ selected, testName, metric, logScale, runtimes }} />
+                <LatestBars {...{ selected, testName, isBaseline, metric, logScale, runtimes }} />
             </Panel>
 
             {article}
@@ -243,17 +245,19 @@ function KeyFinding({ selected, testName, index, model, fw, thread, chartVariant
 /**
  * Horizontal bars for the current selection, fastest first
  */
-function LatestBars({ selected, testName, metric, logScale, runtimes }) {
+function LatestBars({ selected, testName, isBaseline, metric, logScale, runtimes }) {
     const config = useMemo(() => {
-        const fastestUs = selected[0]?.[G.median];
+        const winner = selected.find(g => !isBaseline(g[G.test])) ?? selected[0];
+        const fastestUs = winner?.[G.median];
+        const colorOf = (g) => isBaseline(g[G.test]) ? 'rgba(140, 140, 150, 0.55)' : g === winner ? '#1a9e5c' : 'rgba(108, 63, 197, 0.75)';
         return {
             type: 'bar',
             data: {
-                labels: selected.map(g => testName(g[G.test]) + (runtimes.length > 1 ? ` (${g[G.runtime]})` : '')),
+                labels: selected.map(g => testName(g[G.test]) + (isBaseline(g[G.test]) ? ' (baseline)' : '') + (runtimes.length > 1 ? ` (${g[G.runtime]})` : '')),
                 datasets: [{
                     label: metricLabel(metric),
                     data: selected.map(g => toMetric(g[G.median], metric)),
-                    backgroundColor: selected.map((g, i) => i === 0 ? '#1a9e5c' : 'rgba(108, 63, 197, 0.75)'),
+                    backgroundColor: selected.map(colorOf),
                     borderRadius: 4,
                     barPercentage: 0.8,
                     categoryPercentage: 0.9,
@@ -273,7 +277,8 @@ function LatestBars({ selected, testName, metric, logScale, runtimes }) {
                             label: (item) => {
                                 const g = selected[item.dataIndex];
                                 const slower = g[G.median] / fastestUs;
-                                return `${formatNumber(item.parsed.x)} ${metricLabel(metric)}${item.dataIndex > 0 ? ` · ${slower.toFixed(2)}x the time of the fastest` : ' · fastest'} · ${g[G.count]} run(s)`;
+                                const vs = isBaseline(g[G.test]) ? ` · baseline, ${slower.toFixed(2)}x the time of the fastest approach` : g === winner ? ' · fastest' : ` · ${slower.toFixed(2)}x the time of the fastest`;
+                                return `${formatNumber(item.parsed.x)} ${metricLabel(metric)}${vs} · ${g[G.count]} run(s)`;
                             }
                         }
                     }
@@ -318,7 +323,9 @@ function ResultsTable({ summary, modelGroups, fw, threads, runtimes, variants, v
             }
         }
     }
-    const fastest = Math.min(...rows.map(r => r.avgUs));
+    const isBaseline = (testKey) => !!summary.tests.find(t => t.key === testKey)?.baseline;
+    const approachRows = rows.filter(r => !isBaseline(r.test));
+    const fastest = Math.min(...(approachRows.length ? approachRows : rows).map(r => r.avgUs));
     const maxMetric = Math.max(...rows.flatMap(r => r.cells.map(c => toMetric(c?.[G.median], metric) ?? 0)));
     const runCount = Math.max(0, ...fwGroups.map(g => g[G.count]));
     const units = unitsOn(fw);
@@ -356,15 +363,17 @@ function ResultsTable({ summary, modelGroups, fw, threads, runtimes, variants, v
                     <tbody>
                         {rows.map(row => {
                             const slower = Math.round((row.avgUs / fastest - 1) * 100);
+                            const baseline = isBaseline(row.test);
                             const isOpen = openTests.has(row.test);
                             return (
                                 <React.Fragment key={`${row.test}|${row.variant}`}>
-                                <tr className={slower === 0 ? 'fastest' : ''}>
+                                <tr className={baseline ? 'results-baseline' : slower === 0 ? 'fastest' : ''}>
                                     <td>
                                         <button type="button" className="results-test-toggle" aria-expanded={isOpen} onClick={() => toggle(row.test)} title={isOpen ? 'Hide code' : 'Show code'}>
                                             <span className="results-test-toggle__chevron" aria-hidden="true">{isOpen ? '▾' : '▸'}</span>
                                             {testName(row.test)}
                                         </button>
+                                        {baseline && <> <Badge>baseline</Badge></>}
                                         {variant === '*' && row.variant && <span className="results-muted"> {variantName(row.variant)}</span>}
                                     </td>
                                     {row.cells.map((cell, i) => {
@@ -379,7 +388,11 @@ function ResultsTable({ summary, modelGroups, fw, threads, runtimes, variants, v
                                             </td>
                                         );
                                     })}
-                                    <td className="num">{slower === 0 ? <Badge kind="good">fastest</Badge> : `${slower.toLocaleString()}% slower`}</td>
+                                    <td className="num">
+                                        {baseline
+                                            ? describeVsFastest(row.avgUs / fastest)
+                                            : slower === 0 ? <Badge kind="good">fastest</Badge> : `${slower.toLocaleString()}% slower`}
+                                    </td>
                                 </tr>
                                 {isOpen && (
                                     <tr className="results-code-row">
@@ -395,7 +408,7 @@ function ResultsTable({ summary, modelGroups, fw, threads, runtimes, variants, v
                 </table>
             </div>
             <div className="results-note">
-                Click a test to see its code{summary.setupCode ? ' (setup runs outside the timer, see "Benchmark code" below)' : ''}. Bars compare within this table. "vs fastest" uses the average across threads. Hover a cell for run count and spread.
+                Click a test to see its code{summary.setupCode ? ' (setup runs outside the timer, see "Benchmark code" below)' : ''}. Bars compare within this table. "vs fastest" uses the average across threads{summary.tests.some(t => t.baseline) ? ' and compares baselines with the fastest approach' : ''}. Hover a cell for run count and spread.
             </div>
         </Panel>
     );

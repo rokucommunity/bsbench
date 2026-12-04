@@ -4,7 +4,7 @@ namespace FunctionCall
         m.one = 1
     end sub
 
-    @test("1 + 1")
+    @test({ name: "1 + 1", baseline: true, description: "The same work with no function call, for reference" })
     sub _()
         result = 1 + 1
     end sub

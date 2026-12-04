@@ -424,7 +424,7 @@ export function publishSiteData(options: PublishOptions) {
         });
         const suite = definition?.suite;
         const title = suite?.title ?? suite?.name ?? key;
-        const tests = (suite?.tests ?? []).map(t => ({ key: t.key, name: t.name }));
+        const tests = (suite?.tests ?? []).map(t => ({ key: t.key, name: t.name, baseline: t.baseline }));
         const variants = (suite?.variants ?? []).map(v => ({ key: v.key, name: v.name }));
         allGroups.push({ key, title, tests, variants, groups: summaryGroups });
         write(`suites/${fileKey}/summary.json`, {
@@ -445,7 +445,7 @@ export function publishSiteData(options: PublishOptions) {
             depth: suite?.depth,
             setupCode: suite?.setupCode,
             teardownCode: suite?.teardownCode,
-            tests: (suite?.tests ?? []).map(t => ({ key: t.key, name: t.name, description: t.description, code: t.code, aliases: t.aliases })),
+            tests: (suite?.tests ?? []).map(t => ({ key: t.key, name: t.name, description: t.description, baseline: t.baseline, code: t.code, aliases: t.aliases })),
             variants: (suite?.variants ?? []).map(v => ({ key: v.key, name: v.name })),
             years: yearsWithData.map(r => r.year),
             //[test, variant, thread, runtime, model, firmware, median, p25, p75, count, medianCv, lastAtEpoch, units]
@@ -551,7 +551,13 @@ export interface Ranking {
     thread: string;
     variant: string;
     modelCount: number;
+    /** the approaches being compared, fastest first */
     tests: RankedTest[];
+    /**
+     * `@test({ baseline: true })` tests: reference points, not approaches. Not ranked, and never the "fastest"; their
+     * `relative` is against the fastest approach (0.5 = takes half the time of the fastest approach)
+     */
+    baselines: RankedTest[];
 }
 
 /** changes smaller than this are treated as noise */
@@ -563,8 +569,10 @@ export const OS_CHANGE_THRESHOLD = 0.05;
  * App developers ship to every Roku device at once, so a single device's numbers aren't the answer. For each hardware model,
  * on its latest Roku OS, every test is compared to the fastest test on that model; a test's `relative` is the geometric mean
  * of that across models. Uses the main thread (or the suite's first thread) and the first variant.
+ *
+ * Baseline tests are measured against the fastest approach the same way, but kept out of the ranking.
  */
-export function computeRanking(groups: SummaryGroup[], tests: Array<{ key: string; name: string }>, variants: Array<{ key: string }>): Ranking | undefined {
+export function computeRanking(groups: SummaryGroup[], tests: Array<{ key: string; name: string; baseline?: boolean }>, variants: Array<{ key: string }>): Ranking | undefined {
     const bs = groups.filter(g => g[3] === 'brightscript' && g[6] > 0);
     if (bs.length === 0) {
         return undefined;
@@ -574,6 +582,11 @@ export function computeRanking(groups: SummaryGroup[], tests: Array<{ key: strin
     const variant = variants.map(v => v.key).find(v => bs.some(g => g[1] === v && g[2] === thread)) ?? bs.find(g => g[2] === thread)[1];
     const selected = bs.filter(g => g[2] === thread && g[1] === variant);
     const models = [...new Set(selected.map(g => g[4]))].sort();
+    //a suite of nothing but baselines is ranked as usual
+    const baselineKeys = new Set(tests.filter(t => t.baseline).map(t => t.key));
+    if (selected.every(g => baselineKeys.has(g[0]))) {
+        baselineKeys.clear();
+    }
 
     const perTest = new Map<string, { ratios: number[]; us: number[]; fastestOn: number; changes: number[] }>();
     for (const model of models) {
@@ -581,12 +594,16 @@ export function computeRanking(groups: SummaryGroup[], tests: Array<{ key: strin
         const firmwares = [...new Set(modelGroups.map(g => g[5]))].sort(compareFirmwareFull);
         const latest = modelGroups.filter(g => g[5] === firmwares[firmwares.length - 1]);
         const previous = firmwares.length > 1 ? modelGroups.filter(g => g[5] === firmwares[firmwares.length - 2]) : [];
-        const fastest = Math.min(...latest.map(g => g[6]));
+        const approaches = latest.filter(g => !baselineKeys.has(g[0]));
+        if (approaches.length === 0) {
+            continue;
+        }
+        const fastest = Math.min(...approaches.map(g => g[6]));
         for (const g of latest) {
             const entry = perTest.get(g[0]) ?? { ratios: [], us: [], fastestOn: 0, changes: [] };
             entry.ratios.push(g[6] / fastest);
             entry.us.push(g[6]);
-            if (g[6] === fastest) {
+            if (g[6] === fastest && !baselineKeys.has(g[0])) {
                 entry.fastestOn++;
             }
             const before = previous.find(p => p[0] === g[0]);
@@ -613,13 +630,15 @@ export function computeRanking(groups: SummaryGroup[], tests: Array<{ key: strin
             } : undefined
         };
     });
-    //models can disagree on the winner, so re-normalize so the best overall is exactly 1
-    const best = Math.min(...ranked.map(t => t.relative));
+    const approaches = ranked.filter(t => !baselineKeys.has(t.test));
+    const baselines = ranked.filter(t => baselineKeys.has(t.test));
+    //models can disagree on the winner, so re-normalize so the best approach overall is exactly 1
+    const best = Math.min(...approaches.map(t => t.relative));
     for (const t of ranked) {
         t.relative = round(t.relative / best, 4);
     }
-    ranked.sort((a, b) => a.relative - b.relative);
-    return { thread, variant, modelCount: models.length, tests: ranked };
+    approaches.sort((a, b) => a.relative - b.relative);
+    return { thread, variant, modelCount: models.length, tests: approaches, baselines };
 }
 
 /**

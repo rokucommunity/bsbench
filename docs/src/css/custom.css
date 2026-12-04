@@ -639,6 +639,10 @@ img {
     font-weight: 600;
 }
 
+.results-table tr.results-baseline td {
+    color: var(--ifm-color-emphasis-700);
+}
+
 .results-bar-cell {
     position: relative;
 }
@@ -1004,6 +1008,23 @@ img {
 
 .ranking__row--winner .ranking__bar {
     background: #1a9e5c;
+}
+
+.ranking__row--baseline {
+    margin-top: 0.3rem;
+    padding-top: 0.5rem;
+    border-top: 1px dashed var(--ifm-color-emphasis-300);
+    color: var(--ifm-color-emphasis-700);
+}
+
+.ranking__row--baseline ~ .ranking__row--baseline {
+    margin-top: 0;
+    padding-top: 0;
+    border-top: 0;
+}
+
+.ranking__row--baseline .ranking__bar {
+    background: repeating-linear-gradient(-45deg, var(--ifm-color-emphasis-500) 0 4px, transparent 4px 7px);
 }
 
 .ranking__os {

@@ -160,6 +160,17 @@ describe('rollup', () => {
         expect(ranking.tests[1].osChange).to.eql({ change: 1, models: 1, consistent: true });
     });
 
+    it('keeps baseline tests out of the ranking, but measures them against the fastest approach', () => {
+        const groups: any[] = [
+            ['inline', '', 'main', 'brightscript', 'A', '16.0.0.1', 1, 1, 1, 1, 0, 200, ['a']],
+            ['call', '', 'main', 'brightscript', 'A', '16.0.0.1', 4, 4, 4, 1, 0, 200, ['a']],
+            ['callFromM', '', 'main', 'brightscript', 'A', '16.0.0.1', 8, 8, 8, 1, 0, 200, ['a']]
+        ];
+        const ranking = computeRanking(groups, [{ key: 'inline', name: '1 + 1', baseline: true }, { key: 'call', name: 'add(1, 1)' }, { key: 'callFromM', name: 'addFromM()' }], [{ key: '' }]);
+        expect(ranking.tests.map(t => [t.test, t.relative, t.fastestOn])).to.eql([['call', 1, 1], ['callFromM', 2, 0]]);
+        expect(ranking.baselines.map(t => [t.test, t.relative, t.fastestOn])).to.eql([['inline', 0.25, 0]]);
+    });
+
     it('downsamples by monday-start weeks', () => {
         const day = (d: number) => Date.UTC(2026, 0, d) / 1000;
         //jan 5 2026 is a monday

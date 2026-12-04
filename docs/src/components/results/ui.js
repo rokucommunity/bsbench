@@ -159,8 +159,31 @@ export function RankingBars({ ranking, limit, showOsChanges = true }) {
                 </div>
             ))}
             {hidden > 0 && <div className="ranking__more results-muted results-small">+{hidden} more</div>}
+            {ranking.baselines?.map(t => (
+                <div key={t.test} className="ranking__row ranking__row--baseline" title="A reference point, not one of the approaches: left out of the ranking">
+                    <div className="ranking__label">
+                        <span className="ranking__name">{t.name}</span>
+                        <Badge>baseline</Badge>
+                    </div>
+                    <div className="ranking__track">
+                        <div className="ranking__bar" style={{ width: `${Math.min(100, Math.max(2, 100 / t.relative))}%` }} />
+                    </div>
+                    <div className="ranking__value">{describeVsFastest(t.relative)}</div>
+                </div>
+            ))}
         </div>
     );
+}
+
+/**
+ * A baseline's speed against the fastest approach: "4x faster", "about the same", "45% slower"
+ */
+export function describeVsFastest(relative) {
+    if (relative < 1 / 1.05) {
+        const ratio = 1 / relative;
+        return ratio < 2 ? `${Math.round((ratio - 1) * 100)}% faster` : `${ratio >= 10 ? Math.round(ratio) : ratio.toFixed(1)}x faster`;
+    }
+    return relative < 1.05 ? 'about the same' : describeSlower(relative);
 }
 
 /**

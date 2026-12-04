@@ -170,6 +170,11 @@ export interface CatalogTest {
     name: string;
     aliases: string[];
     description?: string;
+    /**
+     * From `@test({ baseline: true })`: a reference point (e.g. the same work without a function call), not one of the
+     * approaches being compared. The site shows it but leaves it out of the ranking
+     */
+    baseline?: boolean;
     code: string;
     /**
      * Hash of everything that affects what is timed (setup + code + teardown + component config).

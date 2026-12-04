@@ -258,6 +258,7 @@ class BsBenchPlugin implements CompilerPlugin {
                     name: test.name,
                     aliases: test.aliases,
                     description: test.description,
+                    baseline: test.baseline,
                     code: code,
                     codeHash: hash([
                         normalizeCode(setupCode),
@@ -659,6 +660,7 @@ class BsBenchPlugin implements CompilerPlugin {
                     key: typeof config.key === 'string' ? toKey(config.key) : toKey(name),
                     aliases: this.toKeyArray(config.aliases),
                     description: typeof config.description === 'string' ? config.description.replace(/""/g, '"') : undefined,
+                    baseline: config.baseline === true ? true : undefined,
                     functionName: func.getName(ParseMode.BrightScript)
                 }
             })
