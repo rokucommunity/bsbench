@@ -146,8 +146,6 @@ export interface CatalogSuite {
     category?: string;
     /** the developer question this suite answers, from `@suite({ question })` */
     question?: string;
-    /** from `@suite({ featured: true })`: shown under "The fastest way to…" on the website's home page */
-    featured?: boolean;
     /** markdown from the comment block above the suite */
     article?: string;
     /** Former keys for this suite. Results stored under these keys are shown under this suite */
@@ -175,6 +173,11 @@ export interface CatalogTest {
      * approaches being compared. The site shows it but leaves it out of the ranking
      */
     baseline?: boolean;
+    /**
+     * From `@test({ common: true })`: the way most people write this today. The site's "Quick wins" compare it with the
+     * fastest approach in the suite
+     */
+    common?: boolean;
     code: string;
     /**
      * Hash of everything that affects what is timed (setup + code + teardown + component config).

@@ -931,6 +931,61 @@ img {
     transition: border-color 150ms, transform 150ms;
 }
 
+/* quick-win headline on a card: "12x faster · common way → faster way" */
+.dash-win {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 0.25rem 0.75rem;
+    padding-bottom: 0.6rem;
+    border-bottom: 1px solid var(--ifm-color-emphasis-200);
+}
+
+.dash-win__gain {
+    font-size: 1.6rem;
+    font-weight: 750;
+    line-height: 1.1;
+    color: #1a7f4b;
+}
+
+[data-theme='dark'] .dash-win__gain {
+    color: #4cc38a;
+}
+
+.dash-win__swap {
+    min-width: 0;
+    font-size: 0.85rem;
+}
+
+.dash-win__from {
+    color: var(--ifm-color-emphasis-700);
+    text-decoration: line-through;
+    text-decoration-color: rgba(180, 35, 24, 0.6);
+}
+
+.dash-win__arrow {
+    margin: 0 0.35rem;
+    color: var(--ifm-color-emphasis-600);
+}
+
+.dash-win__to {
+    font-weight: 650;
+}
+
+/* "common" tag on the ranking row for the way most code does it */
+.ranking__common {
+    display: inline-block;
+    margin-right: 0.4rem;
+    padding: 0 0.4rem;
+    border-radius: 4px;
+    font-size: 0.7rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    vertical-align: 1px;
+    color: var(--ifm-color-emphasis-800);
+    background: var(--ifm-color-emphasis-200);
+}
+
 .dash-answers__more {
     display: flex;
     justify-content: center;

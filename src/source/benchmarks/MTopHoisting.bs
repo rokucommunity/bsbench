@@ -14,7 +14,7 @@ namespace MTopHoisting
         result = invalid
     end sub
 
-    @test("m.top each time")
+    @test({ name: "m.top each time", common: true })
     sub _()
         result = m.top.thing1
         result = m.top.thing2

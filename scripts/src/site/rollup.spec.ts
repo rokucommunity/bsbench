@@ -3,7 +3,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { DataStore } from '../data/DataStore';
 import { Catalog, computeCatalogHash, getRunFilePath, RunFile } from '../results/schema';
-import { buildYear, computeOsTrend, computeRanking, downsampleWeekly, getCachedYears, publishSiteData, TrendPoint, updateYearCaches } from './rollup';
+import { buildYear, computeOsTrend, computeQuickWin, computeRanking, downsampleWeekly, getCachedYears, publishSiteData, TrendPoint, updateYearCaches } from './rollup';
 
 const tempDir = path.join(__dirname, '../../../.tmp/rollup-spec');
 const dataDir = path.join(tempDir, 'data');
@@ -189,6 +189,24 @@ describe('rollup', () => {
         const ranking = computeRanking(groups, [{ key: 'inline', name: '1 + 1', baseline: true }, { key: 'call', name: 'add(1, 1)' }, { key: 'callFromM', name: 'addFromM()' }], [{ key: '' }]);
         expect(ranking.tests.map(t => [t.test, t.relative, t.fastestOn])).to.eql([['call', 1, 1], ['callFromM', 2, 0]]);
         expect(ranking.baselines.map(t => [t.test, t.relative, t.fastestOn])).to.eql([['inline', 0.25, 0]]);
+    });
+
+    it('finds the quick win: how much faster the best approach is than the common one', () => {
+        const groups: any[] = [
+            ['typeCheck', '', 'main', 'brightscript', 'A', '16.0.0.1', 12, 12, 12, 1, 0, 200, ['a']],
+            ['getInterface', '', 'main', 'brightscript', 'A', '16.0.0.1', 1, 1, 1, 1, 0, 200, ['a']],
+            ['other', '', 'main', 'brightscript', 'A', '16.0.0.1', 3, 3, 3, 1, 0, 200, ['a']]
+        ];
+        const tests = [{ key: 'typeCheck', name: 'type check', common: true }, { key: 'getInterface', name: 'getInterface' }, { key: 'other', name: 'other' }];
+        const win = computeQuickWin(computeRanking(groups, tests, [{ key: '' }]));
+        expect(win).to.eql({
+            common: { test: 'typeCheck', name: 'type check', us: 12 },
+            fastest: { test: 'getInterface', name: 'getInterface', us: 1 },
+            ratio: 12
+        });
+        //no win when the common way is already the fastest, or there's no common test
+        expect(computeQuickWin(computeRanking(groups, tests.map(t => ({ ...t, common: t.key === 'getInterface' })), [{ key: '' }]))).to.equal(undefined);
+        expect(computeQuickWin(computeRanking(groups, tests.map(t => ({ key: t.key, name: t.name })), [{ key: '' }]))).to.equal(undefined);
     });
 
     it('downsamples by monday-start weeks', () => {

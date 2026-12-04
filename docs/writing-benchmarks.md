@@ -68,7 +68,6 @@ The website shows each suite as a card in the benchmark library and on its own p
     category: "strings"
     description: "Ten ways to join 26 strings: `+`, `join`, `.format()` and more."
     question: "Join strings"
-    featured: true
 })
 namespace StringConcatenation
 ```
@@ -77,10 +76,11 @@ namespace StringConcatenation
 - **`category`**: one of `strings`, `arrays`, `objects`, `types`, `numbers`, `functions`, `scenegraph`, `errors`, `language`, `platform` (see `scripts/src/results/categories.ts`). The build warns about anything else.
 - **`description`**: one or two sentences on what's being compared. Use backticks for code.
 - **`question`**: the task the suite answers, short and without "What's the fastest way to" (the site already asks that), e.g. "Check if a value is a number". Used as the heading on the site instead of the title.
-- **`featured`**: `true` puts the suite under "The fastest way to…" on the home page. The home page shows at most six, so save it for the questions most app developers run into.
 - **The comment block directly above `@suite`** is the suite's write-up: markdown shown under "About this benchmark". Explain why the comparison matters or what's surprising, not the numbers, which the site shows for you.
 
 Tests can have descriptions too: `@test({ name: "push and join", description: "..." })`.
+
+Mark the way most code does it today with `common: true`, for example `@test({ name: "multi type check", common: true })`. The home page's "Quick wins" lists the suites where the common way is much slower than the fastest approach, biggest gain first, so marking it is how a suite gets there. Only mark it when the tests are directly comparable (same input, same scenario).
 
 A test that's only there for reference, like doing the work inline to show what a function call costs, can be marked as a baseline: `@test({ name: "1 + 1", baseline: true })`. The site still shows it, tagged "baseline", but it's never ranked or called the fastest, and the other tests are compared with each other, not with it.
 

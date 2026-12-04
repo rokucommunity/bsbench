@@ -10,7 +10,7 @@ namespace roDeviceInfo
         result = deviceInfo.getModel()
     end sub
 
-    @test("inline")
+    @test({ name: "inline", common: true })
     sub _()
         deviceInfoLocal = CreateObject("roDeviceInfo")
         result = deviceInfoLocal.getModel()

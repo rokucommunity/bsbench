@@ -10,7 +10,7 @@ namespace roAppInfo
         result = appInfo.GetVersion()
     end sub
 
-    @test("inline")
+    @test({ name: "inline", common: true })
     sub _()
         appInfo = CreateObject("roAppInfo")
         result = appInfo.GetVersion()

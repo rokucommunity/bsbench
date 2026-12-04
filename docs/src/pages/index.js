@@ -19,8 +19,8 @@ import ChartCanvas from '../components/results/ChartCanvas';
 import LandingExample from '../components/LandingExample.md';
 
 const suiteUrl = (key) => `/benchmarks/suite?key=${encodeURIComponent(key)}`;
-//`@suite({ featured: true })` suites shown on the home page; keep it to a handful
-const MAX_FEATURED = 6;
+//how many quick wins the home page shows before sending people to the full list
+const MAX_WINS = 6;
 //"16.1.4" from "16.1.4.1210"
 const shortFirmware = (fw) => (fw ?? '').split('.').slice(0, 3).join('.');
 
@@ -54,7 +54,7 @@ export default function Dashboard() {
                     </section>
                 )}
 
-                {hasData && <QuickAnswers index={index} suites={suites} />}
+                {hasData && <QuickWins index={index} suites={suites} />}
                 {hasData && overview?.osTrend && <OsTrend trend={overview.osTrend} />}
                 {index && <Categories index={index} />}
 
@@ -115,32 +115,29 @@ function SuiteSearch({ suites }) {
 /**
  * The featured questions (`@suite({ featured: true, question })`), each with every approach ranked
  */
-function QuickAnswers({ index, suites }) {
-    let featured = suites.filter(s => s.featured && s.ranking?.tests.length >= 2);
-    //before any suite is featured, fall back to the ones with the biggest spread between approaches
-    if (featured.length === 0) {
-        featured = suites
-            .filter(s => s.ranking?.tests.length >= 2 && s.ranking.tests.length <= 8 && s.key !== 'baseline')
-            .sort((a, b) => b.ranking.tests[b.ranking.tests.length - 1].relative - a.ranking.tests[a.ranking.tests.length - 1].relative)
-            .slice(0, MAX_FEATURED);
-    }
-    //in category order, so related questions sit together. A short, curated list: the library has the rest
-    const order = index.categories.map(c => c.key);
-    featured = [...featured].sort((a, b) => (order.indexOf(a.category) - order.indexOf(b.category)) || a.title.localeCompare(b.title)).slice(0, MAX_FEATURED);
-    if (!featured.length) {
+/**
+ * The biggest wins: suites where the way most people write it (`@test({ common: true })`) is much slower than the
+ * fastest approach, biggest gain first
+ */
+function QuickWins({ index, suites }) {
+    const wins = suites
+        .filter(s => s.quickWin)
+        .sort((a, b) => b.quickWin.ratio - a.quickWin.ratio)
+        .slice(0, MAX_WINS);
+    if (!wins.length) {
         return null;
     }
     return (
         <section className="dash-section">
             <div className="dash-section__header">
-                <h2>The fastest way to…</h2>
+                <h2>Quick wins</h2>
                 <Link to="/benchmarks">All {suites.length} benchmarks →</Link>
             </div>
             <p className="results-muted results-small dash-section__lede">
-                Each approach is compared to the fastest one on every Roku model we test, on its latest Roku OS, and averaged. Longer bar is faster.
+                Common BrightScript code, and the faster way to write it, biggest gain first. Measured on every Roku model we test, on its latest Roku OS.
             </p>
             <div className="dash-answers">
-                {featured.map(suite => <AnswerCard key={suite.key} index={index} suite={suite} />)}
+                {wins.map(suite => <AnswerCard key={suite.key} index={index} suite={suite} showWin limit={4} />)}
             </div>
             <div className="dash-answers__more">
                 <Link className="button button--primary button--lg" to="/benchmarks">See all {suites.length} benchmarks</Link>

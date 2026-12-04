@@ -1,4 +1,4 @@
-@suite({ question: "Find a character in a string", featured: true, category: "strings", title: "Finding a character", description: "Looking for the `Z` in an ISO date string with roRegex (new or cached), `instr`, and `mid`." })
+@suite({ question: "Find a character in a string", category: "strings", title: "Finding a character", description: "Looking for the `Z` in an ISO date string with roRegex (new or cached), `instr`, and `mid`." })
 namespace FindZInIsoString
     sub setup()
         withZ = "2023-03-12T08:00:00Z"

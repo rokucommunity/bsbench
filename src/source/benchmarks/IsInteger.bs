@@ -12,7 +12,7 @@ namespace IsInteger
         value = variant.value
     end sub
 
-    @test("double type check")
+    @test({ name: "double type check", common: true })
     sub _()
         result = type(value) = "Integer" or type(value) = "roInt" or type(value) = "roInteger" or type(value) = "LongInteger"
     end sub

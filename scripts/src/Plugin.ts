@@ -241,7 +241,6 @@ class BsBenchPlugin implements CompilerPlugin {
             description: typeof suite.config.description === 'string' ? suite.config.description.replace(/""/g, '"') : undefined,
             category: typeof suite.config.category === 'string' ? suite.config.category : undefined,
             question: typeof suite.config.question === 'string' ? suite.config.question.replace(/""/g, '"') : undefined,
-            featured: suite.config.featured === true ? true : undefined,
             article: this.getArticle(suite),
             runtime: 'brightscript',
             file: path.relative(cwd, suite.file.srcPath).replace(/\\/g, '/'),
@@ -259,6 +258,7 @@ class BsBenchPlugin implements CompilerPlugin {
                     aliases: test.aliases,
                     description: test.description,
                     baseline: test.baseline,
+                    common: test.common,
                     code: code,
                     codeHash: hash([
                         normalizeCode(setupCode),
@@ -661,6 +661,7 @@ class BsBenchPlugin implements CompilerPlugin {
                     aliases: this.toKeyArray(config.aliases),
                     description: typeof config.description === 'string' ? config.description.replace(/""/g, '"') : undefined,
                     baseline: config.baseline === true ? true : undefined,
+                    common: config.common === true ? true : undefined,
                     functionName: func.getName(ParseMode.BrightScript)
                 }
             })
@@ -829,8 +830,6 @@ interface Suite {
         category?: string;
         /** the task this suite answers, short: "Check if a value is a number" (the site supplies "the fastest way to…") */
         question?: string;
-        /** show this suite under "The fastest way to…" on the website's home page */
-        featured?: boolean;
     };
     file: BrsFile;
 }

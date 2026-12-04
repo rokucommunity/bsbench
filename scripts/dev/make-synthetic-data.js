@@ -48,7 +48,7 @@ for (const suite of catalog.suites) {
                 //invented: log-uniform between 0.05 and 500 µs/op, with tests in a suite within ~30x of each other
                 const suiteBase = Math.pow(10, hash01(suite.key) * 3 - 1.3);
                 const invented = suiteBase * Math.pow(10, hash01(id) * 1.5) * (thread === 'main' ? 1 : 1 + (hash01(id + 't') - 0.4) * 0.3);
-                shape.push({ suite: suite.key, test: test.key, variant: variant.key, thread, base: real.get(id) ?? invented, isReal: real.has(id), baseline: !!test.baseline });
+                shape.push({ suite: suite.key, test: test.key, variant: variant.key, thread, base: real.get(id) ?? invented, isReal: real.has(id), baseline: !!test.baseline, common: !!test.common });
             }
         }
     }
@@ -62,6 +62,17 @@ for (const s of shape) {
     const others = shape.filter(o => !o.baseline && o.suite === s.suite && o.variant === s.variant && o.thread === s.thread);
     if (others.length) {
         s.base = Math.min(...others.map(o => o.base)) / (2 + hash01([s.suite, s.test, s.variant, s.thread, 'baseline'].join('|')) * 3);
+    }
+}
+//common tests (`@test({ common: true })`) are the way most people write it, which is usually the slow way: make them
+//2-8x slower than the fastest approach next to them, unless a real measurement exists
+for (const s of shape) {
+    if (!s.common || s.isReal) {
+        continue;
+    }
+    const others = shape.filter(o => !o.baseline && !o.common && o.suite === s.suite && o.variant === s.variant && o.thread === s.thread);
+    if (others.length) {
+        s.base = Math.min(...others.map(o => o.base)) * (2 + hash01([s.suite, s.test, s.variant, s.thread, 'common'].join('|')) * 6);
     }
 }
 const benchmarks = catalog.suites.map(s => ({

@@ -196,6 +196,7 @@ export function RankingBars({ ranking, limit, showOsChanges = true, showSpeed = 
                 <div key={t.test} className={rowClass(i === 0 ? 'ranking__row--winner' : '')} {...interactive(t)}>
                     <div className="ranking__label">
                         <span className="ranking__name">{t.name}</span>
+                        {t.common && <span className="ranking__common" title="The way most code does this today">common</span>}
                         {showOsChanges && <OsChangeNote osChange={t.osChange} />}
                     </div>
                     {stats(t)}

@@ -424,7 +424,7 @@ export function publishSiteData(options: PublishOptions) {
         });
         const suite = definition?.suite;
         const title = suite?.title ?? suite?.name ?? key;
-        const tests = (suite?.tests ?? []).map(t => ({ key: t.key, name: t.name, baseline: t.baseline }));
+        const tests = (suite?.tests ?? []).map(t => ({ key: t.key, name: t.name, baseline: t.baseline, common: t.common }));
         const variants = (suite?.variants ?? []).map(v => ({ key: v.key, name: v.name }));
         allGroups.push({ key, title, tests, variants, groups: summaryGroups });
         write(`suites/${fileKey}/summary.json`, {
@@ -445,7 +445,7 @@ export function publishSiteData(options: PublishOptions) {
             depth: suite?.depth,
             setupCode: suite?.setupCode,
             teardownCode: suite?.teardownCode,
-            tests: (suite?.tests ?? []).map(t => ({ key: t.key, name: t.name, description: t.description, baseline: t.baseline, code: t.code, aliases: t.aliases })),
+            tests: (suite?.tests ?? []).map(t => ({ key: t.key, name: t.name, description: t.description, baseline: t.baseline, common: t.common, code: t.code, aliases: t.aliases })),
             variants: (suite?.variants ?? []).map(v => ({ key: v.key, name: v.name })),
             years: yearsWithData.map(r => r.year),
             //[test, variant, thread, runtime, model, firmware, median, p25, p75, count, medianCv, lastAtEpoch, units]
@@ -461,11 +461,11 @@ export function publishSiteData(options: PublishOptions) {
             name: suite?.name ?? key,
             title: title,
             question: suite?.question,
-            featured: suite?.featured,
             category: suite?.category,
             description: suite?.description,
             hasArticle: !!suite?.article,
             ranking: ranking,
+            quickWin: computeQuickWin(ranking),
             runtime: suite?.runtime ?? 'brightscript',
             retired: definition ? definition.retired : true,
             testCount: suite?.tests.length ?? 0,
@@ -540,6 +540,8 @@ export interface RankedTest {
     us: number;
     /** on how many of `modelCount` models this test was the fastest */
     fastestOn: number;
+    /** `@test({ common: true })`: the way most people write it */
+    common?: boolean;
     /**
      * How this test changed on the most recent Roku OS update, across the platform: geometric mean of (previous / latest)
      * time per op over the models that have both. 1.2 means 20% faster. `consistent` is false when models disagree
@@ -572,7 +574,7 @@ export const OS_CHANGE_THRESHOLD = 0.05;
  *
  * Baseline tests are measured against the fastest approach the same way, but kept out of the ranking.
  */
-export function computeRanking(groups: SummaryGroup[], tests: Array<{ key: string; name: string; baseline?: boolean }>, variants: Array<{ key: string }>): Ranking | undefined {
+export function computeRanking(groups: SummaryGroup[], tests: Array<{ key: string; name: string; baseline?: boolean; common?: boolean }>, variants: Array<{ key: string }>): Ranking | undefined {
     const bs = groups.filter(g => g[3] === 'brightscript' && g[6] > 0);
     if (bs.length === 0) {
         return undefined;
@@ -622,6 +624,7 @@ export function computeRanking(groups: SummaryGroup[], tests: Array<{ key: strin
             relative: round(geomean(e.ratios), 4),
             us: round(geomean(e.us), 4),
             fastestOn: e.fastestOn,
+            common: tests.find(t => t.key === test)?.common || undefined,
             osChange: e.changes.length ? {
                 change: round(change, 4),
                 models: e.changes.length,
@@ -639,6 +642,28 @@ export function computeRanking(groups: SummaryGroup[], tests: Array<{ key: strin
     }
     approaches.sort((a, b) => a.relative - b.relative);
     return { thread, variant, modelCount: models.length, tests: approaches, baselines };
+}
+
+/** a common approach must take at least this much longer than the fastest one to count as a quick win */
+export const QUICK_WIN_MIN_RATIO = 1.1;
+
+/**
+ * The "quick win" for a suite: how much faster the fastest approach is than the way most people write it
+ * (`@test({ common: true })`). With several common tests, the slowest one counts. Undefined when there's no common test,
+ * or the common way is already (about) the fastest
+ */
+export function computeQuickWin(ranking: Ranking | undefined) {
+    const common = ranking?.tests.filter(t => t.common).sort((a, b) => b.relative - a.relative)[0];
+    const fastest = ranking?.tests[0];
+    if (!common || !fastest || common === fastest || common.relative < QUICK_WIN_MIN_RATIO) {
+        return undefined;
+    }
+    return {
+        common: { test: common.test, name: common.name, us: common.us },
+        fastest: { test: fastest.test, name: fastest.name, us: fastest.us },
+        //time of the common way / time of the fastest way (platform-wide, see computeRanking)
+        ratio: round(common.relative / fastest.relative, 4)
+    };
 }
 
 export interface OsTrendPoint {
