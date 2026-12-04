@@ -11,9 +11,7 @@
 :root {
     /* one color for ops/sec and one for time per op, everywhere on the site (see METRIC_COLORS in components/results/data.js) */
     --bsb-ops: #0b7f91;
-    --bsb-ops-bg: rgba(11, 127, 145, 0.1);
     --bsb-time: #a35f00;
-    --bsb-time-bg: rgba(163, 95, 0, 0.1);
     /* RokuCommunity purple */
     --brand: #662d91;
     --brand-deep: #4a2069;
@@ -48,9 +46,7 @@
 
 [data-theme='dark'] {
     --bsb-ops: #4fd1e0;
-    --bsb-ops-bg: rgba(79, 209, 224, 0.12);
     --bsb-time: #f4b456;
-    --bsb-time-bg: rgba(244, 180, 86, 0.12);
     --ifm-color-primary: #b48ae0;
     --ifm-color-primary-dark: #a575da;
     --ifm-color-primary-darker: #9d69d6;
@@ -954,24 +950,30 @@ img {
     margin-top: auto;
 }
 
-/* ranked approaches (RankingBars in components/results/ui.js) */
+/*
+ * Ranked approaches (RankingBars in components/results/ui.js). The list is one grid, name | time | ops/sec | verdict,
+ * and every row uses it as a subgrid, so the speed columns are only as wide as their widest value and line up exactly
+ */
 .ranking {
-    display: flex;
-    flex-direction: column;
-    gap: 0.4rem;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto auto;
+    row-gap: 0.45rem;
+}
+
+.ranking > * {
+    grid-column: 1 / -1;
 }
 
 .ranking__row {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 5.8rem;
-    grid-template-areas: 'label value' 'track track';
-    column-gap: 0.5rem;
-    row-gap: 2px;
+    grid-template-columns: subgrid;
+    row-gap: 3px;
     font-size: 0.86rem;
 }
 
 .ranking__label {
-    grid-area: label;
+    grid-column: 1;
+    grid-row: 1;
     min-width: 0;
     overflow-wrap: anywhere;
 }
@@ -988,7 +990,10 @@ img {
 }
 
 .ranking__value {
-    grid-area: value;
+    grid-column: 4;
+    grid-row: 1;
+    min-width: 5.2rem;
+    padding-left: 1.5rem;
     text-align: right;
     font-variant-numeric: tabular-nums;
     color: var(--ifm-color-emphasis-700);
@@ -1004,53 +1009,65 @@ img {
     color: #4cc38a;
 }
 
-/* speed columns: fixed widths with right-aligned values, so they line up from row to row */
-.ranking__row--numbers-full {
-    grid-template-columns: minmax(0, 1fr) 7rem 9rem 5.8rem;
-    grid-template-areas: 'label time ops value' 'track track track track';
-}
-
-.ranking__row--numbers-ops {
-    grid-template-columns: minmax(0, 1fr) 8.5rem 5.8rem;
-    grid-template-areas: 'label ops value' 'track track track';
-}
-
+/* speed columns: plain colored numbers with quieter units, right-aligned so the digits stack */
 .ranking__time,
 .ranking__ops {
+    grid-row: 1;
+    padding-left: 1.25rem;
     text-align: right;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
     /* level with the name, even when an OS-change note wraps under it */
     align-self: start;
 }
 
 .ranking__time {
-    grid-area: time;
+    grid-column: 2;
 }
 
 .ranking__ops {
-    grid-area: ops;
+    grid-column: 3;
 }
 
-/* narrow screens: the speeds go on their own line under the name */
+.metric-unit {
+    margin-left: 0.2em;
+    font-size: 0.82em;
+    font-weight: 500;
+    opacity: 0.6;
+}
+
+/* narrow screens: one grid per row again, with the speeds on their own line under the name */
 @media (max-width: 600px) {
-    .ranking__row--numbers-full {
-        grid-template-columns: auto auto minmax(0, 1fr) 5.8rem;
+    .ranking {
+        display: flex;
+        flex-direction: column;
+    }
+
+    .ranking__row {
+        grid-template-columns: auto auto minmax(0, 1fr) auto;
         grid-template-areas: 'label label label value' 'time ops . .' 'track track track track';
     }
 
-    .ranking__row--numbers-ops {
-        grid-template-columns: auto minmax(0, 1fr) 5.8rem;
-        grid-template-areas: 'label label value' 'ops . .' 'track track track';
+    .ranking__label,
+    .ranking__time,
+    .ranking__ops,
+    .ranking__value,
+    .ranking__track {
+        grid-column: auto;
+        grid-row: auto;
     }
 
-    .ranking__time,
-    .ranking__ops {
-        text-align: left;
-        margin-right: 0.3rem;
-    }
+    .ranking__label { grid-area: label; }
+    .ranking__time { grid-area: time; padding-left: 0; padding-right: 1rem; }
+    .ranking__ops { grid-area: ops; padding-left: 0; }
+    .ranking__value { grid-area: value; }
+    .ranking__track { grid-area: track; }
 }
 
 .ranking__track {
-    grid-area: track;
+    grid-column: 1 / -1;
+    grid-row: 2;
     height: 8px;
     border-radius: 4px;
     background: var(--ifm-color-emphasis-100);
@@ -1093,30 +1110,6 @@ img {
     color: var(--bsb-time);
 }
 
-.metric-unit-suffix {
-    opacity: 0.7;
-    font-weight: 500;
-}
-
-.metric-chip {
-    display: inline-block;
-    padding: 0.05rem 0.45rem;
-    border-radius: 999px;
-    font-size: 0.74rem;
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-    line-height: 1.5;
-    white-space: nowrap;
-}
-
-.metric-chip.metric-ops {
-    background: var(--bsb-ops-bg);
-}
-
-.metric-chip.metric-time {
-    background: var(--bsb-time-bg);
-}
-
 
 .ranking__row--baseline .badge,
 .ranking__row--baseline .results-badge {
@@ -1127,23 +1120,28 @@ img {
 .ranking__row--has-code {
     position: relative;
     cursor: pointer;
-    border-radius: 6px;
-    margin: -0.2rem -0.4rem;
-    padding: 0.2rem 0.4rem;
+    border-radius: 4px;
 }
 
+/* the highlight is drawn outside the row (box-shadow), so it doesn't shift the shared columns */
 .ranking__row--has-code:hover,
 .ranking__row--has-code:focus-visible {
     background: var(--ifm-color-emphasis-100);
+    box-shadow: 0 0 0 0.35rem var(--ifm-color-emphasis-100);
     outline: none;
 }
 
+/*
+ * The code for the hovered row. It ignores the mouse, so moving down the list hovers the next row (and shows its code)
+ * instead of getting stuck on this popover. It sits on the right so the names below stay visible to aim at
+ */
 .ranking__popover {
     position: absolute;
     z-index: 30;
-    top: calc(100% + 4px);
-    left: 0;
-    width: min(44rem, 100%);
+    top: calc(100% + 6px);
+    right: 0;
+    width: min(40rem, 70%);
+    pointer-events: none;
     padding: 0.5rem;
     border: 1px solid var(--ifm-color-emphasis-300);
     border-radius: 8px;
@@ -1159,8 +1157,13 @@ img {
 .ranking__row--has-code:focus-visible > .ranking__popover {
     visibility: visible;
     opacity: 1;
-    /* a short delay so moving the mouse down the list doesn't flash every popover */
-    transition: opacity 120ms ease 200ms, visibility 0s linear 200ms;
+    /* a brief delay so sweeping the mouse across the list doesn't flash every popover */
+    transition: opacity 90ms ease 80ms, visibility 0s linear 80ms;
+}
+
+/* hide instantly when moving to another row, so only one popover is ever showing */
+.ranking__row--has-code:not(:hover):not(:focus-visible) > .ranking__popover {
+    transition: none;
 }
 
 .ranking__popover-title {

@@ -180,7 +180,7 @@ export function RankingBars({ ranking, limit, showOsChanges = true, numbers = 'f
             </div>
         );
     };
-    const rowClass = (extra) => `ranking__row ranking__row--numbers-${numbers} ${extra}${codeFor ? ' ranking__row--has-code' : ''}`;
+    const rowClass = (extra) => `ranking__row ${extra}${codeFor ? ' ranking__row--has-code' : ''}`;
     const shown = limit ? ranking.tests.slice(0, limit) : ranking.tests;
     const hidden = ranking.tests.length - shown.length;
     //typical speed (geometric mean across models), in their own right-aligned columns so values line up row to row.
@@ -188,8 +188,8 @@ export function RankingBars({ ranking, limit, showOsChanges = true, numbers = 'f
     const statsTitle = 'Typical speed: geometric mean across Roku models, each on its latest Roku OS';
     const stats = (t) => numbers === 'none' ? null : (
         <>
-            {numbers === 'full' && <div className="ranking__time" title={statsTitle}><TimeValue us={t.us} chip /></div>}
-            <div className="ranking__ops" title={statsTitle}><OpsValue us={t.us} chip /></div>
+            {numbers === 'full' && <div className="ranking__time" title={statsTitle}><TimeValue us={t.us} /></div>}
+            <div className="ranking__ops" title={statsTitle}><OpsValue us={t.us} /></div>
         </>
     );
     return (
@@ -228,17 +228,28 @@ export function RankingBars({ ranking, limit, showOsChanges = true, numbers = 'f
 }
 
 /**
- * ops/sec, always in the ops color. `chip` draws it as a small pill
+ * A formatted value like "29,481 ops/sec" as the number plus a quieter unit
  */
-export function OpsValue({ us, chip }) {
-    return <span className={`metric-ops ${chip ? 'metric-chip' : ''}`}>{formatOpsPerSec(us)}</span>;
+function ValueWithUnit({ text, className }) {
+    const space = text.indexOf(' ');
+    return space < 0
+        ? <span className={className}>{text}</span>
+        : <span className={className}>{text.slice(0, space)}<span className="metric-unit">{text.slice(space + 1)}</span></span>;
 }
 
 /**
- * Time per op ("830 ns", "1.24 µs", "3.4 ms"), always in the time color. `chip` draws it as a small pill
+ * ops/sec, always in the ops color
  */
-export function TimeValue({ us, chip }) {
-    return <span className={`metric-time ${chip ? 'metric-chip' : ''}`}>{formatDuration(us)}<span className="metric-unit-suffix">/op</span></span>;
+export function OpsValue({ us }) {
+    return <ValueWithUnit className="metric-ops" text={formatOpsPerSec(us)} />;
+}
+
+/**
+ * Time per op ("830 ns/op", "1.24 µs/op", "3.4 ms/op"), always in the time color
+ */
+export function TimeValue({ us }) {
+    const text = formatDuration(us);
+    return <ValueWithUnit className="metric-time" text={text === '–' ? text : `${text}/op`} />;
 }
 
 /**
