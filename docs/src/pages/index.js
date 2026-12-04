@@ -11,7 +11,7 @@ import useDocusaurusContext from '@docusaurus/useDocusaurusContext';
 import { useHistory } from '@docusaurus/router';
 import useBaseUrl from '@docusaurus/useBaseUrl';
 import { useIndex, useData, formatDate } from '../components/results/data';
-import { InlineMarkdown, formatChange, CategoryBadge, RankingBars, rankingAgreement, describeSlower } from '../components/results/ui';
+import { InlineMarkdown, formatChange, CategoryBadge, RankingBars, rankingAgreement, describeRatio } from '../components/results/ui';
 //markdown, so its code block gets the same shiki highlighting as the docs. (It lives outside src/pages so only the docs
 //plugin compiles it: the docs plugin's content folder is all of docs/, and two plugins compiling one file breaks it)
 import LandingExample from '../components/LandingExample.md';
@@ -99,7 +99,7 @@ function SuiteSearch({ suites }) {
                                 <span className="dash-search__title">{s.question ?? s.title}</span>
                                 {winner && runnerUp && (
                                     <span className="dash-search__answer">
-                                        <strong>{winner.name}</strong> · next best is {describeSlower(runnerUp.relative)}
+                                        <strong>{winner.name}</strong> is {describeRatio(runnerUp.relative)} <strong>{runnerUp.name}</strong>
                                     </span>
                                 )}
                             </Link>

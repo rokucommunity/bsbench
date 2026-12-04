@@ -4,7 +4,7 @@
 import React from 'react';
 import Link from '@docusaurus/Link';
 import { useIndex, useQuery } from '../../components/results/data';
-import { ResultsLayout, Badge, DataState, InlineMarkdown, describeSlower } from '../../components/results/ui';
+import { ResultsLayout, Badge, DataState, InlineMarkdown, describeRatio } from '../../components/results/ui';
 
 export default function BenchmarksPage() {
     const state = useIndex();
@@ -80,11 +80,8 @@ function SuiteCard({ suite }) {
             {suite.description && <div className="library-card__description"><InlineMarkdown text={suite.description} /></div>}
             {winner && runnerUp && (
                 <div className="library-card__finding">
-                    Fastest: <strong>{winner.name}</strong>
-                    <span className="results-muted">
-                        {' '}· next best {describeSlower(runnerUp.relative)}
-                        {tests.length > 2 && `, slowest ${describeSlower(slowest.relative)}`}
-                    </span>
+                    <strong>{winner.name}</strong> is {describeRatio(runnerUp.relative)} <strong>{runnerUp.name}</strong>
+                    {tests.length > 2 && <span className="results-muted"> and {describeRatio(slowest.relative)} {slowest.name}</span>}
                 </div>
             )}
             {!winner && <div className="library-card__finding results-muted">Not run yet</div>}
