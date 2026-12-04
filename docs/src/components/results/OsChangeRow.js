@@ -1,27 +1,22 @@
 /**
  * One test's change between two Roku OS versions:
  *
- *   test name [render thread]                 ▬▬▬▬▬▬▬           (before, grey)
- *   benchmark title                           ▬▬▬▬▬▬▬▬▬▬▬▬▬▬    (after, green or red)
- *                                             310,988 → 742,611 ops/s       [58% faster]
+ *   test name [render thread]                 ▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬
+ *   benchmark title                           310,988 → 742,611 ops/s       58% faster
  *
- * Bars are speed (longer = faster) relative to the old version, on one scale per list (`maxSpeedup`, the biggest
- * speedup in it), so the bars differ row to row. `mode` is 'pct' ("58% faster") or 'multiplier'
- * ("2.4x faster"). Used by the home page's "Biggest changes" and the Roku OS compare page
+ * The bar is one split capsule: grey is the old version's speed, green or red the new one's, each its share of the two
+ * together (so 2x faster is a 1:2 split). `mode` is 'pct' ("58% faster") or 'multiplier' ("2.4x faster"). Used by the
+ * home page's "Biggest changes" and the Roku OS compare page
  */
 import React from 'react';
 import Link from '@docusaurus/Link';
 import { formatOpsPerSec, formatDuration } from './data';
 import { formatChange, formatMultiple } from './ui';
 
-export default function OsChangeRow({ change: c, metric, mode = 'pct', maxSpeedup = c.change }) {
+export default function OsChangeRow({ change: c, metric, mode = 'pct' }) {
     const faster = c.change > 1;
-    //bars are speed relative to the old version, on one scale for the whole list: the old version's bar is 1/maxSpeedup
-    //of the track, so the biggest speedup fills it and smaller ones visibly don't. A slowdown starts from a full bar
-    //(its old version is the faster one) and the new bar shrinks by the change
-    const before = faster ? 1 / Math.max(maxSpeedup, c.change) : 1;
-    const after = before * c.change;
-    const width = (share) => `${Math.max(3, share * 100)}%`;
+    //speeds (1/time), as shares of the capsule: c.change is new speed / old speed
+    const beforeShare = 1 / (1 + c.change);
     const name = [c.testName, c.variantName].filter(x => x).join(' · ');
     const verdict = mode === 'multiplier'
         ? `${formatMultiple(faster ? c.change : 1 / c.change)} ${faster ? 'faster' : 'slower'}`
@@ -36,11 +31,13 @@ export default function OsChangeRow({ change: c, metric, mode = 'pct', maxSpeedu
                 <div className="os-change__suite">{c.suiteTitle}</div>
             </div>
             <div className="os-change__chart" aria-hidden="true">
-                <div className="os-change__track"><div className="os-change__bar os-change__bar--before" style={{ width: width(before) }} /></div>
-                <div className="os-change__track"><div className="os-change__bar os-change__bar--after" style={{ width: width(after) }} /></div>
+                <div className="os-change__capsule">
+                    <div className="os-change__bar os-change__bar--before" style={{ flexGrow: beforeShare }} />
+                    <div className="os-change__bar os-change__bar--after" style={{ flexGrow: 1 - beforeShare }} />
+                </div>
                 <BeforeAfter fromUs={c.fromUs} toUs={c.toUs} metric={metric} />
             </div>
-            <div className="os-change__pill">{verdict}</div>
+            <div className="os-change__verdict">{verdict}</div>
         </Link>
     );
 }

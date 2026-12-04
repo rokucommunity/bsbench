@@ -1961,7 +1961,7 @@ html[data-theme='dark'] {
 /* one change */
 .os-change {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(9rem, 16.5rem) 9.5rem;
+    grid-template-columns: minmax(0, 1fr) minmax(10rem, 20rem) 8.5rem;
     gap: 0.5rem 1.5rem;
     align-items: center;
     padding: 1rem 1.4rem;
@@ -2020,19 +2020,29 @@ html[data-theme='dark'] {
 .os-change__chart {
     display: flex;
     flex-direction: column;
-    gap: 0.3rem;
+    gap: 0.45rem;
     min-width: 0;
 }
 
-.os-change__track {
-    height: 5px;
-    border-radius: 999px;
-    background: var(--osc-track);
+/* one 8px capsule split into old (grey) and new (green/red) speed */
+.os-change__capsule {
+    display: flex;
+    gap: 3px;
+    height: 8px;
 }
 
 .os-change__bar {
+    flex-basis: 0;
+    min-width: 4px;
     height: 100%;
-    border-radius: 999px;
+}
+
+.os-change__bar--before {
+    border-radius: 999px 0 0 999px;
+}
+
+.os-change__bar--after {
+    border-radius: 0 999px 999px 0;
 }
 
 .os-change__bar--before {
@@ -2081,30 +2091,31 @@ html[data-theme='dark'] {
 
 .os-change__unit {
     margin-left: 0.4rem;
-    color: var(--osc-muted);
 }
 
-.os-change__pill {
+.os-change.is-up .os-change__unit {
+    color: var(--osc-up-text);
+}
+
+.os-change.is-down .os-change__unit {
+    color: var(--osc-down-text);
+}
+
+/* the change, as plain colored text (no box) */
+.os-change__verdict {
     justify-self: end;
-    min-width: 8rem;
-    padding: 0.3rem 0.9rem;
-    border: 1px solid;
-    border-radius: 999px;
-    text-align: center;
+    font-family: var(--ifm-font-family-monospace);
+    font-size: 1rem;
     font-weight: 700;
     white-space: nowrap;
 }
 
-.os-change.is-up .os-change__pill {
-    border-color: color-mix(in srgb, var(--osc-up) 35%, transparent);
-    background: color-mix(in srgb, var(--osc-up) 10%, transparent);
-    color: var(--osc-up-text);
+.os-change.is-up .os-change__verdict {
+    color: var(--osc-up);
 }
 
-.os-change.is-down .os-change__pill {
-    border-color: color-mix(in srgb, var(--osc-down) 35%, transparent);
-    background: color-mix(in srgb, var(--osc-down) 10%, transparent);
-    color: var(--osc-down-text);
+.os-change.is-down .os-change__verdict {
+    color: var(--osc-down);
 }
 
 @media (max-width: 760px) {
@@ -2116,10 +2127,6 @@ html[data-theme='dark'] {
     .os-change__chart {
         grid-column: 1 / -1;
         grid-row: 2;
-    }
-
-    .os-change__pill {
-        min-width: 0;
     }
 
     .os-changes__head,
