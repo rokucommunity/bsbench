@@ -2091,14 +2091,7 @@ html[data-theme='dark'] {
 
 .os-change__unit {
     margin-left: 0.4rem;
-}
-
-.os-change.is-up .os-change__unit {
-    color: var(--osc-up-text);
-}
-
-.os-change.is-down .os-change__unit {
-    color: var(--osc-down-text);
+    color: var(--osc-muted);
 }
 
 /* the change, as plain colored text (no box) */
