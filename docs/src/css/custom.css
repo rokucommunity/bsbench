@@ -1039,19 +1039,20 @@ img {
     row-gap: 1.1rem;
 }
 
-/* a bullet before each name while code is open, sitting right above the code's rail */
-.ranking__row--code-open .ranking__name::before {
+/* a bullet for every row, centered in the left gutter beside its name (the row is position: relative) */
+.ranking__label::before {
     content: '';
-    display: inline-block;
-    width: 0.45rem;
-    height: 0.45rem;
-    margin: 0 0.5rem 0.1rem 0.2rem;
+    position: absolute;
+    left: calc(-0.5 * var(--ranking-bleed, 0.5rem) - 0.175rem);
+    top: 0.55em;
+    width: 0.35rem;
+    height: 0.35rem;
     border-radius: 50%;
     background: var(--ifm-color-emphasis-500);
-    vertical-align: middle;
+    pointer-events: none;
 }
 
-.ranking__row--code-open.ranking__row--winner .ranking__name::before {
+.ranking__row--winner .ranking__label::before {
     background: #1a9e5c;
 }
 
