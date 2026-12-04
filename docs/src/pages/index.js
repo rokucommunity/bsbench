@@ -165,9 +165,7 @@ function OsLatestChanges({ data }) {
             {list.map(c => <OsChangeRow key={key(c)} change={c} metric={metric} />)}
             <div className="os-changes__foot">
                 <span className="os-changes__legend"><span className="os-changes__swatch os-changes__swatch--before" />{from} baseline</span>
-                <span className="os-changes__legend"><span className="os-changes__swatch os-changes__swatch--after" />{to} current</span>
-                <span className="os-changes__sorted">Sorted by magnitude</span>
-            </div>
+                <span className="os-changes__legend"><span className="os-changes__swatch os-changes__swatch--after" />{to} current</span>            </div>
         </div>
     );
     return (
