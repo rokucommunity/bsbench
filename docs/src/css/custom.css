@@ -1298,12 +1298,22 @@ img {
     border-radius: 4px;
 }
 
-/* the highlight is drawn outside the row (box-shadow), so it doesn't shift the shared columns */
-.ranking__row--has-code:hover,
+/*
+ * The row under the mouse, so it's clear which approach the code popover belongs to. Drawn partly outside the row
+ * (box-shadow) so it doesn't shift the shared columns. Applies to every ranking row, even before a card's code loads
+ */
+.ranking__row:hover,
 .ranking__row--has-code:focus-visible {
-    background: var(--ifm-color-emphasis-100);
-    box-shadow: 0 0 0 0.35rem var(--ifm-color-emphasis-100);
+    border-radius: 4px;
+    background: rgba(108, 63, 197, 0.1);
+    box-shadow: 0 0 0 0.35rem rgba(108, 63, 197, 0.1);
     outline: none;
+}
+
+[data-theme='dark'] .ranking__row:hover,
+[data-theme='dark'] .ranking__row--has-code:focus-visible {
+    background: rgba(180, 138, 224, 0.13);
+    box-shadow: 0 0 0 0.35rem rgba(180, 138, 224, 0.13);
 }
 
 /*

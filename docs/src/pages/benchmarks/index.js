@@ -1,9 +1,9 @@
 /**
- * The benchmark library: every suite as a card, grouped by category, with search and category filters
+ * The benchmark library: every suite as a card, A to Z, with search and category filters
  */
 import React from 'react';
 import { useIndex, useQuery } from '../../components/results/data';
-import { ResultsLayout, DataState, InlineMarkdown } from '../../components/results/ui';
+import { ResultsLayout, DataState } from '../../components/results/ui';
 import AnswerCard from '../../components/results/AnswerCard';
 
 export default function BenchmarksPage() {
@@ -23,11 +23,8 @@ export default function BenchmarksPage() {
         (!category || s.category === category) &&
         (!needle || [s.question, s.title, s.name, s.key, s.description, ...(s.ranking?.tests.map(t => t.name) ?? [])].some(x => x?.toLowerCase().includes(needle))));
     const retiredCount = index.suites.filter(s => s.retired).length;
-
-    //group by category, in the catalog's category order; anything uncategorized goes last
-    const groups = [...index.categories, { key: undefined, label: 'Other', description: '' }]
-        .map(c => ({ ...c, suites: matches.filter(s => (s.category ?? undefined) === c.key || (c.key === undefined && !index.categories.some(x => x.key === s.category))) }))
-        .filter(g => g.suites.length > 0);
+    //one list, A to Z by what each card shows as its heading; the category chips above do the grouping
+    const sorted = [...matches].sort((a, b) => (a.question ?? a.title).localeCompare(b.question ?? b.title, undefined, { sensitivity: 'base' }));
 
     return (
         <ResultsLayout title="Benchmarks" description="Every BrightScript and SceneGraph benchmark in bsbench, by topic">
@@ -52,16 +49,10 @@ export default function BenchmarksPage() {
                 )}
             </div>
 
-            {groups.length === 0 && <div className="results-empty">No benchmarks match.</div>}
-            {groups.map(group => (
-                <section key={group.key ?? 'other'} className="library-group">
-                    <h2>{group.label}</h2>
-                    {group.description && <p className="results-muted"><InlineMarkdown text={group.description} /></p>}
-                    <div className="dash-answers">
-                        {group.suites.map(suite => <AnswerCard key={suite.key} index={index} suite={suite} showCategory={false} />)}
-                    </div>
-                </section>
-            ))}
+            {sorted.length === 0 && <div className="results-empty">No benchmarks match.</div>}
+            <div className="dash-answers">
+                {sorted.map(suite => <AnswerCard key={suite.key} index={index} suite={suite} />)}
+            </div>
         </ResultsLayout>
     );
 }
