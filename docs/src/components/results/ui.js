@@ -94,7 +94,7 @@ export function InlineMarkdown({ text }) {
  *  - faster: the share of time saved. 0.6 µs vs 1 µs is "40% faster"; 2x or more is "3.2x faster"
  *  - slower: the extra time. 1.4 µs vs 1 µs is "40% slower"; 2x or more is "3.2x slower"
  */
-function formatMultiple(timeRatio) {
+export function formatMultiple(timeRatio) {
     return `${timeRatio >= 10 ? Math.round(timeRatio) : timeRatio.toFixed(1)}x`;
 }
 

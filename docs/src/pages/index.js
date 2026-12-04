@@ -12,7 +12,7 @@ import { useHistory } from '@docusaurus/router';
 import useBaseUrl from '@docusaurus/useBaseUrl';
 import { useIndex, useData, useMetricPreference } from '../components/results/data';
 import OsChangeRow from '../components/results/OsChangeRow';
-import { InlineMarkdown, describeRatio } from '../components/results/ui';
+import { InlineMarkdown, describeRatio, formatMultiple, SpeedValue } from '../components/results/ui';
 import AnswerCard from '../components/results/AnswerCard';
 
 const suiteUrl = (key) => `/benchmarks/suite?key=${encodeURIComponent(key)}`;
@@ -51,6 +51,7 @@ export default function Dashboard() {
                 )}
 
                 {hasData && <QuickWins index={index} suites={suites} />}
+                {hasData && overview?.deviceSpread?.suites.length > 0 && <DeviceSpread data={overview.deviceSpread} index={index} />}
                 {hasData && overview?.osLatestChanges?.changes.length > 0 && <OsLatestChanges data={overview.osLatestChanges} />}
                 {index && <Categories index={index} />}
 
@@ -151,27 +152,118 @@ function QuickWins({ index, suites }) {
  */
 function OsLatestChanges({ data }) {
     const [metric] = useMetricPreference();
-    //bars are scaled by log(change), so 2x faster and 2x slower are the same length
-    const maxLog = Math.max(...data.changes.map(c => Math.abs(Math.log(c.change))));
+    //"58% faster" or "2.4x faster"
+    const [mode, setMode] = useState('pct');
+    const speedups = data.changes.filter(c => c.change > 1);
+    const regressions = data.changes.filter(c => c.change < 1);
+    const from = shortFirmware(data.from);
+    const to = shortFirmware(data.to);
+    const key = (c) => `${c.suite}|${c.test}|${c.variantName ?? ''}|${c.thread}`;
+    const group = (kind, title, list, last) => list.length > 0 && (
+        <div className={`os-changes__panel os-changes__panel--${kind}`}>
+            <div className="os-changes__head">
+                <span className="os-changes__label"><span className="os-changes__dot" aria-hidden="true" />{title}</span>
+                <span className="os-changes__count">{list.length} benchmark{list.length === 1 ? '' : 's'}</span>
+            </div>
+            {list.map(c => <OsChangeRow key={key(c)} change={c} metric={metric} mode={mode} />)}
+            {last && (
+                <div className="os-changes__foot">
+                    <span className="os-changes__legend"><span className="os-changes__swatch os-changes__swatch--before" />{from} baseline</span>
+                    <span className="os-changes__legend"><span className="os-changes__swatch os-changes__swatch--after" />{to} current</span>
+                    <span className="os-changes__sorted">Sorted by magnitude</span>
+                </div>
+            )}
+        </div>
+    );
     return (
         <section className="dash-section">
-            <div className="dash-section__header">
-                <h2 className="dash-changes__title">
+            <div className="dash-section__header os-changes__header">
+                <h2 className="os-changes__title">
                     Biggest changes
-                    <span className="dash-changes__versions">
-                        Roku OS <span className="dash-changes__from">{shortFirmware(data.from)}</span>
-                        <span className="dash-changes__arrow" aria-label="to">→</span>
-                        <span className="dash-changes__to">{shortFirmware(data.to)}</span>
+                    <span className="os-changes__versions">
+                        Roku OS {from} <span aria-label="to">→</span> <span className="os-changes__to">{to}</span>
                     </span>
                 </h2>
-                <Link to={`/roku-os?from=${encodeURIComponent(data.from)}&to=${encodeURIComponent(data.to)}`}>See all changes →</Link>
+                <div className="os-changes__actions">
+                    <div className="os-changes__mode" role="group" aria-label="Show changes as">
+                        <button type="button" className={mode === 'pct' ? 'is-active' : ''} onClick={() => setMode('pct')}>% delta</button>
+                        <button type="button" className={mode === 'multiplier' ? 'is-active' : ''} onClick={() => setMode('multiplier')}>× multiplier</button>
+                    </div>
+                    <Link to={`/roku-os?from=${encodeURIComponent(data.from)}&to=${encodeURIComponent(data.to)}`}>See all changes →</Link>
+                </div>
             </div>
-            <div className="results-panel dash-changes">
-                {data.changes.map(c => <OsChangeRow key={`${c.suite}|${c.test}|${c.variantName ?? ''}|${c.thread}`} change={c} maxLog={maxLog} metric={metric} />)}
+            <div className="os-changes">
+                {group('up', 'Biggest speedups', speedups, regressions.length === 0)}
+                {group('down', 'Biggest regressions', regressions, true)}
             </div>
         </section>
     );
 }
+
+/**
+ * Same code, every Roku: one benchmark's fastest approach on every hardware model we test, fastest model first. Shows
+ * how much the device matters next to the code. Pick from the suites whose models differ the most (see
+ * computeDeviceSpread in scripts/src/site/rollup.ts)
+ */
+function DeviceSpread({ data, index }) {
+    const [metric] = useMetricPreference();
+    const [selected, setSelected] = useState(0);
+    const item = data.suites[selected] ?? data.suites[0];
+    const modelName = (number) => {
+        const m = index.models?.find(x => x.modelNumber === number);
+        return m?.friendlyModelName ?? m?.modelName ?? number;
+    };
+    const fastest = item.models[0].us;
+    const refUs = fastest;
+    return (
+        <section className="dash-section">
+            <div className="dash-section__header">
+                <h2>Same code, every Roku</h2>
+                <Link to={suiteUrl(item.suite)}>Open this benchmark →</Link>
+            </div>
+            <p className="results-muted results-small dash-section__lede">
+                The same code can run several times faster on one Roku than another. Here's the fastest way to do each of these, on every model we test.
+            </p>
+            <div className="device-spread">
+                <div className="device-spread__picker" role="tablist" aria-label="Benchmark">
+                    {data.suites.map((s, i) => (
+                        <button key={s.suite} type="button" role="tab" aria-selected={i === selected} className={i === selected ? 'is-active' : ''} onClick={() => setSelected(i)}>
+                            <span className="device-spread__pick-title">{s.suiteTitle}</span>
+                            <span className="device-spread__pick-spread">{formatSpread(s.spread)}</span>
+                        </button>
+                    ))}
+                </div>
+                <div className="device-spread__detail">
+                    <div className="device-spread__head">
+                        <div className="device-spread__title">{item.suiteTitle}</div>
+                        {item.snippet && <code className="device-spread__code">{item.snippet}</code>}
+                        <div className="device-spread__summary">
+                            <strong>{formatSpread(item.spread)}</strong> between the fastest and slowest Roku
+                        </div>
+                    </div>
+                    <div className="device-spread__rows">
+                        {item.models.map((m, i) => (
+                            <div key={m.model} className={`device-spread__row${i === 0 ? ' is-fastest' : ''}`}>
+                                <div className="device-spread__model">
+                                    {modelName(m.model)}
+                                    <span className="device-spread__number">{m.model}</span>
+                                </div>
+                                <div className="device-spread__track"><div className="device-spread__bar" style={{ width: `${Math.max(2, (fastest / m.us) * 100)}%` }} /></div>
+                                <div className="device-spread__value">
+                                    <SpeedValue us={m.us} metric={metric} refUs={refUs} />
+                                    <span className="device-spread__ratio">{i === 0 ? 'fastest' : `${formatMultiple(m.us / fastest)} slower`}</span>
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                </div>
+            </div>
+        </section>
+    );
+}
+
+/** "4.2x" */
+const formatSpread = (spread) => `${formatMultiple(spread)} spread`;
 
 function Categories({ index }) {
     const categories = index.categories.filter(c => c.suiteCount > 0);

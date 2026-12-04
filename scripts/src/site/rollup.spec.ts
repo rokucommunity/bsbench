@@ -3,7 +3,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { DataStore } from '../data/DataStore';
 import { Catalog, computeCatalogHash, getRunFilePath, RunFile } from '../results/schema';
-import { buildYear, computeLatestOsChanges, computeOsCompareData, computeOsTrend, computeQuickWin, computeRanking, toSnippet, downsampleWeekly, getCachedYears, publishSiteData, TrendPoint, updateYearCaches } from './rollup';
+import { buildYear, computeDeviceSpread, computeLatestOsChanges, computeOsCompareData, computeOsTrend, computeQuickWin, computeRanking, toSnippet, downsampleWeekly, getCachedYears, publishSiteData, TrendPoint, updateYearCaches } from './rollup';
 
 const tempDir = path.join(__dirname, '../../../.tmp/rollup-spec');
 const dataDir = path.join(tempDir, 'data');
@@ -133,7 +133,7 @@ describe('rollup', () => {
         publishSiteData({ dataDir, outDir, currentYear: 2026, log: () => { } });
         const overview = readJson('overview.json');
 
-        expect(Object.keys(overview).sort()).to.eql(['osLatestChanges', 'osTrend', 'schemaVersion']);
+        expect(Object.keys(overview).sort()).to.eql(['deviceSpread', 'osLatestChanges', 'osTrend', 'schemaVersion']);
         expect(overview.osLatestChanges).to.include({ from: '15.1.2.100', to: '16.1.4.100' });
         expect(overview.osLatestChanges.changes).to.have.length(1);
         expect(overview.osLatestChanges.changes[0]).to.include({ suite: 'math', testName: 'add', change: 2, models: 1, fromUs: 2, toUs: 1 });
@@ -245,6 +245,31 @@ describe('rollup', () => {
         expect(result).to.include({ from: '15.0.0.1', to: '16.0.0.1' });
         //biggest change either way first: 4x slower beats ~2.4x faster
         expect(result.changes.map(c => [c.suite, c.test, c.change, c.models])).to.eql([['s2', 'a', 0.25, 1], ['s1', 'a', 2.449, 2]]);
+    });
+
+    it('shows each suite\'s fastest approach on every model, biggest spread first', () => {
+        const tests = [{ key: 'a', name: 'A' }, { key: 'b', name: 'B' }];
+        const suite = (key: string, groups: any[]) => ({ key, title: key, tests, variants: [{ key: '', name: '' }], groups, ranking: computeRanking(groups, tests, [{ key: '' }]) });
+        const suites = [
+            //a wins; X 2µs (latest OS), Y 6µs -> 3x spread. The older X result is ignored
+            suite('s1', [
+                ['a', '', 'main', 'brightscript', 'X', '15.0.0.1', 9, 9, 9, 1, 0, 1, ['x']],
+                ['a', '', 'main', 'brightscript', 'X', '16.0.0.1', 2, 2, 2, 1, 0, 2, ['x']],
+                ['a', '', 'main', 'brightscript', 'Y', '16.0.0.1', 6, 6, 6, 1, 0, 2, ['y']],
+                ['b', '', 'main', 'brightscript', 'X', '16.0.0.1', 20, 20, 20, 1, 0, 2, ['x']],
+                ['b', '', 'main', 'brightscript', 'Y', '16.0.0.1', 30, 30, 30, 1, 0, 2, ['y']]
+            ]),
+            //1.5x spread
+            suite('s2', [
+                ['a', '', 'main', 'brightscript', 'X', '16.0.0.1', 2, 2, 2, 1, 0, 2, ['x']],
+                ['a', '', 'main', 'brightscript', 'Y', '16.0.0.1', 3, 3, 3, 1, 0, 2, ['y']]
+            ]),
+            //one model: nothing to compare
+            suite('s3', [['a', '', 'main', 'brightscript', 'X', '16.0.0.1', 2, 2, 2, 1, 0, 2, ['x']]])
+        ];
+        const result = computeDeviceSpread(suites);
+        expect(result.suites.map(s => [s.suite, s.test, s.spread])).to.eql([['s1', 'a', 3], ['s2', 'a', 1.5]]);
+        expect(result.suites[0].models).to.eql([{ model: 'X', fw: '16.0.0.1', us: 2 }, { model: 'Y', fw: '16.0.0.1', us: 6 }]);
     });
 
     it('packs per-version medians for comparing any two Roku OS versions', () => {

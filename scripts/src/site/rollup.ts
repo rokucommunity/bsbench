@@ -485,7 +485,8 @@ export function publishSiteData(options: PublishOptions) {
     write('overview.json', {
         schemaVersion: SITE_DATA_SCHEMA_VERSION,
         osTrend: osTrend,
-        osLatestChanges: computeLatestOsChanges(allGroups, osTrend)
+        osLatestChanges: computeLatestOsChanges(allGroups, osTrend),
+        deviceSpread: computeDeviceSpread(allGroups.map(s => ({ ...s, retired: definitions.get(s.key)?.retired ?? true })))
     });
     //for the Roku OS compare page (any version against any other)
     write('os-compare.json', computeOsCompareData(allGroups));
@@ -827,6 +828,51 @@ export function computeQuickWin(ranking: Ranking | undefined) {
 }
 
 /**
+ * "Same code, every Roku": for each suite, its fastest approach's speed on every hardware model (each on its latest Roku
+ * OS), fastest model first. Only ever one test compared with itself across devices. Suites measured on fewer than
+ * `minModels` models, and case suites (an approach has no single speed), are left out. The `limit` suites whose models
+ * differ the most come first.
+ */
+export function computeDeviceSpread(
+    suites: Array<{ key: string; title: string; question?: string; tests: Array<{ key: string; name: string; snippet?: string }>; groups: SummaryGroup[]; ranking?: Ranking; retired?: boolean }>,
+    minModels = 2,
+    limit = 8
+) {
+    const result = [];
+    for (const suite of suites) {
+        const ranking = suite.ranking;
+        const winner = ranking?.tests[0];
+        if (suite.retired || !winner || ranking.byCase) {
+            continue;
+        }
+        const groups = suite.groups.filter(g => g[0] === winner.test && g[1] === ranking.variant && g[2] === ranking.thread && g[3] === 'brightscript' && g[6] > 0);
+        const models = [];
+        for (const model of [...new Set(groups.map(g => g[4]))]) {
+            const modelGroups = groups.filter(g => g[4] === model);
+            const latestFw = [...new Set(modelGroups.map(g => g[5]))].sort(compareFirmwareFull).pop();
+            models.push({ model, fw: latestFw, us: modelGroups.find(g => g[5] === latestFw)[6] });
+        }
+        if (models.length < minModels) {
+            continue;
+        }
+        models.sort((a, b) => a.us - b.us);
+        result.push({
+            suite: suite.key,
+            suiteTitle: suite.question ?? suite.title,
+            test: winner.test,
+            testName: winner.name,
+            snippet: winner.snippet,
+            thread: ranking.thread,
+            //slowest model's time / fastest model's
+            spread: round(models[models.length - 1].us / models[0].us, 4),
+            models
+        });
+    }
+    result.sort((a, b) => b.spread - a.spread);
+    return { suites: result.slice(0, limit) };
+}
+
+/**
  * The biggest changes, faster or slower, from the previous Roku OS version to the latest one (the last two versions in
  * `computeOsTrend` with a comparison). Each test is compared only with itself, on models that ran both versions; it
  * counts only if every such model moved the same way by at least `minChange`. At most one test per suite, biggest
@@ -836,7 +882,7 @@ export function computeLatestOsChanges(
     suites: Array<{ key: string; title: string; question?: string; tests: Array<{ key: string; name: string }>; variants: Array<{ key: string; name: string }>; groups: SummaryGroup[] }>,
     trend: { versions: OsTrendPoint[] },
     minChange = OS_CHANGE_THRESHOLD,
-    limit = 8
+    limit = 5
 ) {
     const latest = [...trend.versions].reverse().find(v => v.change);
     if (!latest) {
@@ -893,7 +939,13 @@ export function computeLatestOsChanges(
         }
     }
     changes.sort((a, b) => Math.abs(Math.log(b.change)) - Math.abs(Math.log(a.change)));
-    return { from, to, changes: changes.slice(0, limit) };
+    //up to `limit` of each direction, so a release with lots of speedups still shows its regressions
+    return {
+        from,
+        to,
+        changes: [...changes.filter(c => c.change > 1).slice(0, limit), ...changes.filter(c => c.change < 1).slice(0, limit)]
+            .sort((a, b) => Math.abs(Math.log(b.change)) - Math.abs(Math.log(a.change)))
+    };
 }
 
 /**
