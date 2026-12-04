@@ -52,12 +52,18 @@
     --docusaurus-highlighted-code-line-bg: rgba(102, 45, 145, 0.1);
 }
 
+/* near-black page, so the cards stand out. (html[...] to outrank Infima's own html[data-theme='dark'] defaults) */
+html[data-theme='dark'] {
+    --ifm-background-color: #0b0c0f;
+    --ifm-background-surface-color: #08090b;
+}
+
 [data-theme='dark'] {
     /* a neutral dark surface a few steps above the page */
-    --bsb-card: #18191d;
-    --bsb-card-results: #18191d;
+    --bsb-card: #17181c;
+    --bsb-card-results: #17181c;
     --bsb-card-chin: #1d1e23;
-    --bsb-card-border: rgba(255, 255, 255, 0.08);
+    --bsb-card-border: rgba(255, 255, 255, 0.1);
     --bsb-card-shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 6px 18px rgba(0, 0, 0, 0.28);
     --bsb-ops: #4fd1e0;
     --bsb-ops-bg: rgba(79, 209, 224, 0.12);
@@ -71,9 +77,6 @@
     --ifm-color-primary-lighter: #cbabe9;
     --ifm-color-primary-lightest: #dfc9f1;
 
-    /* near-black page, so the cards stand out */
-    --ifm-background-color: #0e0f12;
-    --ifm-background-surface-color: #0b0c0e;
     --ifm-font-color-base: #e6e8eb;
 
     --ifm-footer-background-color: #0f0c14;
@@ -976,11 +979,14 @@ img {
 }
 
 [data-theme='dark'] .dash-answer {
-    --card-code-bg: #111215;
-    --card-code-border: rgba(255, 255, 255, 0.06);
+    /* a faint top-down sheen, like light falling on the card */
+    background: linear-gradient(180deg, #1c1e23 0%, #17181c 45%);
+    --card-code-bg: #0d0e11;
+    --card-code-border: rgba(255, 255, 255, 0.07);
     --card-win: #34d399;
     --card-win-soft: rgba(52, 211, 153, 0.08);
     --card-win-border: rgba(52, 211, 153, 0.35);
+    --card-win-text: #6ee7b7;
     --card-name: #f4f4f5;
     --card-name-muted: #a1a1aa;
     --card-num: #e4e4e7;
@@ -1056,6 +1062,12 @@ img {
 .dash-answer .ranking__value .metric-time {
     color: var(--card-num);
     font-size: 1rem;
+    font-weight: 600;
+}
+
+/* a bit more air between rows on a card */
+.dash-answer .ranking {
+    row-gap: 1.05rem;
 }
 
 .dash-answer .ranking__value .metric-unit {
@@ -1100,7 +1112,7 @@ img {
     border: 1px solid var(--card-win-border, rgba(26, 158, 92, 0.35));
     border-radius: 999px;
     background: var(--card-win-soft, rgba(26, 158, 92, 0.1));
-    color: var(--card-win, #1a9e5c);
+    color: var(--card-win-text, var(--card-win, #1a9e5c));
     font-size: 0.75rem;
     font-weight: 600;
     line-height: 1.5;
