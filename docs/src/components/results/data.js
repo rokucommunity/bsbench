@@ -62,13 +62,16 @@ export function useIndex() {
 }
 
 /**
- * Read and update the query string (the results pages keep their filters in the URL so views can be shared)
+ * Read and update the query string (the results pages keep their filters in the URL so views can be shared).
+ *
+ * Replaces the history entry instead of pushing one: Docusaurus focuses the top of the page on every PUSH navigation
+ * (theme-common's skip-to-content), which scrolls the page back to the top whenever a filter changes
  */
 export function useQuery() {
     const location = useLocation();
     const history = useHistory();
     const query = new URLSearchParams(location.search);
-    const setQuery = (updates, replace = false) => {
+    const setQuery = (updates, replace = true) => {
         const next = new URLSearchParams(location.search);
         for (const [key, value] of Object.entries(updates)) {
             if (value === undefined || value === null || value === '') {
