@@ -1049,32 +1049,6 @@ img {
     background: var(--bsb-time-bg);
 }
 
-/* narrow screens: one grid per row again, with the speed on its own line under the name */
-@media (max-width: 600px) {
-    .ranking {
-        display: flex;
-        flex-direction: column;
-    }
-
-    .ranking__row {
-        grid-template-columns: minmax(0, 1fr) auto;
-        grid-template-areas: 'label value' 'speed .' 'track track';
-    }
-
-    .ranking__label,
-    .ranking__speed,
-    .ranking__value,
-    .ranking__track {
-        grid-column: auto;
-        grid-row: auto;
-    }
-
-    .ranking__label { grid-area: label; }
-    .ranking__speed { grid-area: speed; padding-left: 0; text-align: left; }
-    .ranking__value { grid-area: value; }
-    .ranking__track { grid-area: track; }
-}
-
 .ranking__track {
     grid-column: 1 / -1;
     grid-row: 2;
@@ -1092,6 +1066,31 @@ img {
 
 .ranking__row--winner .ranking__bar {
     background: #1a9e5c;
+}
+
+/*
+ * Narrow screens: same one-line layout (name | speed | verdict, bar underneath), just tighter. Kept after the rules
+ * above so it wins. The verdict column has a fixed width, so the speed badges still end at the same place
+ */
+@media (max-width: 600px) {
+    .ranking__row {
+        column-gap: 0;
+        font-size: 0.82rem;
+    }
+
+    .ranking__speed {
+        padding-left: 0.5rem;
+    }
+
+    .ranking__speed .metric-chip {
+        padding: 0 0.4rem;
+        font-size: 0.7rem;
+    }
+
+    .ranking__value {
+        min-width: 4.6rem;
+        padding-left: 0.5rem;
+    }
 }
 
 .ranking__row--baseline {
