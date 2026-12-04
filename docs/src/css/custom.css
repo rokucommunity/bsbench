@@ -933,11 +933,14 @@ img {
     gap: 1rem;
 }
 
+/*
+ * A benchmark card: a head (category, title and gain, then the code) and, set apart below it, the results on a
+ * slightly recessed background that runs edge to edge and fills the rest of the card
+ */
 .dash-answer {
     display: flex;
     flex-direction: column;
-    gap: 0.6rem;
-    padding: 1rem 1.1rem;
+    overflow: visible;
     border: 1px solid var(--ifm-color-emphasis-200);
     border-radius: var(--ifm-global-radius);
     background: var(--ifm-background-surface-color);
@@ -945,23 +948,58 @@ img {
     transition: border-color 150ms, transform 150ms;
 }
 
+.dash-answer__head {
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+    padding: 1rem 1.1rem 1.1rem;
+}
+
+/* title and gain read as one unit */
+.dash-answer__heading {
+    display: flex;
+    flex-direction: column;
+    gap: 0.1rem;
+}
+
+.dash-answer__results {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 0.6rem;
+    padding: 0.9rem 1.1rem 1rem;
+    border-top: 1px solid var(--ifm-color-emphasis-200);
+    border-radius: 0 0 var(--ifm-global-radius) var(--ifm-global-radius);
+    background: rgba(0, 0, 0, 0.035);
+}
+
+[data-theme='dark'] .dash-answer__results {
+    background: rgba(0, 0, 0, 0.18);
+}
+
 /* the fastest approach's code on a card: one line on the code background, sized to its content */
 .code-line {
     display: inline-block;
     max-width: 100%;
     min-width: 0;
-    padding: 0.15rem 0.45rem;
-    border-radius: 4px;
+    padding: 0.3rem 0.6rem;
+    border-left: 3px solid var(--ifm-color-primary);
+    border-radius: 3px 6px 6px 3px;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
     vertical-align: top;
     font-family: var(--ifm-font-family-monospace);
-    font-size: 0.7rem;
-    background: var(--ifm-code-background);
+    font-size: 0.72rem;
+    line-height: 1.4;
+    background: rgba(0, 0, 0, 0.05);
 }
 
-.dash-answer > .code-line {
+[data-theme='dark'] .code-line {
+    background: rgba(0, 0, 0, 0.32);
+}
+
+.dash-answer__head > .code-line {
     align-self: flex-start;
 }
 
@@ -982,9 +1020,9 @@ img {
 }
 
 .dash-win__gain {
-    font-size: 1.6rem;
+    font-size: 1.5rem;
     font-weight: 750;
-    line-height: 1.1;
+    line-height: 1.15;
     color: #1a7f4b;
 }
 

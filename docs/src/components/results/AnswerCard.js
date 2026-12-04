@@ -27,19 +27,25 @@ export default function AnswerCard({ index, suite, showCategory = true, showWin 
     } : undefined;
     return (
         <Link className="dash-answer" to={`/benchmarks/suite?key=${encodeURIComponent(suite.key)}`} onPointerEnter={() => setWantCode(true)} onFocus={() => setWantCode(true)}>
-            {(showCategory || suite.retired) && (
-                <div className="dash-answer__top">
-                    {showCategory && <CategoryBadge index={index} category={suite.category} asText />}
-                    {suite.retired && <Badge kind="warn">retired</Badge>}
+            <div className="dash-answer__head">
+                {(showCategory || suite.retired) && (
+                    <div className="dash-answer__top">
+                        {showCategory && <CategoryBadge index={index} category={suite.category} asText />}
+                        {suite.retired && <Badge kind="warn">retired</Badge>}
+                    </div>
+                )}
+                <div className="dash-answer__heading">
+                    <div className="dash-answer__question">{suite.question ?? suite.title}</div>
+                    {win && <div className="dash-win__gain">{describeFaster(win.ratio)}</div>}
                 </div>
-            )}
-            <div className="dash-answer__question">{suite.question ?? suite.title}</div>
-            {win && <div className="dash-win__gain">{describeFaster(win.ratio)}</div>}
-            <CodeLine item={winner} />
-            {ranking?.tests.length
-                ? <RankingBars ranking={ranking} limit={limit} codeFor={codeFor} />
-                : <div className="results-muted results-small">Not run yet</div>}
-            {footer && <div className="dash-answer__footer results-muted results-small">{footer}</div>}
+                <CodeLine item={winner} />
+            </div>
+            <div className="dash-answer__results">
+                {ranking?.tests.length
+                    ? <RankingBars ranking={ranking} limit={limit} codeFor={codeFor} />
+                    : <div className="results-muted results-small">Not run yet</div>}
+                {footer && <div className="dash-answer__footer results-muted results-small">{footer}</div>}
+            </div>
         </Link>
     );
 }
