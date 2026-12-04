@@ -151,6 +151,19 @@ export function OsChangeNote({ osChange }) {
  * Every approach in a suite, fastest first, platform-wide (see computeRanking in scripts/src/site/rollup.ts).
  * Bar length is speed relative to the fastest
  */
+/** at this many times slower than the fastest, a bar is fully red */
+const SLOWEST_COLOR_AT = 8;
+
+/**
+ * A ranking bar's color from how much slower it is than the fastest (`relative`, time ratio): green at 1, through
+ * yellow and orange, to red at SLOWEST_COLOR_AT and beyond. Log scale, so 2x slower is already well on its way
+ */
+export function slownessColor(relative) {
+    const t = Math.min(1, Math.max(0, Math.log(relative) / Math.log(SLOWEST_COLOR_AT)));
+    //hue 152 (green) down to 0 (red)
+    return `hsl(${Math.round(152 * (1 - t))}, 62%, 52%)`;
+}
+
 export function RankingBars({ ranking, limit, showOsChanges = true, showSpeed = true, speedAsValue = false, winnerBadge, codeFor, onSelect, showCode = false }) {
     const [metric] = useMetricPreference();
     if (!ranking?.tests.length) {
@@ -224,7 +237,7 @@ export function RankingBars({ ranking, limit, showOsChanges = true, showSpeed = 
                     </div>
                     {stats(t)}
                     <div className="ranking__track">
-                        <div className="ranking__bar" style={{ width: `${Math.max(2, 100 / t.relative)}%` }} />
+                        <div className="ranking__bar" style={{ width: `${Math.max(2, 100 / t.relative)}%`, background: slownessColor(t.relative) }} />
                     </div>
                     <div className="ranking__value">{value(t, i === 0 ? 'fastest' : describeSlower(t.relative))}</div>
                     {popover(t)}

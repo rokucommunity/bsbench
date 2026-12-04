@@ -1052,7 +1052,7 @@ html[data-theme='dark'] .dash-band:nth-child(even) {
 
 /* the ranking on a card: only the fastest is colored; the rest are neutral */
 .dash-answer .ranking__name {
-    color: var(--card-name-muted);
+    color: var(--card-name);
 }
 
 .dash-answer .ranking__row--winner .ranking__name {
