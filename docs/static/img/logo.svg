@@ -1,7 +1,26 @@
+<!--
+    bsbench mark, transparent (for the purple navbar): a stopwatch whose face is a remote-control D-pad.
+    Four direction arcs around an "OK" button; the stopwatch hand runs out through the upper-right gap.
+    logo-badge.svg is the same mark on a rounded purple square (favicon, repo, social).
+-->
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-    <rect width="64" height="64" rx="12" fill="#662d91"/>
-    <rect x="27" y="7" width="10" height="6" rx="2" fill="#fff"/>
-    <circle cx="32" cy="36" r="19" fill="none" stroke="#fff" stroke-width="5"/>
-    <path d="M32 36 L42 26" stroke="#fff" stroke-width="5" stroke-linecap="round"/>
-    <circle cx="32" cy="36" r="3.5" fill="#fff"/>
+    <g fill="none" stroke="#fff" stroke-linecap="round">
+        <!-- crown and side button -->
+        <path d="M27 7 H37" stroke-width="5"/>
+        <path d="M32 7 V13" stroke-width="4"/>
+        <path d="M49.5 17.5 L52.5 14.5" stroke-width="4"/>
+        <!-- case -->
+        <circle cx="32" cy="36" r="22" stroke-width="4.5"/>
+        <!-- D-pad: up, right, down, left -->
+        <g stroke-width="4">
+            <path d="M25.5 24.74 A13 13 0 0 1 38.5 24.74"/>
+            <path d="M43.26 29.5 A13 13 0 0 1 43.26 42.5"/>
+            <path d="M38.5 47.26 A13 13 0 0 1 25.5 47.26"/>
+            <path d="M20.74 42.5 A13 13 0 0 1 20.74 29.5"/>
+        </g>
+        <!-- hand, out through the gap between up and right -->
+        <path d="M32 36 L44.7 23.3" stroke-width="3.5"/>
+    </g>
+    <!-- OK button -->
+    <circle cx="32" cy="36" r="5" fill="#fff"/>
 </svg>

@@ -13,7 +13,8 @@ const title = 'bsbench';
 const config = {
     title: title,
     tagline: 'Benchmarks for BrightScript and SceneGraph on real Roku hardware',
-    favicon: 'img/logo.svg',
+    //the badge (purple square) reads better as a browser tab icon; the navbar uses the transparent logo.svg
+    favicon: 'img/logo-badge.svg',
     url: siteUrl,
     baseUrl: baseUrl,
     trailingSlash: false,
