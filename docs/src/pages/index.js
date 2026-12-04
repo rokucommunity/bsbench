@@ -165,7 +165,7 @@ function OsLatestChanges({ data }) {
                 <span className="os-changes__label"><span className="os-changes__dot" aria-hidden="true" />{title}</span>
                 <span className="os-changes__count">{list.length} benchmark{list.length === 1 ? '' : 's'}</span>
             </div>
-            {list.map(c => <OsChangeRow key={key(c)} change={c} metric={metric} mode={mode} />)}
+            {list.map(c => <OsChangeRow key={key(c)} change={c} metric={metric} mode={mode} maxSpeedup={Math.max(...list.map(x => x.change))} />)}
             <div className="os-changes__foot">
                 <span className="os-changes__legend"><span className="os-changes__swatch os-changes__swatch--before" />{from} baseline</span>
                 <span className="os-changes__legend"><span className="os-changes__swatch os-changes__swatch--after" />{to} current</span>

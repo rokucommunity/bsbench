@@ -45,6 +45,8 @@ function Compare({ data }) {
     const faster = significant.filter(c => c.change > 1);
     const slower = significant.filter(c => c.change < 1);
     const list = show === 'all' ? changes : show === 'faster' ? faster : show === 'slower' ? slower : significant;
+    //one bar scale for the whole list (see OsChangeRow)
+    const maxSpeedup = Math.max(1, ...list.map(c => c.change));
 
     const versionOptions = [...versions].reverse().map(v => ({ value: v, label: firmwareLabel(v) }));
     return (
@@ -81,7 +83,7 @@ function Compare({ data }) {
                         ? <div className="results-panel results-empty">Nothing here.</div>
                         : (
                             <div className="os-changes__panel">
-                                {list.slice(0, shown).map(c => <OsChangeRow key={c.id} change={c} metric={metric} />)}
+                                {list.slice(0, shown).map(c => <OsChangeRow key={c.id} change={c} metric={metric} maxSpeedup={maxSpeedup} />)}
                             </div>
                         )}
                     {list.length > shown && (

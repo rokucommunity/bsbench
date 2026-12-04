@@ -5,7 +5,8 @@
  *   benchmark title                           ▬▬▬▬▬▬▬▬▬▬▬▬▬▬    (after, green or red)
  *                                             310,988 → 742,611 ops/s       [58% faster]
  *
- * Bars are speed (longer = faster), scaled to the faster of the two. `mode` is 'pct' ("58% faster") or 'multiplier'
+ * Bars are speed (longer = faster) relative to the old version, on one scale per list (`maxSpeedup`, the biggest
+ * speedup in it), so the bars differ row to row. `mode` is 'pct' ("58% faster") or 'multiplier'
  * ("2.4x faster"). Used by the home page's "Biggest changes" and the Roku OS compare page
  */
 import React from 'react';
@@ -13,13 +14,14 @@ import Link from '@docusaurus/Link';
 import { formatOpsPerSec, formatDuration } from './data';
 import { formatChange, formatMultiple } from './ui';
 
-export default function OsChangeRow({ change: c, metric, mode = 'pct' }) {
+export default function OsChangeRow({ change: c, metric, mode = 'pct', maxSpeedup = c.change }) {
     const faster = c.change > 1;
-    //speed is 1/time: the faster side gets the full bar
-    const fromSpeed = 1 / c.fromUs;
-    const toSpeed = 1 / c.toUs;
-    const max = Math.max(fromSpeed, toSpeed);
-    const width = (speed) => `${Math.max(3, (speed / max) * 100)}%`;
+    //bars are speed relative to the old version, on one scale for the whole list: the old version's bar is 1/maxSpeedup
+    //of the track, so the biggest speedup fills it and smaller ones visibly don't. A slowdown starts from a full bar
+    //(its old version is the faster one) and the new bar shrinks by the change
+    const before = faster ? 1 / Math.max(maxSpeedup, c.change) : 1;
+    const after = before * c.change;
+    const width = (share) => `${Math.max(3, share * 100)}%`;
     const name = [c.testName, c.variantName].filter(x => x).join(' · ');
     const verdict = mode === 'multiplier'
         ? `${formatMultiple(faster ? c.change : 1 / c.change)} ${faster ? 'faster' : 'slower'}`
@@ -34,8 +36,8 @@ export default function OsChangeRow({ change: c, metric, mode = 'pct' }) {
                 <div className="os-change__suite">{c.suiteTitle}</div>
             </div>
             <div className="os-change__chart" aria-hidden="true">
-                <div className="os-change__track"><div className="os-change__bar os-change__bar--before" style={{ width: width(fromSpeed) }} /></div>
-                <div className="os-change__track"><div className="os-change__bar os-change__bar--after" style={{ width: width(toSpeed) }} /></div>
+                <div className="os-change__track"><div className="os-change__bar os-change__bar--before" style={{ width: width(before) }} /></div>
+                <div className="os-change__track"><div className="os-change__bar os-change__bar--after" style={{ width: width(after) }} /></div>
                 <BeforeAfter fromUs={c.fromUs} toUs={c.toUs} metric={metric} />
             </div>
             <div className="os-change__pill">{verdict}</div>
