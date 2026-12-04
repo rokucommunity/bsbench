@@ -1328,23 +1328,10 @@ img {
     border-radius: 4px;
 }
 
-/* every other result row on a card gets a faint tint, to break the list up (drawn outside the row like the hover) */
-.dash-answer .ranking__row:nth-child(even) {
-    border-radius: 4px;
-    background: rgba(0, 0, 0, 0.03);
-    box-shadow: 0 0 0 0.35rem rgba(0, 0, 0, 0.03);
-}
-
-[data-theme='dark'] .dash-answer .ranking__row:nth-child(even) {
-    background: rgba(255, 255, 255, 0.03);
-    box-shadow: 0 0 0 0.35rem rgba(255, 255, 255, 0.03);
-}
-
 /*
  * The row under the mouse, so it's clear which approach the code popover belongs to. Drawn partly outside the row
  * (box-shadow) so it doesn't shift the shared columns. Applies to every ranking row, even before a card's code loads
  */
-/* (".ranking .ranking__row" so it wins over the alternating-row tint above) */
 .ranking .ranking__row:hover,
 .ranking .ranking__row--has-code:focus-visible {
     border-radius: 4px;
