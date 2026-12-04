@@ -50,7 +50,7 @@ export function cardGain(suite) {
     };
 }
 
-export default function AnswerCard({ index, suite, limit = 6 }) {
+export default function AnswerCard({ index, suite, limit = 6, showSpeed = true, showCategory = true }) {
     const ranking = suite.ranking;
     const gain = cardGain(suite);
     const winner = ranking?.tests[0];
@@ -79,14 +79,14 @@ export default function AnswerCard({ index, suite, limit = 6 }) {
             </div>
             <div className="dash-answer__results">
                 {ranking?.tests.length
-                    ? <RankingBars ranking={ranking} limit={limit} codeFor={codeFor} showCode={showCode} />
+                    ? <RankingBars ranking={ranking} limit={limit} codeFor={codeFor} showCode={showCode} showSpeed={showSpeed} />
                     : <div className="results-muted results-small">Not run yet</div>}
             </div>
             <div className="dash-answer__chin">
                 <span className={`dash-win__gain ${gain.neutral ? 'dash-win__gain--neutral' : ''}`} title={gain.title}>{gain.label}</span>
                 <div className="dash-answer__badges">
                     {suite.retired && <Badge kind="warn">retired</Badge>}
-                    <CategoryFilter index={index} category={suite.category} />
+                    {showCategory && <CategoryFilter index={index} category={suite.category} />}
                 </div>
             </div>
         </Link>
