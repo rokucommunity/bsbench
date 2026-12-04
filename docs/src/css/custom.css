@@ -1516,6 +1516,173 @@ img {
     flex: 1;
 }
 
+/* ---------- Devices page (src/pages/devices.js) ---------- */
+.devices-intro {
+    margin-bottom: 1.75rem;
+}
+
+.devices-intro p {
+    max-width: 46rem;
+    color: var(--ifm-color-emphasis-700);
+}
+
+.devices-stats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 2rem;
+    font-size: 0.95rem;
+    color: var(--ifm-color-emphasis-700);
+}
+
+.devices-stats strong {
+    font-size: 1.6rem;
+    font-weight: 700;
+    margin-right: 0.3rem;
+    color: var(--ifm-font-color-base);
+}
+
+.devices-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 26rem), 1fr));
+    gap: 1.25rem;
+}
+
+.device-card {
+    overflow: hidden;
+    border: 1px solid var(--ifm-color-emphasis-200);
+    border-radius: 12px;
+    background: var(--ifm-background-surface-color);
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.12);
+}
+
+/* a brand-gradient band, so the header stands apart from the rows below */
+.device-card__header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 1.1rem 1.35rem;
+    color: #fff;
+    background: var(--brand-gradient);
+}
+
+.device-card__kind {
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    opacity: 0.8;
+}
+
+.device-card__name {
+    margin: 0.15rem 0 0;
+    font-size: 1.5rem;
+    color: #fff;
+}
+
+.device-card__model {
+    padding: 0.15rem 0.6rem;
+    border-radius: 999px;
+    font-size: 0.85rem;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    background: rgba(255, 255, 255, 0.18);
+}
+
+.device-card__units {
+    display: flex;
+    flex-direction: column;
+}
+
+.device-unit {
+    padding: 1.1rem 1.35rem 1.25rem;
+}
+
+.device-unit + .device-unit {
+    border-top: 1px solid var(--ifm-color-emphasis-200);
+}
+
+.device-unit__key {
+    margin-bottom: 0.6rem;
+    font-family: var(--ifm-font-family-monospace);
+    font-size: 0.8rem;
+    color: var(--ifm-color-emphasis-700);
+}
+
+.device-unit__top {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: 0.5rem 1.75rem;
+    align-items: end;
+    margin-bottom: 1rem;
+}
+
+.device-unit__label {
+    font-size: 0.7rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--ifm-color-emphasis-600);
+}
+
+.device-unit__os {
+    font-size: 1.15rem;
+    font-weight: 650;
+}
+
+.device-unit__stat {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+/* Roku OS history: one segment per build, sized by how long the device ran it */
+.device-timeline__bar {
+    display: flex;
+    gap: 3px;
+    height: 30px;
+}
+
+.device-timeline__segment {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    padding: 0 0.5rem;
+    border-radius: 6px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    color: var(--ifm-color-emphasis-800);
+    cursor: default;
+}
+
+.device-timeline__segment span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.device-timeline__segment--0 { background: rgba(108, 63, 197, 0.22); }
+.device-timeline__segment--1 { background: rgba(108, 63, 197, 0.34); }
+.device-timeline__segment--2 { background: rgba(108, 63, 197, 0.46); }
+.device-timeline__segment--3 { background: rgba(108, 63, 197, 0.58); }
+
+.device-timeline__segment.is-current {
+    color: #fff;
+    background: var(--ifm-color-primary);
+}
+
+[data-theme='dark'] .device-timeline__segment.is-current {
+    color: #1b1033;
+}
+
+.device-timeline__dates {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 0.35rem;
+    font-size: 0.72rem;
+    color: var(--ifm-color-emphasis-600);
+}
+
 /* "Missing a benchmark?" */
 .dash-contribute {
     padding: 1.5rem 1.75rem;
