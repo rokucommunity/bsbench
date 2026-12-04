@@ -54,7 +54,7 @@
 
 /* near-black page, so the cards stand out. (html[...] to outrank Infima's own html[data-theme='dark'] defaults) */
 html[data-theme='dark'] {
-    --ifm-background-color: #0b0c0f;
+    --ifm-background-color: #0c0c0f;
     --ifm-background-surface-color: #08090b;
 }
 
