@@ -57,13 +57,10 @@ export default function Dashboard() {
 
                 <section className="dash-section dash-contribute">
                     <h2>Missing a benchmark?</h2>
-                    <p>
-                        Wondering whether one way of writing something is faster than another? Add it. A benchmark is a short
-                        BrighterScript file, and once it's merged it runs every night on every device here.
-                    </p>
+                    <p>Add one, or ask for it.</p>
                     <div className="dash-contribute__buttons">
-                        <Link className="button button--primary" to="/docs/writing-benchmarks">How to write a benchmark</Link>
-                        <Link className="button button--secondary" href={`${siteConfig.customFields.repoUrl}/issues/new`}>Suggest one on GitHub</Link>
+                        <Link className="button button--primary" to="/docs/writing-benchmarks">Write a benchmark</Link>
+                        <Link className="button button--secondary" href={`${siteConfig.customFields.repoUrl}/issues/new`}>Request one</Link>
                     </div>
                 </section>
             </main>
@@ -157,40 +154,43 @@ function OsLatestChanges({ data }) {
     return (
         <section className="dash-section">
             <div className="dash-section__header">
-                <h2>Biggest changes in Roku OS {shortFirmware(data.to)}</h2>
-                <span className="results-muted results-small">compared with Roku OS {shortFirmware(data.from)}</span>
+                <h2 className="dash-changes__title">
+                    Biggest changes
+                    <span className="dash-changes__versions">
+                        Roku OS <span className="dash-changes__from">{shortFirmware(data.from)}</span>
+                        <span className="dash-changes__arrow" aria-label="to">→</span>
+                        <span className="dash-changes__to">{shortFirmware(data.to)}</span>
+                    </span>
+                </h2>
             </div>
-            <div className="results-panel dash-changes">
+            <div className="dash-changes">
                 {data.changes.map(c => {
                     const faster = c.change > 1;
                     const width = `${Math.max(4, (Math.abs(Math.log(c.change)) / maxLog) * 100)}%`;
                     return (
                         <Link key={`${c.suite}|${c.test}`} className="dash-change" to={suiteUrl(c.suite)}>
-                            <div className="dash-change__what">
-                                <div className="dash-change__test">{c.testName}{c.variantName ? ` · ${c.variantName}` : ''}</div>
-                                <div className="results-muted results-small">{c.suiteTitle}</div>
+                            <div className="dash-change__line">
+                                <span className="dash-change__test">{c.testName}{c.variantName ? ` · ${c.variantName}` : ''}</span>
+                                <span className={`dash-change__pct ${faster ? 'is-faster' : 'is-slower'}`}>
+                                    {formatChange(c.change).replace(/^[+−]/, '')} {faster ? 'faster' : 'slower'}
+                                </span>
                             </div>
-                            <div className="dash-change__chart">
-                                <div className="dash-change__bar" aria-hidden="true">
-                                    <div className="dash-change__half dash-change__half--slower">
-                                        {!faster && <div className="dash-change__fill is-slower" style={{ width }} />}
-                                    </div>
-                                    <div className="dash-change__half dash-change__half--faster">
-                                        {faster && <div className="dash-change__fill is-faster" style={{ width }} />}
-                                    </div>
-                                </div>
+                            <div className="dash-change__line dash-change__line--sub">
+                                <span className="results-muted">{c.suiteTitle}</span>
                                 <BeforeAfter fromUs={c.fromUs} toUs={c.toUs} metric={metric} />
                             </div>
-                            <div className={`dash-change__pct ${faster ? 'is-faster' : 'is-slower'}`}>
-                                {formatChange(c.change).replace(/^[+−]/, '')} {faster ? 'faster' : 'slower'}
+                            <div className="dash-change__bar" aria-hidden="true">
+                                <div className="dash-change__half dash-change__half--slower">
+                                    {!faster && <div className="dash-change__fill is-slower" style={{ width }} />}
+                                </div>
+                                <div className="dash-change__half dash-change__half--faster">
+                                    {faster && <div className="dash-change__fill is-faster" style={{ width }} />}
+                                </div>
                             </div>
                         </Link>
                     );
                 })}
             </div>
-            <p className="results-note">
-                Each test compared with itself on the same device model, and counted only when every model that ran both versions moved the same way. One test per benchmark.
-            </p>
         </section>
     );
 }
