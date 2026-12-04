@@ -48,9 +48,20 @@ for (const suite of catalog.suites) {
                 //invented: log-uniform between 0.05 and 500 µs/op, with tests in a suite within ~30x of each other
                 const suiteBase = Math.pow(10, hash01(suite.key) * 3 - 1.3);
                 const invented = suiteBase * Math.pow(10, hash01(id) * 1.5) * (thread === 'main' ? 1 : 1 + (hash01(id + 't') - 0.4) * 0.3);
-                shape.push({ suite: suite.key, test: test.key, variant: variant.key, thread, base: real.get(id) ?? invented });
+                shape.push({ suite: suite.key, test: test.key, variant: variant.key, thread, base: real.get(id) ?? invented, isReal: real.has(id), baseline: !!test.baseline });
             }
         }
+    }
+}
+//baselines (`@test({ baseline: true })`) do the same work with less overhead, so make them 2-5x faster than the fastest
+//approach next to them (same suite, variant and thread), unless a real measurement exists
+for (const s of shape) {
+    if (!s.baseline || s.isReal) {
+        continue;
+    }
+    const others = shape.filter(o => !o.baseline && o.suite === s.suite && o.variant === s.variant && o.thread === s.thread);
+    if (others.length) {
+        s.base = Math.min(...others.map(o => o.base)) / (2 + hash01([s.suite, s.test, s.variant, s.thread, 'baseline'].join('|')) * 3);
     }
 }
 const benchmarks = catalog.suites.map(s => ({

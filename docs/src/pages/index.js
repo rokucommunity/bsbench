@@ -145,7 +145,7 @@ function QuickAnswers({ index, suites }) {
                             <CategoryBadge index={index} category={suite.category} asText />
                         </div>
                         <div className="dash-answer__question">{suite.question ?? suite.title}</div>
-                        <RankingBars ranking={suite.ranking} limit={6} />
+                        <RankingBars ranking={suite.ranking} limit={6} numbers="ops" />
                         <div className="dash-answer__footer results-muted results-small">
                             {rankingAgreement(suite.ranking)}
                             {suite.ranking.thread !== 'main' && ` · ${suite.ranking.thread} thread`}

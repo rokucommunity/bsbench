@@ -207,6 +207,7 @@ function PlatformAnswer({ ranking, variantName }) {
             <RankingBars ranking={ranking} />
             <p className="results-note">
                 On each Roku model (on its latest Roku OS), every approach is compared to the fastest one, then averaged across models.
+                Speeds shown are typical across models (geometric mean); pick a device below for its exact numbers.
                 Changes are flagged only when an approach got more than 5% faster or slower on the latest Roku OS update, on every model.
             </p>
         </Panel>

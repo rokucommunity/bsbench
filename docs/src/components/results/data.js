@@ -115,6 +115,40 @@ export function formatNumber(value) {
     return value.toLocaleString(undefined, { maximumFractionDigits: digits });
 }
 
+/**
+ * "1.2M ops/sec", "48,300 ops/sec", "12.5 ops/sec" from µs per op
+ */
+export function formatOpsPerSec(us) {
+    if (!(us > 0)) {
+        return '–';
+    }
+    const ops = 1_000_000 / us;
+    if (ops >= 1_000_000) {
+        return `${(ops / 1_000_000).toFixed(ops >= 10_000_000 ? 0 : 1)}M ops/sec`;
+    }
+    return `${ops >= 100 ? Math.round(ops).toLocaleString('en-US') : ops.toFixed(1)} ops/sec`;
+}
+
+/**
+ * Time per op in the most readable unit: "830 ns", "1.24 µs", "3.4 ms", "1.2 s"
+ */
+export function formatDuration(us) {
+    if (!(us > 0)) {
+        return '–';
+    }
+    const fmt = (v) => (v >= 100 ? Math.round(v) : v >= 10 ? v.toFixed(1) : v.toFixed(2)).toString();
+    if (us < 1) {
+        return `${fmt(us * 1000)} ns`;
+    }
+    if (us < 1000) {
+        return `${fmt(us)} µs`;
+    }
+    if (us < 1_000_000) {
+        return `${fmt(us / 1000)} ms`;
+    }
+    return `${fmt(us / 1_000_000)} s`;
+}
+
 export function formatDate(value, withTime = false) {
     if (!value) {
         return '–';

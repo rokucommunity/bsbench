@@ -4,6 +4,7 @@
 import React from 'react';
 import Link from '@docusaurus/Link';
 import Layout from '@theme/Layout';
+import { formatOpsPerSec, formatDuration } from './data';
 
 export function ResultsLayout({ title, description, children }) {
     return (
@@ -138,18 +139,25 @@ export function OsChangeNote({ osChange }) {
  * Every approach in a suite, fastest first, platform-wide (see computeRanking in scripts/src/site/rollup.ts).
  * Bar length is speed relative to the fastest
  */
-export function RankingBars({ ranking, limit, showOsChanges = true }) {
+export function RankingBars({ ranking, limit, showOsChanges = true, numbers = 'full' }) {
     if (!ranking?.tests.length) {
         return <div className="results-muted results-small">Not run yet</div>;
     }
     const shown = limit ? ranking.tests.slice(0, limit) : ranking.tests;
     const hidden = ranking.tests.length - shown.length;
+    //typical speed (geometric mean across models): "1.2M ops/sec · 830 ns", or just ops/sec where space is tight
+    const stats = (t) => numbers === 'none' ? null : (
+        <span className="ranking__stats" title="Typical speed: geometric mean across Roku models, each on its latest Roku OS">
+            {formatOpsPerSec(t.us)}{numbers === 'full' && ` · ${formatDuration(t.us)}`}
+        </span>
+    );
     return (
         <div className="ranking">
             {shown.map((t, i) => (
                 <div key={t.test} className={`ranking__row ${i === 0 ? 'ranking__row--winner' : ''}`}>
                     <div className="ranking__label">
                         <span className="ranking__name">{t.name}</span>
+                        {stats(t)}
                         {showOsChanges && <OsChangeNote osChange={t.osChange} />}
                     </div>
                     <div className="ranking__track">
@@ -164,6 +172,7 @@ export function RankingBars({ ranking, limit, showOsChanges = true }) {
                     <div className="ranking__label">
                         <span className="ranking__name">{t.name}</span>
                         <Badge>baseline</Badge>
+                        {stats(t)}
                     </div>
                     <div className="ranking__track">
                         <div className="ranking__bar" style={{ width: `${Math.min(100, Math.max(2, 100 / t.relative))}%` }} />

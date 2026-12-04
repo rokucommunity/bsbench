@@ -968,6 +968,9 @@ img {
 }
 
 .ranking__name {
+    /* keep the name in one piece; the speed and OS note wrap after it instead */
+    display: inline-block;
+    max-width: 100%;
     margin-right: 0.4rem;
 }
 
@@ -1025,6 +1028,19 @@ img {
 
 .ranking__row--baseline .ranking__bar {
     background: repeating-linear-gradient(-45deg, var(--ifm-color-emphasis-500) 0 4px, transparent 4px 7px);
+}
+
+.ranking__stats {
+    margin-right: 0.5rem;
+    font-size: 0.76rem;
+    font-variant-numeric: tabular-nums;
+    color: var(--ifm-color-emphasis-600);
+    white-space: nowrap;
+}
+
+.ranking__row--baseline .badge,
+.ranking__row--baseline .results-badge {
+    margin-right: 0.4rem;
 }
 
 .ranking__os {
