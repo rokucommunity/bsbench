@@ -21,7 +21,7 @@ export default function DevicesPage() {
             <div className="devices-intro">
                 <h1>Devices</h1>
                 <p>
-                    Every benchmark runs nightly on each of these Roku devices. Some models have more than one unit, for example one
+                    Every benchmark runs on each of these Roku devices. Some models have more than one unit, for example one
                     kept on each major Roku OS version. Serial numbers and device ids are never stored.
                 </p>
                 {index.models.length > 0 && (

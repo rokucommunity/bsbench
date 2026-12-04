@@ -37,7 +37,7 @@ export default function Dashboard() {
                 <div className="container">
                     <h1 className="dash-hero__title">Write faster BrightScript</h1>
                     <p className="dash-hero__tagline">
-                        Side-by-side benchmarks of common BrightScript and SceneGraph code, updated nightly.
+                        Side-by-side benchmarks of common BrightScript and SceneGraph code.
                     </p>
                     {index && <SuiteSearch suites={suites} />}
                 </div>
@@ -47,7 +47,7 @@ export default function Dashboard() {
                 {indexState.loading && <p className="results-muted">Loading results…</p>}
                 {!indexState.loading && !hasData && (
                     <section className="dash-section">
-                        <p className="results-muted">No results have been published yet. Once the nightly runs start, this page shows which BrightScript patterns are fastest.</p>
+                        <p className="results-muted">No results have been published yet. Once the first run finishes, this page shows which BrightScript patterns are fastest.</p>
                     </section>
                 )}
 

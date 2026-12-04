@@ -80,7 +80,7 @@ const config = {
         /** @type {import('@docusaurus/preset-classic').ThemeConfig} */
         ({
             metadata: [
-                { name: 'description', content: 'bsbench measures the speed of BrightScript and SceneGraph patterns nightly on real Roku devices, across Roku OS versions.' }
+                { name: 'description', content: 'bsbench measures the speed of BrightScript and SceneGraph patterns on real Roku devices, across Roku OS versions.' }
             ],
             colorMode: {
                 defaultMode: 'light',

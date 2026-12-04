@@ -29,7 +29,7 @@ export default function BenchmarksPage() {
     return (
         <ResultsLayout title="Benchmarks" description="Every BrightScript and SceneGraph benchmark in bsbench, by topic">
             <h1>Benchmarks</h1>
-            <p className="results-muted">{index.suites.filter(s => !s.retired).length} benchmarks. Each one compares a few ways of doing the same thing, measured nightly on real Roku hardware.</p>
+            <p className="results-muted">{index.suites.filter(s => !s.retired).length} benchmarks. Each one compares a few ways of doing the same thing on real Roku hardware.</p>
 
             <div className="library-filters">
                 <input type="search" placeholder="Search benchmarks…" value={search} onChange={e => setQuery({ q: e.target.value }, true)} aria-label="Search benchmarks" />
