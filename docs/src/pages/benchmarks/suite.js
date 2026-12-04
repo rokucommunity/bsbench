@@ -216,12 +216,6 @@ function PlatformAnswer({ ranking, variantName, summary }) {
                 <CodeEyeToggle open={showCode} onToggle={() => setShowCode(open => !open)} />
             </div>
             <RankingBars ranking={ranking} codeFor={codeFor} onSelect={jumpToCode} showCode={showCode} />
-            <p className="results-note">
-                Hover an approach to see its code (or show it all inline), or click it to jump to the code below.
-                On each Roku model (on its latest Roku OS), every approach is compared to the fastest one, then averaged across models.
-                Speeds shown are typical across models (geometric mean); pick a device below for its exact numbers.
-                Changes are flagged only when an approach got more than 5% faster or slower on the latest Roku OS update, on every model.
-            </p>
         </Panel>
     );
 }
@@ -497,9 +491,6 @@ function ResultsTable({ summary, modelGroups, fw, threads, runtimes, variants, v
                         })}
                     </tbody>
                 </table>
-            </div>
-            <div className="results-note">
-                Click a test to see its code{summary.setupCode ? ' (setup runs outside the timer, see "Benchmark code" below)' : ''}. Bars compare within this table. "vs fastest" uses the average across threads{summary.tests.some(t => t.baseline) ? ' and compares baselines with the fastest approach' : ''}. Hover a cell for run count and spread.
             </div>
         </Panel>
     );
