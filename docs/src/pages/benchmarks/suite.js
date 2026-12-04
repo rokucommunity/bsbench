@@ -11,7 +11,7 @@ import {
     useIndex, useData, useQuery, median, toMetric, metricLabel, formatNumber, formatDate, compareFirmware,
     firmwareLabel, modelLabel, color, UNIT_DASHES, orderThreads
 } from '../../components/results/data';
-import { ResultsLayout, Panel, Select, Segmented, Badge, DataState, HighlightedCode, InlineMarkdown, describeRatio } from '../../components/results/ui';
+import { ResultsLayout, Panel, Select, Segmented, Badge, DataState, HighlightedCode, InlineMarkdown, describeRatio, RankingBars, rankingAgreement } from '../../components/results/ui';
 import ChartCanvas from '../../components/results/ChartCanvas';
 
 //summary.groups columns (see publishSiteData in scripts/src/site/rollup.ts)
@@ -58,9 +58,9 @@ function Suite({ index, summary, file }) {
         lastAtByModel[g[G.model]] = Math.max(lastAtByModel[g[G.model]] ?? 0, g[G.lastAt]);
     }
     const modelKeys = Object.keys(lastAtByModel).sort();
-    //default to the same hardware the benchmark's headline finding (on cards and the dashboard) uses
-    const headlineModel = index.suites.find(s => s.key === summary.key)?.headline?.model;
-    const newestModel = modelKeys.includes(headlineModel) ? headlineModel : modelKeys.slice().sort((a, b) => lastAtByModel[b] - lastAtByModel[a])[0];
+    //platform-wide ranking (every model), see computeRanking in scripts/src/site/rollup.ts
+    const ranking = index.suites.find(s => s.key === summary.key)?.ranking;
+    const newestModel = modelKeys.slice().sort((a, b) => lastAtByModel[b] - lastAtByModel[a])[0];
     const model = modelKeys.includes(query.get('model')) ? query.get('model') : newestModel;
     const modelGroups = groups.filter(g => g[G.model] === model);
     const firmwares = Array.from(new Set(modelGroups.map(g => g[G.fw]))).sort(compareFirmware);
@@ -92,7 +92,7 @@ function Suite({ index, summary, file }) {
                 <Link to="/benchmarks">Benchmarks</Link>
                 {category && <> / <Link to={`/benchmarks?category=${category.key}`}>{category.label}</Link></>}
             </p>
-            <h1>{title} {summary.retired && <Badge kind="warn">retired</Badge>}</h1>
+            <h1>{summary.question ?? title} {summary.retired && <Badge kind="warn">retired</Badge>}</h1>
             {summary.description && <p className="suite-description"><InlineMarkdown text={summary.description} /></p>}
             <p className="results-muted results-small">
                 {summary.tests.length} test{summary.tests.length === 1 ? '' : 's'}
@@ -135,6 +135,9 @@ function Suite({ index, summary, file }) {
         <ResultsLayout title={title} description={summary.description}>
             {header}
 
+            <PlatformAnswer ranking={ranking} variantName={variantName} />
+
+            <h2 className="suite-subhead">By device</h2>
             <KeyFinding {...{ selected, testName, index, model, fw, thread, chartVariant, variantName, runtimes }} />
 
             <div className="results-controls suite-toolbar">
@@ -187,6 +190,29 @@ function Suite({ index, summary, file }) {
             <ErrorsPanel summary={summary} units={modelUnits} testName={testName} />
             <CodePanel summary={summary} />
         </ResultsLayout>
+    );
+}
+
+/**
+ * The answer across every Roku model: each approach ranked, with any clear change on the latest Roku OS update
+ */
+function PlatformAnswer({ ranking, variantName }) {
+    if (!ranking?.tests.length) {
+        return null;
+    }
+    const where = [
+        rankingAgreement(ranking),
+        `${ranking.thread} thread`,
+        ranking.variant ? variantName(ranking.variant) : ''
+    ].filter(x => x).join(' · ');
+    return (
+        <Panel title="Fastest to slowest, on every Roku device" note={where}>
+            <RankingBars ranking={ranking} />
+            <p className="results-note">
+                On each Roku model (on its latest Roku OS), every approach is compared to the fastest one, then averaged across models.
+                Changes are flagged only when an approach got more than 5% faster or slower on the latest Roku OS update, on every model.
+            </p>
+        </Panel>
     );
 }
 

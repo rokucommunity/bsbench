@@ -1,4 +1,6 @@
 @suite({
+    question: "What's the fastest way to check if a value is an array?"
+    featured: true
     category: "types"
     title: "Is it an array?"
     description: "Checking for an array with `type()`, `GetInterface()` and `findMemberFunction()`."

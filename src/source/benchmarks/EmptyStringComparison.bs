@@ -1,4 +1,4 @@
-@suite({ category: "strings", title: "Checking for an empty string", description: "`value = """"` vs. `value.isEmpty()`, on literals and variables, empty and non-empty." })
+@suite({ question: "What's the fastest way to check if a string is empty?", featured: true, category: "strings", title: "Checking for an empty string", description: "`value = """"` vs. `value.isEmpty()`, on literals and variables, empty and non-empty." })
 namespace EmptyStringComparison
     sub setup()
         result = invalid

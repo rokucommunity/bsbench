@@ -144,6 +144,10 @@ export interface CatalogSuite {
     title?: string;
     /** one of the keys in categories.ts */
     category?: string;
+    /** the developer question this suite answers, from `@suite({ question })` */
+    question?: string;
+    /** from `@suite({ featured: true })`: shown in the website's quick answers */
+    featured?: boolean;
     /** markdown from the comment block above the suite */
     article?: string;
     /** Former keys for this suite. Results stored under these keys are shown under this suite */

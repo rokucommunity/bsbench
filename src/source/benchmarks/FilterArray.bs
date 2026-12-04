@@ -1,4 +1,6 @@
 @suite({
+    question: "What's the fastest way to filter an array?"
+    featured: true
     category: "arrays"
     title: "Filtering an array"
     description: "Removing items by building a new array, by deleting in place, or by round-tripping through JSON, for arrays of different sizes."

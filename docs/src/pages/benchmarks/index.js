@@ -3,8 +3,8 @@
  */
 import React from 'react';
 import Link from '@docusaurus/Link';
-import { useIndex, useQuery, modelLabel } from '../../components/results/data';
-import { ResultsLayout, Badge, DataState, InlineMarkdown, describeRatio, CategoryBadge } from '../../components/results/ui';
+import { useIndex, useQuery } from '../../components/results/data';
+import { ResultsLayout, Badge, DataState, InlineMarkdown, describeSlower } from '../../components/results/ui';
 
 export default function BenchmarksPage() {
     const state = useIndex();
@@ -21,7 +21,7 @@ export default function BenchmarksPage() {
     const needle = search.toLowerCase();
     const matches = index.suites.filter(s => (showRetired || !s.retired) &&
         (!category || s.category === category) &&
-        (!needle || [s.title, s.name, s.key, s.description].some(x => x?.toLowerCase().includes(needle))));
+        (!needle || [s.question, s.title, s.name, s.key, s.description, ...(s.ranking?.tests.map(t => t.name) ?? [])].some(x => x?.toLowerCase().includes(needle))));
     const retiredCount = index.suites.filter(s => s.retired).length;
 
     //group by category, in the catalog's category order; anything uncategorized goes last
@@ -58,7 +58,7 @@ export default function BenchmarksPage() {
                     <h2>{group.label}</h2>
                     {group.description && <p className="results-muted"><InlineMarkdown text={group.description} /></p>}
                     <div className="library-cards">
-                        {group.suites.map(suite => <SuiteCard key={suite.key} index={index} suite={suite} />)}
+                        {group.suites.map(suite => <SuiteCard key={suite.key} suite={suite} />)}
                     </div>
                 </section>
             ))}
@@ -66,22 +66,28 @@ export default function BenchmarksPage() {
     );
 }
 
-function SuiteCard({ index, suite }) {
-    const h = suite.headline;
+function SuiteCard({ suite }) {
+    const tests = suite.ranking?.tests ?? [];
+    const winner = tests[0];
+    const runnerUp = tests[1];
+    const slowest = tests[tests.length - 1];
     return (
         <Link className="library-card" to={`/benchmarks/suite?key=${encodeURIComponent(suite.key)}`}>
             <div className="library-card__title">
-                {suite.title}
+                {suite.question ?? suite.title}
                 {suite.retired && <> <Badge kind="warn">retired</Badge></>}
             </div>
             {suite.description && <div className="library-card__description"><InlineMarkdown text={suite.description} /></div>}
-            {h && h.testCount >= 2 && (
+            {winner && runnerUp && (
                 <div className="library-card__finding">
-                    <strong>{h.fastest.name}</strong> is {describeRatio(h.ratio)} <strong>{h.slowest.name}</strong>
-                    <span className="results-muted"> on {modelLabel(index, h.model)}</span>
+                    Fastest: <strong>{winner.name}</strong>
+                    <span className="results-muted">
+                        {' '}· next best {describeSlower(runnerUp.relative)}
+                        {tests.length > 2 && `, slowest ${describeSlower(slowest.relative)}`}
+                    </span>
                 </div>
             )}
-            {!h && <div className="library-card__finding results-muted">Not run yet</div>}
+            {!winner && <div className="library-card__finding results-muted">Not run yet</div>}
             <div className="library-card__meta results-muted results-small">
                 {suite.testCount} test{suite.testCount === 1 ? '' : 's'}
                 {suite.variantCount > 0 && ` · ${suite.variantCount} variants`}

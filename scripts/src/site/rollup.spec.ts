@@ -3,7 +3,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { DataStore } from '../data/DataStore';
 import { Catalog, computeCatalogHash, getRunFilePath, RunFile } from '../results/schema';
-import { buildYear, computeHeadline, downsampleWeekly, getCachedYears, publishSiteData, TrendPoint, updateYearCaches } from './rollup';
+import { buildYear, computeRanking, downsampleWeekly, getCachedYears, publishSiteData, TrendPoint, updateYearCaches } from './rollup';
 
 const tempDir = path.join(__dirname, '../../../.tmp/rollup-spec');
 const dataDir = path.join(tempDir, 'data');
@@ -142,19 +142,25 @@ describe('rollup', () => {
         expect(change.faster[0]).to.include({ suite: 'math', testName: 'add', change: 2 });
     });
 
-    it('computes a headline finding per suite on its newest hardware and OS', () => {
+    it('ranks approaches across every hardware model, on each model\'s latest Roku OS', () => {
         const groups: any[] = [
-            //older model: ignored
-            ['a', '', 'main', 'brightscript', 'OLD', '15.0.0.1', 1, 1, 1, 1, 0, 100, ['old']],
-            ['a', '', 'main', 'brightscript', 'NEW', '16.0.0.1', 2, 2, 2, 1, 0, 200, ['new']],
-            ['b', '', 'main', 'brightscript', 'NEW', '16.0.0.1', 8, 8, 8, 1, 0, 200, ['new']],
+            //model A: b is 4x slower on the latest OS; on the previous OS, a was twice as slow
+            ['a', '', 'main', 'brightscript', 'A', '15.0.0.1', 4, 4, 4, 1, 0, 100, ['a']],
+            ['b', '', 'main', 'brightscript', 'A', '15.0.0.1', 8, 8, 8, 1, 0, 100, ['a']],
+            ['a', '', 'main', 'brightscript', 'A', '16.0.0.1', 2, 2, 2, 1, 0, 200, ['a']],
+            ['b', '', 'main', 'brightscript', 'A', '16.0.0.1', 8, 8, 8, 1, 0, 200, ['a']],
+            //model B: b is 9x slower
+            ['a', '', 'main', 'brightscript', 'B', '16.0.0.1', 1, 1, 1, 1, 0, 200, ['b']],
+            ['b', '', 'main', 'brightscript', 'B', '16.0.0.1', 9, 9, 9, 1, 0, 200, ['b']],
             //other threads: ignored, main is preferred
-            ['b', '', 'task', 'brightscript', 'NEW', '16.0.0.1', 1, 1, 1, 1, 0, 200, ['new']]
+            ['b', '', 'task', 'brightscript', 'A', '16.0.0.1', 1, 1, 1, 1, 0, 200, ['a']]
         ];
-        const headline = computeHeadline(groups, [{ key: 'a', name: 'Alpha' }, { key: 'b', name: 'Beta' }], [{ key: '' }]);
-        expect(headline).to.include({ model: 'NEW', fw: '16.0.0.1', thread: 'main', ratio: 4, testCount: 2 });
-        expect(headline.fastest.name).to.equal('Alpha');
-        expect(headline.slowest.name).to.equal('Beta');
+        const ranking = computeRanking(groups, [{ key: 'a', name: 'Alpha' }, { key: 'b', name: 'Beta' }], [{ key: '' }]);
+        expect(ranking).to.include({ thread: 'main', modelCount: 2 });
+        expect(ranking.tests.map(t => [t.name, t.relative, t.fastestOn])).to.eql([['Alpha', 1, 2], ['Beta', 6, 0]]);
+        //only model A has a previous OS: a got twice as fast, b stayed the same
+        expect(ranking.tests[0].osChange).to.eql({ change: 2, models: 1, consistent: true });
+        expect(ranking.tests[1].osChange).to.eql({ change: 1, models: 1, consistent: true });
     });
 
     it('downsamples by monday-start weeks', () => {

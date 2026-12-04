@@ -240,6 +240,8 @@ class BsBenchPlugin implements CompilerPlugin {
             title: typeof suite.config.title === 'string' ? suite.config.title.replace(/""/g, '"') : undefined,
             description: typeof suite.config.description === 'string' ? suite.config.description.replace(/""/g, '"') : undefined,
             category: typeof suite.config.category === 'string' ? suite.config.category : undefined,
+            question: typeof suite.config.question === 'string' ? suite.config.question.replace(/""/g, '"') : undefined,
+            featured: suite.config.featured === true ? true : undefined,
             article: this.getArticle(suite),
             runtime: 'brightscript',
             file: path.relative(cwd, suite.file.srcPath).replace(/\\/g, '/'),
@@ -823,6 +825,10 @@ interface Suite {
         description?: string;
         /** one of the keys in scripts/src/results/categories.ts */
         category?: string;
+        /** the developer question this suite answers, e.g. "What's the fastest way to check if a value is a number?" */
+        question?: string;
+        /** show this suite in the website's "quick answers" */
+        featured?: boolean;
     };
     file: BrsFile;
 }

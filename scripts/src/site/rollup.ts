@@ -384,7 +384,7 @@ export function publishSiteData(options: PublishOptions) {
     const suiteKeys = new Set([...definitions.keys(), ...rollups.flatMap(r => [...r.suites.keys()])]);
     const suiteIndex = [];
     //every suite's medians, for the dashboard's comparisons across Roku OS versions
-    const allGroups: Array<{ key: string; title: string; tests: Array<{ key: string; name: string }>; variants: Array<{ key: string; name: string }>; groups: SummaryGroup[] }> = [];
+    const allGroups: Array<{ key: string; title: string; tests: Array<{ key: string; name: string }>; variants: Array<{ key: string; name: string }>; groups: SummaryGroup[]; ranking?: Ranking }> = [];
     for (const key of suiteKeys) {
         const definition = definitions.get(key);
         const yearsWithData = rollups.filter(r => r.suites.has(key));
@@ -432,6 +432,7 @@ export function publishSiteData(options: PublishOptions) {
             key: key,
             name: suite?.name ?? key,
             title: title,
+            question: suite?.question,
             category: suite?.category,
             description: suite?.description,
             article: suite?.article,
@@ -452,15 +453,19 @@ export function publishSiteData(options: PublishOptions) {
             errors: errors.slice(-50)
         });
         const lastAt = Math.max(0, ...summaryGroups.map(g => g[11] as number));
+        const ranking = computeRanking(summaryGroups, tests, variants);
+        allGroups[allGroups.length - 1].ranking = ranking;
         suiteIndex.push({
             key: key,
             file: fileKey,
             name: suite?.name ?? key,
             title: title,
+            question: suite?.question,
+            featured: suite?.featured,
             category: suite?.category,
             description: suite?.description,
             hasArticle: !!suite?.article,
-            headline: computeHeadline(summaryGroups, tests, variants),
+            ranking: ranking,
             runtime: suite?.runtime ?? 'brightscript',
             retired: definition ? definition.retired : true,
             testCount: suite?.tests.length ?? 0,
@@ -476,8 +481,11 @@ export function publishSiteData(options: PublishOptions) {
     const modelList = [...models.values()].map(m => ({ ...m, firmwares: [...m.firmwares.values()].sort(compareFirmware) })).sort((a, b) => a.modelNumber.localeCompare(b.modelNumber));
     write('overview.json', {
         schemaVersion: SITE_DATA_SCHEMA_VERSION,
+        //per device, for the devices page
         speedIndex: computeSpeedIndex(rollups, currentYear, dailyYears),
-        osChanges: computeOsChanges(allGroups, modelList)
+        osChanges: computeOsChanges(allGroups, modelList),
+        //platform-wide, for the dashboard
+        platformOsChanges: computePlatformOsChanges(allGroups)
     });
 
     const allRuns = rollups.flatMap(r => r.runs);
@@ -501,32 +509,6 @@ export function publishSiteData(options: PublishOptions) {
     return { years, runCount: allRuns.length };
 }
 
-if (require.main === module) {
-    const [command] = process.argv.slice(2);
-    const argv = yargs(process.argv.slice(3))
-        .option('data-dir', { type: 'string', default: 'results', description: 'Folder with runs/ and catalog/ (a bsbench-results checkout, or your local ./results)' })
-        .option('out-dir', { type: 'string', default: 'docs/static/data', description: '(publish) where the website data goes' })
-        .option('closed-years', { type: 'boolean', description: '(cache) write caches for finished years that don\'t have one yet' })
-        .option('all', { type: 'boolean', description: '(cache) rebuild every finished year\'s cache from raw runs' })
-        .option('year', { type: 'number', description: '(cache) rebuild one year\'s cache' })
-        .argv as any;
-    const dataDir = path.resolve(argv['data-dir']);
-    if (command === 'cache') {
-        const store = new DataStore(dataDir).load();
-        const written = updateYearCaches(store, argv.year ?? (argv.all ? 'all' : 'missing'));
-        console.log(written.length ? `Wrote rollup cache for ${written.join(', ')}` : 'No rollup caches needed updating');
-    } else if (command === 'publish') {
-        publishSiteData({ dataDir: dataDir, outDir: path.resolve(argv['out-dir']) });
-    } else {
-        console.error('Usage: rollup.ts <cache|publish> [options]');
-        process.exit(1);
-    }
-}
-
-
-/**
- * `[test, variant, thread, runtime, model, firmware, median, p25, p75, count, medianCv, lastAtEpoch, units]`
- */
 /**
  * Compare full firmware strings like `16.1.4.1210` numerically, part by part
  */
@@ -542,41 +524,125 @@ function compareFirmwareFull(a: string, b: string) {
     return 0;
 }
 
+/**
+ * `[test, variant, thread, runtime, model, firmware, median, p25, p75, count, medianCv, lastAtEpoch, units]`
+ */
 type SummaryGroup = [string, string, string, string, string, string, number, number, number, number, number, number, string[]];
 
+function geomean(values: number[]) {
+    return values.length ? Math.exp(values.reduce((sum, v) => sum + Math.log(v), 0) / values.length) : 0;
+}
+
+export interface RankedTest {
+    test: string;
+    name: string;
+    /** time per op relative to the fastest test (1 = fastest), geometric mean across hardware models */
+    relative: number;
+    /** typical µs/op: geometric mean across models, each on its latest Roku OS */
+    us: number;
+    /** on how many of `modelCount` models this test was the fastest */
+    fastestOn: number;
+    /**
+     * How this test changed on the most recent Roku OS update, across the platform: geometric mean of (previous / latest)
+     * time per op over the models that have both. 1.2 means 20% faster. `consistent` is false when models disagree
+     */
+    osChange?: { change: number; models: number; consistent: boolean };
+}
+
+export interface Ranking {
+    thread: string;
+    variant: string;
+    modelCount: number;
+    tests: RankedTest[];
+}
+
+/** changes smaller than this are treated as noise */
+export const OS_CHANGE_THRESHOLD = 0.05;
+
 /**
- * The one-line finding shown on benchmark cards: on the hardware with the newest data, on its latest Roku OS, which test is
- * fastest and how much slower the slowest one is. Uses the main thread and the first variant
+ * The platform-wide answer to "which way is fastest": every approach in the suite, ranked across all hardware.
+ *
+ * App developers ship to every Roku device at once, so a single device's numbers aren't the answer. For each hardware model,
+ * on its latest Roku OS, every test is compared to the fastest test on that model; a test's `relative` is the geometric mean
+ * of that across models. Uses the main thread (or the suite's first thread) and the first variant.
  */
-export function computeHeadline(groups: SummaryGroup[], tests: Array<{ key: string; name: string }>, variants: Array<{ key: string }>) {
-    if (groups.length === 0) {
+export function computeRanking(groups: SummaryGroup[], tests: Array<{ key: string; name: string }>, variants: Array<{ key: string }>): Ranking | undefined {
+    const bs = groups.filter(g => g[3] === 'brightscript' && g[6] > 0);
+    if (bs.length === 0) {
         return undefined;
     }
-    const lastAtByModel = new Map<string, number>();
-    for (const g of groups) {
-        lastAtByModel.set(g[4], Math.max(lastAtByModel.get(g[4]) ?? 0, g[11]));
-    }
-    const model = [...lastAtByModel.entries()].sort((a, b) => b[1] - a[1])[0][0];
-    const modelGroups = groups.filter(g => g[4] === model && g[3] === 'brightscript');
-    const fw = [...new Set(modelGroups.map(g => g[5]))].sort(compareFirmwareFull).pop();
-    const atFw = modelGroups.filter(g => g[5] === fw);
-    const threads = [...new Set(atFw.map(g => g[2]))];
+    const threads = [...new Set(bs.map(g => g[2]))];
     const thread = threads.includes('main') ? 'main' : threads[0];
-    const variant = variants.map(v => v.key).find(v => atFw.some(g => g[1] === v)) ?? atFw[0]?.[1] ?? '';
-    const candidates = atFw.filter(g => g[2] === thread && g[1] === variant && g[6] > 0);
-    if (candidates.length === 0) {
-        return undefined;
+    const variant = variants.map(v => v.key).find(v => bs.some(g => g[1] === v && g[2] === thread)) ?? bs.find(g => g[2] === thread)[1];
+    const selected = bs.filter(g => g[2] === thread && g[1] === variant);
+    const models = [...new Set(selected.map(g => g[4]))].sort();
+
+    const perTest = new Map<string, { ratios: number[]; us: number[]; fastestOn: number; changes: number[] }>();
+    for (const model of models) {
+        const modelGroups = selected.filter(g => g[4] === model);
+        const firmwares = [...new Set(modelGroups.map(g => g[5]))].sort(compareFirmwareFull);
+        const latest = modelGroups.filter(g => g[5] === firmwares[firmwares.length - 1]);
+        const previous = firmwares.length > 1 ? modelGroups.filter(g => g[5] === firmwares[firmwares.length - 2]) : [];
+        const fastest = Math.min(...latest.map(g => g[6]));
+        for (const g of latest) {
+            const entry = perTest.get(g[0]) ?? { ratios: [], us: [], fastestOn: 0, changes: [] };
+            entry.ratios.push(g[6] / fastest);
+            entry.us.push(g[6]);
+            if (g[6] === fastest) {
+                entry.fastestOn++;
+            }
+            const before = previous.find(p => p[0] === g[0]);
+            if (before) {
+                entry.changes.push(before[6] / g[6]);
+            }
+            perTest.set(g[0], entry);
+        }
     }
-    const sorted = [...candidates].sort((a, b) => a[6] - b[6]);
-    const fastest = sorted[0];
-    const slowest = sorted[sorted.length - 1];
     const name = (key: string) => tests.find(t => t.key === key)?.name ?? key;
+    const ranked: RankedTest[] = [...perTest.entries()].map(([test, e]) => {
+        const change = geomean(e.changes);
+        return {
+            test,
+            name: name(test),
+            relative: round(geomean(e.ratios), 4),
+            us: round(geomean(e.us), 4),
+            fastestOn: e.fastestOn,
+            osChange: e.changes.length ? {
+                change: round(change, 4),
+                models: e.changes.length,
+                //every model moved the same way (or stayed flat)
+                consistent: e.changes.every(c => Math.abs(Math.log(c)) < Math.log(1 + OS_CHANGE_THRESHOLD) || Math.sign(Math.log(c)) === Math.sign(Math.log(change)))
+            } : undefined
+        };
+    });
+    //models can disagree on the winner, so re-normalize so the best overall is exactly 1
+    const best = Math.min(...ranked.map(t => t.relative));
+    for (const t of ranked) {
+        t.relative = round(t.relative / best, 4);
+    }
+    ranked.sort((a, b) => a.relative - b.relative);
+    return { thread, variant, modelCount: models.length, tests: ranked };
+}
+
+/**
+ * The tests that changed the most on the latest Roku OS update, platform-wide: same direction on every model that has
+ * before-and-after data, by more than `minChange`
+ */
+export function computePlatformOsChanges(suites: Array<{ key: string; title: string; ranking?: Ranking }>, minChange = OS_CHANGE_THRESHOLD, limit = 6) {
+    const changes = [];
+    for (const suite of suites) {
+        for (const t of suite.ranking?.tests ?? []) {
+            if (t.osChange?.consistent && Math.abs(Math.log(t.osChange.change)) >= Math.log(1 + minChange)) {
+                changes.push({ suite: suite.key, suiteTitle: suite.title, test: t.test, testName: t.name, change: t.osChange.change, models: t.osChange.models });
+            }
+        }
+    }
+    const comparedCount = suites.reduce((sum, s) => sum + (s.ranking?.tests.filter(t => t.osChange).length ?? 0), 0);
     return {
-        model, fw, thread, variant,
-        testCount: candidates.length,
-        fastest: { test: fastest[0], name: name(fastest[0]), us: fastest[6] },
-        slowest: { test: slowest[0], name: name(slowest[0]), us: slowest[6] },
-        ratio: round(slowest[6] / fastest[6], 4)
+        comparedCount,
+        changedCount: changes.length,
+        faster: changes.filter(c => c.change > 1).sort((a, b) => b.change - a.change).slice(0, limit),
+        slower: changes.filter(c => c.change < 1).sort((a, b) => a.change - b.change).slice(0, limit)
     };
 }
 
@@ -726,4 +792,27 @@ export function computeOsChanges(
         });
     }
     return result;
+}
+
+//last in the file, so every module-level constant above is initialized before the CLI runs
+if (require.main === module) {
+    const [command] = process.argv.slice(2);
+    const argv = yargs(process.argv.slice(3))
+        .option('data-dir', { type: 'string', default: 'results', description: 'Folder with runs/ and catalog/ (a bsbench-results checkout, or your local ./results)' })
+        .option('out-dir', { type: 'string', default: 'docs/static/data', description: '(publish) where the website data goes' })
+        .option('closed-years', { type: 'boolean', description: '(cache) write caches for finished years that don\'t have one yet' })
+        .option('all', { type: 'boolean', description: '(cache) rebuild every finished year\'s cache from raw runs' })
+        .option('year', { type: 'number', description: '(cache) rebuild one year\'s cache' })
+        .argv as any;
+    const dataDir = path.resolve(argv['data-dir']);
+    if (command === 'cache') {
+        const store = new DataStore(dataDir).load();
+        const written = updateYearCaches(store, argv.year ?? (argv.all ? 'all' : 'missing'));
+        console.log(written.length ? `Wrote rollup cache for ${written.join(', ')}` : 'No rollup caches needed updating');
+    } else if (command === 'publish') {
+        publishSiteData({ dataDir: dataDir, outDir: path.resolve(argv['out-dir']) });
+    } else {
+        console.error('Usage: rollup.ts <cache|publish> [options]');
+        process.exit(1);
+    }
 }

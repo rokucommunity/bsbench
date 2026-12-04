@@ -101,6 +101,85 @@ export function describeRatio(ratio) {
 }
 
 /**
+ * "fastest", "about the same", "45% slower", "3.2x slower" for a time ratio against the fastest approach
+ */
+export function describeSlower(relative) {
+    if (relative <= 1) {
+        return 'fastest';
+    }
+    if (relative < 1.05) {
+        return 'about the same';
+    }
+    if (relative < 2) {
+        return `${Math.round((relative - 1) * 100)}% slower`;
+    }
+    return `${relative >= 10 ? Math.round(relative) : relative.toFixed(1)}x slower`;
+}
+
+/** changes smaller than this are noise (matches OS_CHANGE_THRESHOLD in scripts/src/site/rollup.ts) */
+const OS_CHANGE_THRESHOLD = 0.05;
+
+/**
+ * A short note when an approach got clearly faster or slower on the latest Roku OS update, on every device that has data
+ */
+export function OsChangeNote({ osChange }) {
+    if (!osChange?.consistent || Math.abs(Math.log(osChange.change)) < Math.log(1 + OS_CHANGE_THRESHOLD)) {
+        return null;
+    }
+    const faster = osChange.change > 1;
+    return (
+        <span className={`ranking__os ${faster ? 'is-faster' : 'is-slower'}`} title={`Change on the latest Roku OS update, across ${osChange.models} device model${osChange.models === 1 ? '' : 's'}`}>
+            {faster ? '▲' : '▼'} {formatChange(osChange.change).replace(/^[+−]/, '')} {faster ? 'faster' : 'slower'} in latest Roku OS
+        </span>
+    );
+}
+
+/**
+ * Every approach in a suite, fastest first, platform-wide (see computeRanking in scripts/src/site/rollup.ts).
+ * Bar length is speed relative to the fastest
+ */
+export function RankingBars({ ranking, limit, showOsChanges = true }) {
+    if (!ranking?.tests.length) {
+        return <div className="results-muted results-small">Not run yet</div>;
+    }
+    const shown = limit ? ranking.tests.slice(0, limit) : ranking.tests;
+    const hidden = ranking.tests.length - shown.length;
+    return (
+        <div className="ranking">
+            {shown.map((t, i) => (
+                <div key={t.test} className={`ranking__row ${i === 0 ? 'ranking__row--winner' : ''}`}>
+                    <div className="ranking__label">
+                        <span className="ranking__name">{t.name}</span>
+                        {showOsChanges && <OsChangeNote osChange={t.osChange} />}
+                    </div>
+                    <div className="ranking__track">
+                        <div className="ranking__bar" style={{ width: `${Math.max(2, 100 / t.relative)}%` }} />
+                    </div>
+                    <div className="ranking__value">{i === 0 ? 'fastest' : describeSlower(t.relative)}</div>
+                </div>
+            ))}
+            {hidden > 0 && <div className="ranking__more results-muted results-small">+{hidden} more</div>}
+        </div>
+    );
+}
+
+/**
+ * "Fastest on all 5 Roku models" / "fastest on 3 of 5" — how much the devices agree on the winner
+ */
+export function rankingAgreement(ranking) {
+    const winner = ranking?.tests[0];
+    if (!winner || ranking.modelCount === 0) {
+        return '';
+    }
+    if (ranking.modelCount === 1) {
+        return 'measured on 1 Roku model';
+    }
+    return winner.fastestOn === ranking.modelCount
+        ? `fastest on all ${ranking.modelCount} Roku models`
+        : `fastest on ${winner.fastestOn} of ${ranking.modelCount} Roku models`;
+}
+
+/**
  * "+12%" / "−8%" for a speed change (1.12 = 12% faster)
  */
 export function formatChange(change) {
