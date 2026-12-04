@@ -151,7 +151,7 @@ export function OsChangeNote({ osChange }) {
  * Every approach in a suite, fastest first, platform-wide (see computeRanking in scripts/src/site/rollup.ts).
  * Bar length is speed relative to the fastest
  */
-export function RankingBars({ ranking, limit, showOsChanges = true, showSpeed = true, codeFor, onSelect, showCode = false }) {
+export function RankingBars({ ranking, limit, showOsChanges = true, showSpeed = true, speedAsValue = false, codeFor, onSelect, showCode = false }) {
     const [metric] = useMetricPreference();
     if (!ranking?.tests.length) {
         return <div className="results-muted results-small">Not run yet</div>;
@@ -198,11 +198,16 @@ export function RankingBars({ ranking, limit, showOsChanges = true, showSpeed = 
     const hidden = ranking.tests.length - shown.length;
     //typical speed (geometric mean across models) as one badge, in the metric picked in the navbar
     //(approaches in a case suite have no single speed: it depends on the case)
-    const stats = (t) => !showSpeed || !t.us ? null : (
+    const stats = (t) => !showSpeed || speedAsValue || !t.us ? null : (
         <div className="ranking__speed" title="Typical speed: geometric mean across Roku models, each on its latest Roku OS">
             <SpeedValue us={t.us} metric={metric} chip />
         </div>
     );
+    //with `speedAsValue`, the right-hand column is the speed itself instead of "4.7x slower" (falling back to that when
+    //there's no single speed)
+    const value = (t, relativeText) => speedAsValue && t.us
+        ? <SpeedValue us={t.us} metric={metric} />
+        : relativeText;
     return (
         <div className="ranking">
             {shown.map((t, i) => (
@@ -218,7 +223,7 @@ export function RankingBars({ ranking, limit, showOsChanges = true, showSpeed = 
                     <div className="ranking__track">
                         <div className="ranking__bar" style={{ width: `${Math.max(2, 100 / t.relative)}%` }} />
                     </div>
-                    <div className="ranking__value">{i === 0 ? 'fastest' : describeSlower(t.relative)}</div>
+                    <div className="ranking__value">{value(t, i === 0 ? 'fastest' : describeSlower(t.relative))}</div>
                     {popover(t)}
                 </div>
             ))}
@@ -233,7 +238,7 @@ export function RankingBars({ ranking, limit, showOsChanges = true, showSpeed = 
                     <div className="ranking__track">
                         <div className="ranking__bar" style={{ width: `${Math.min(100, Math.max(2, 100 / t.relative))}%` }} />
                     </div>
-                    <div className="ranking__value">{describeVsFastest(t.relative)}</div>
+                    <div className="ranking__value">{value(t, describeVsFastest(t.relative))}</div>
                     {popover(t)}
                 </div>
             ))}
