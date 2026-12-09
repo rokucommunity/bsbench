@@ -83,7 +83,7 @@ describe('Runner', () => {
         expect(runner.shouldRelaunch()).to.equal(false);
     });
 
-    describe('liveness check', () => {
+    describe('checking the app is still running', () => {
         function liveRunner(states: string[]) {
             const runner = createRunner();
             runner.sideloaded = true;
@@ -96,12 +96,12 @@ describe('Runner', () => {
         it('ends the attempt once the app has been gone for two checks in a row', async () => {
             const { runner, outcomes } = liveRunner(['gone', 'running', 'gone', 'gone']);
             runner.currentSuite = 'brightscript-object-creations';
-            await runner.checkLiveness();
+            await runner.checkAppIsRunning();
             //a running check in between resets the count
-            await runner.checkLiveness();
-            await runner.checkLiveness();
+            await runner.checkAppIsRunning();
+            await runner.checkAppIsRunning();
             expect(outcomes).to.eql([]);
-            await runner.checkLiveness();
+            await runner.checkAppIsRunning();
             expect(outcomes).to.eql(['idle']);
             expect(runner.stallReason).to.equal('the app exited or crashed');
         });
@@ -110,7 +110,7 @@ describe('Runner', () => {
             const { runner, outcomes } = liveRunner(['running', 'unreachable', 'unreachable', 'running']);
             runner.lastOutputAt = Date.now() - 4 * 60_000;
             for (let i = 0; i < 4; i++) {
-                await runner.checkLiveness();
+                await runner.checkAppIsRunning();
             }
             expect(outcomes).to.eql([]);
             expect(runner.lastQuietReport).to.equal(4);
@@ -119,8 +119,8 @@ describe('Runner', () => {
         it('does nothing before the app is installed', async () => {
             const { runner, outcomes } = liveRunner(['gone', 'gone']);
             runner.sideloaded = false;
-            await runner.checkLiveness();
-            await runner.checkLiveness();
+            await runner.checkAppIsRunning();
+            await runner.checkAppIsRunning();
             expect(outcomes).to.eql([]);
         });
     });

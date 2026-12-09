@@ -42,11 +42,11 @@ export interface RunnerOptions {
      */
     relaunchMinutes?: number;
     /**
-     * How often to ask the device (over ECP) whether the app is still running. If it's gone for two checks in a row,
+     * How often (in seconds) to ask the device (over ECP) whether the app is still running. If it's gone for two checks in a row,
      * the attempt ends right away (the suite it was in is skipped) instead of waiting out `idleTimeoutMinutes`.
      * 0 turns it off. Default 60
      */
-    livenessCheckSeconds?: number;
+    appCheckInterval?: number;
 }
 
 type AttemptOutcome = 'done' | 'idle' | 'timeout' | 'interrupted' | 'relaunch';
@@ -303,11 +303,11 @@ export class Runner {
     }
 
     /**
-     * "Is it still there?": run every `livenessCheckSeconds` while an attempt is running. Ends the attempt as soon as
+     * "Is it still there?": run every `appCheckInterval` seconds while an attempt is running. Ends the attempt as soon as
      * the app has been gone for two checks in a row (it exited or crashed), instead of waiting out the idle timeout,
      * and says what's going on whenever the device has been quiet for a while
      */
-    public async checkLiveness() {
+    public async checkAppIsRunning() {
         if (!this.sideloaded || !this.finishAttempt) {
             return;
         }
@@ -351,17 +351,17 @@ export class Runner {
         this.goneChecks = 0;
         this.lastQuietReport = 0;
         this.stallReason = undefined;
-        const livenessMs = (this.options.livenessCheckSeconds ?? 60) * 1000;
+        const appCheckMs = (this.options.appCheckInterval ?? 60) * 1000;
         let checking = false;
-        const livenessHandle = livenessMs > 0 ? setInterval(() => {
+        const appCheckHandle = appCheckMs > 0 ? setInterval(() => {
             //never stack up requests if the device is slow to answer
             if (!checking) {
                 checking = true;
-                void this.checkLiveness().finally(() => {
+                void this.checkAppIsRunning().finally(() => {
                     checking = false;
                 });
             }
-        }, livenessMs) : undefined;
+        }, appCheckMs) : undefined;
         const handle = setInterval(() => {
             const now = Date.now();
             //timers only run when the event loop is free. A late tick means the runner itself was stuck (e.g. writing
@@ -382,8 +382,8 @@ export class Runner {
         }, tickMs);
         return () => {
             clearInterval(handle);
-            if (livenessHandle) {
-                clearInterval(livenessHandle);
+            if (appCheckHandle) {
+                clearInterval(appCheckHandle);
             }
         };
     }
