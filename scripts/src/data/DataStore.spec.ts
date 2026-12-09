@@ -152,7 +152,7 @@ describe('DataStore', () => {
             writeRun(incomingDir, makeRun(catalog, '2026-01-11T00:00:00.000Z', [['s', 't']]));
 
             const summary = ingest({ dataDir, from: [incomingDir], policy: 'changed', heartbeatDays: 7, log: () => { } });
-            expect(summary.added.map(x => x.substring(13, 23))).to.eql(['2026-01-03', '2026-01-11']);
+            expect(summary.added.map(x => x.substring(5, 15))).to.eql(['2026/01/03', '2026/01/11']);
             expect(summary.skipped).to.have.length(1);
         });
     });

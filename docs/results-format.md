@@ -3,10 +3,10 @@
 Nightly results are stored in a separate repository, [rokucommunity/bsbench-results](https://github.com/rokucommunity/bsbench-results), so this repo stays small to clone. It's cold storage: files are added, never changed.
 
 ```
-runs/<yyyy>/<mm>/<yyyy-mm-dd>_<deviceKey>_<runId8>.json   one file per device per run (append-only)
-catalog/<hash>.json                                       benchmark names + source code, content-addressed
-aliases.json                                              optional hand-written renames
-rollups/<yyyy>/                                           rolled-up data for finished years (a cache, see below)
+runs/<yyyy>/<mm>/<dd>/<deviceKey>_<runId8>.json   one file per device per run (append-only)
+catalog/<hash>.json                              benchmark names + source code, content-addressed
+aliases.json                                     optional hand-written renames
+rollups/<yyyy>/                                  rolled-up data for finished years (a cache, see below)
 ```
 
 Everything runs from this repo: [`.github/workflows/nightly.yml`](https://github.com/rokucommunity/bsbench/blob/master/.github/workflows/nightly.yml) runs the suite on each device, commits the new run files to bsbench-results, and deploys this website.

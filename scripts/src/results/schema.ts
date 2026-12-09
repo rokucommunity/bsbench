@@ -340,10 +340,10 @@ export function samplesToUsPerOp(samples: Array<[number, number]>) {
 }
 
 /**
- * Build a run file name: `2026-12-03_4850x_1a2b3c4d.json`
+ * Build a run file path: `runs/2026/12/03/4850x_1a2b3c4d.json`. One folder per day, so a night's runs from every
+ * device sit together
  */
 export function getRunFilePath(run: Pick<RunFile, 'startedAt' | 'device' | 'runId'>) {
-    const date = run.startedAt.substring(0, 10);
-    const [year, month] = date.split('-');
-    return `runs/${year}/${month}/${date}_${toKey(run.device.key)}_${run.runId.substring(0, 8)}.json`;
+    const [year, month, day] = run.startedAt.substring(0, 10).split('-');
+    return `runs/${year}/${month}/${day}/${toKey(run.device.key)}_${run.runId.substring(0, 8)}.json`;
 }

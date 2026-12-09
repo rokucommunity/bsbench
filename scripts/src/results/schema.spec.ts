@@ -48,7 +48,7 @@ describe('schema', () => {
     });
 
     it('builds run file paths by date and device', () => {
-        expect(getRunFilePath({ startedAt: '2026-12-03T07:00:00.000Z', device: { key: '4850X', modelNumber: '4850X' }, runId: 'abcdef12-3456' })).to.equal('runs/2026/12/2026-12-03_4850x_abcdef12.json');
+        expect(getRunFilePath({ startedAt: '2026-12-03T07:00:00.000Z', device: { key: '4850X', modelNumber: '4850X' }, runId: 'abcdef12-3456' })).to.equal('runs/2026/12/03/4850x_abcdef12.json');
     });
 
     describe('backwards compatibility', () => {

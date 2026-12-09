@@ -54,8 +54,8 @@ Every run writes a results file into `./results`:
 
 ```
 results/
-    runs/2026/12/2026-12-03_4850x_1a2b3c4d.json   the raw samples, device model, Roku OS version and build, bsbench commit
-    catalog/<hash>.json                           the benchmark names and source code the run was built from
+    runs/2026/12/03/4850x_1a2b3c4d.json   the raw samples, device model, Roku OS version and build, bsbench commit
+    catalog/<hash>.json                   the benchmark names and source code the run was built from
 ```
 
 | Option | Default | What it does |

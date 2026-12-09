@@ -159,7 +159,7 @@ for (const device of devices) {
             errors: []
         };
         const date = run.startedAt.substring(0, 10);
-        const file = path.join(out, 'runs', date.substring(0, 4), date.substring(5, 7), `${date}_${device.key}_${runId.substring(0, 8)}${count}.json`);
+        const file = path.join(out, 'runs', date.substring(0, 4), date.substring(5, 7), date.substring(8, 10), `${device.key}_${runId.substring(0, 8)}${count}.json`);
         fs.mkdirSync(path.dirname(file), { recursive: true });
         fs.writeFileSync(file, JSON.stringify(run));
     }
