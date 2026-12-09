@@ -63,6 +63,7 @@ export class Runner {
         this.telnetMonitor.on('lines', (event) => {
             for (const line of event.lines) {
                 this.lastOutputAt = Date.now();
+                this.handleAppExitLine(line);
                 if (!this.handleEventLine(line)) {
                     //never blocks, even when a flood of device output outpaces the console (see output.ts)
                     writeOut(line.replace(/\r$/, '') + '\n');
@@ -289,6 +290,22 @@ export class Runner {
             this.finishAttempt?.('done');
         }
         return true;
+    }
+
+    /**
+     * The device prints `UI: Exiting '<title>', id 'dev', EXIT_<REASON>` when the sideloaded app exits or is killed.
+     * Ends the attempt right away instead of waiting for the app checks to notice
+     */
+    public handleAppExitLine(line: string) {
+        const match = /Exiting '[^']*', id 'dev', (EXIT_\w+)/.exec(line);
+        //before the sideload finishes, this is the previous app being closed
+        if (!match || !this.sideloaded || !this.finishAttempt) {
+            return;
+        }
+        const reason = match[1];
+        logger.error(`The app exited on the device (${reason})${this.currentSuite ? ` during ${this.currentSuite}` : ''}`);
+        this.stallReason = `the app exited (${reason})`;
+        this.finishAttempt('idle');
     }
 
     /**

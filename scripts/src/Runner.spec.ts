@@ -116,6 +116,22 @@ describe('Runner', () => {
             expect(runner.lastQuietReport).to.equal(4);
         });
 
+        it('ends the attempt as soon as the device says the app exited', () => {
+            const { runner, outcomes } = liveRunner([]);
+            runner.handleAppExitLine('12-09 19:18:31.490 app  [bs.ndk.appcore.dev] app core captured for channel \'bsbench\' (dev) v1.1.1');
+            expect(outcomes).to.eql([]);
+            runner.handleAppExitLine('12-09 19:18:31.490 app  [scrpt.ctx.run.exit] UI: Exiting \'bsbench\', id \'dev\', EXIT_SYSTEM_KILL, thrd 3759');
+            expect(outcomes).to.eql(['idle']);
+            expect(runner.stallReason).to.equal('the app exited (EXIT_SYSTEM_KILL)');
+        });
+
+        it('ignores the previous app exiting while the new one is being installed', () => {
+            const { runner, outcomes } = liveRunner([]);
+            runner.sideloaded = false;
+            runner.handleAppExitLine('UI: Exiting \'bsbench\', id \'dev\', EXIT_USER_NAV, thrd 3759');
+            expect(outcomes).to.eql([]);
+        });
+
         it('does nothing before the app is installed', async () => {
             const { runner, outcomes } = liveRunner(['gone', 'gone']);
             runner.sideloaded = false;
