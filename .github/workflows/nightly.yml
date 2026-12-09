@@ -9,14 +9,18 @@ name: nightly-benchmarks
 #    Each label must match exactly one self-hosted runner that exposes ROKU_HOST and ROKU_PASSWORD for its Roku.
 #    Several units may share a model. They all run, but only one run per model + Roku OS build per day is stored, so
 #    when Roku updates some units before others, both builds are kept.
-#  - Secret BSBENCH_RESULTS_DEPLOY_KEY: the private half of a deploy key with write access on bsbench-results
-#    (deploy keys never expire and can only touch that one repo).
+#  - Org secrets BOT_APP_ID / BOT_PRIVATE_KEY: the RokuCommunity bot (GitHub App). Its installation must include
+#    bsbench-results; each run gets a short-lived token for that one repo.
 #  - Settings > Pages > Source: "GitHub Actions"
 
 on:
   schedule:
     # 07:00 UTC = 2-3am US Eastern, when the shared device runners are idle
     - cron: '0 7 * * *'
+  # TEMPORARY, remove before merging: run a full test on one device (bronley-a4) on every push to this PR's branch,
+  # storing the result in bsbench-results. workflow_dispatch only works once this file is on master
+  push:
+    branches: [result-storage]
   workflow_dispatch:
     inputs:
       devices:
@@ -47,7 +51,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        device: ${{ fromJSON(inputs.devices || vars.BSBENCH_DEVICES || '["roku-latest"]') }}
+        # TEMPORARY: the push trigger above runs on bronley-a4 only
+        device: ${{ fromJSON(github.event_name == 'push' && '["bronley-a4"]' || inputs.devices || vars.BSBENCH_DEVICES || '["roku-latest"]') }}
     runs-on: [self-hosted, '${{ matrix.device }}', enabled]
     # the full suite takes roughly 3 hours per device
     timeout-minutes: 600
@@ -104,11 +109,6 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -116,12 +116,23 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
       - run: npm ci --ignore-scripts
 
+      # a short-lived token from the RokuCommunity bot (GitHub App), able to write to bsbench-results only
+      - name: Get a bsbench-results token
+        id: results-token
+        uses: actions/create-github-app-token@v3
+        with:
+          app-id: ${{ secrets.BOT_APP_ID }}
+          private-key: ${{ secrets.BOT_PRIVATE_KEY }}
+          owner: rokucommunity
+          repositories: bsbench-results
+          permission-contents: write
       - name: Check out bsbench-results (partial)
         uses: actions/checkout@v7
         with:
           repository: rokucommunity/bsbench-results
           path: results-repo
-          ssh-key: ${{ secrets.BSBENCH_RESULTS_DEPLOY_KEY }}
+          # kept in the checkout's git config, so the commit step below can push with it
+          token: ${{ steps.results-token.outputs.token }}
           # history without file contents; only the folders below are downloaded
           filter: blob:none
           sparse-checkout: |
@@ -150,13 +161,14 @@ jobs:
           pattern: results-*
           path: incoming
       - name: Ingest results
-        if: ${{ github.event_name == 'schedule' || inputs.store }}
+        # (push: TEMPORARY test trigger, see the top of this file)
+        if: ${{ github.event_name == 'schedule' || github.event_name == 'push' || inputs.store }}
         # every device runs, but only one run per hardware model + Roku OS build per day is stored (see ingest.ts)
         run: npm run data:ingest -- --data-dir results-repo --from incoming
       - name: Update rolled-up data for finished years
         run: npm run data:rollup -- --data-dir results-repo --cache-dir .rollup-cache ${{ steps.rebuild.outputs.all == 'true' && '--all' || '--closed-years' }}
       - name: Commit to bsbench-results
-        if: ${{ github.event_name == 'schedule' || inputs.store }}
+        if: ${{ github.event_name == 'schedule' || github.event_name == 'push' || inputs.store }}
         working-directory: results-repo
         run: |
           git config user.name "github-actions[bot]"
@@ -176,5 +188,18 @@ jobs:
       - uses: actions/upload-pages-artifact@v5
         with:
           path: docs/build
+
+  deploy:
+    needs: publish
+    # only master publishes the website; a run from another branch stops after building it
+    if: ${{ !cancelled() && needs.publish.result == 'success' && github.ref == 'refs/heads/master' }}
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
       - id: deploy
         uses: actions/deploy-pages@v5

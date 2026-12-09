@@ -57,7 +57,7 @@ Runs on the Roku device:
 - `scripts/src/data/` — `DataStore` (loads a results dir, applies aliases) and `ingest.ts` (merges CI artifacts into a bsbench-results checkout).
 - `scripts/src/site/rollup.ts` — rolls raw runs up into per-year caches (`rollups/<year>/` in bsbench-results) and the small files the website reads (`docs/static/data/`, never committed).
 - `docs/` is the Docusaurus website (docs pages + `src/pages/results/` React results pages, Chart.js). It has its own `package.json`. Use `Array.from()` instead of spreading a `Set`/`Map` there: the site's Babel output turns `[...set]` into `[].concat(set)`.
-- Raw results live in the separate rokucommunity/bsbench-results repo (cold storage); `nightly.yml` pushes to it with a deploy key.
+- Raw results live in the separate rokucommunity/bsbench-results repo (cold storage); `nightly.yml` pushes to it with a short-lived token from the RokuCommunity bot (GitHub App).
 - Suite/test keys are the identity of stored history. When renaming, add `aliases`. See `docs/results-format.md`.
 - New suites need `title`, `category` (see `scripts/src/results/categories.ts`) and `description` in `@suite({...})`. An optional markdown write-up goes in the comment block directly above `@suite`. See `docs/writing-benchmarks.md`.
 
