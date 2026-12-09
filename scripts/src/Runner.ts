@@ -4,6 +4,7 @@ import * as path from 'path';
 import { execSync } from 'child_process';
 import { TelnetMonitor } from './TelnetMonitor';
 import { logger } from './logging';
+import { writeOut } from './output';
 import { rokuDeploy } from 'roku-deploy';
 import { ProgramBuilder, standardizePath as s } from 'brighterscript';
 import type { BsBenchOptions } from './Plugin';
@@ -63,7 +64,8 @@ export class Runner {
             for (const line of event.lines) {
                 this.lastOutputAt = Date.now();
                 if (!this.handleEventLine(line)) {
-                    process.stdout.write(line.replace(/\r$/, '') + '\n');
+                    //never blocks, even when a flood of device output outpaces the console (see output.ts)
+                    writeOut(line.replace(/\r$/, '') + '\n');
                 }
             }
         });

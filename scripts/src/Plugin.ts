@@ -125,6 +125,27 @@ class BsBenchPlugin implements CompilerPlugin {
                 }
             }
             for (const test of tests) {
+                if (test.threads) {
+                    const unknown = test.threads.filter(t => !['main', 'render', 'task'].includes(t));
+                    const outsideSuite = test.threads.filter(t => !unknown.includes(t) && !suite.config.supportedThreads.includes(t));
+                    if (unknown.length > 0 || test.threads.length === 0) {
+                        event.program.diagnostics.register({
+                            location: test.annotation.location,
+                            severity: DiagnosticSeverity.Error,
+                            code: 'bsbench-unknown-thread',
+                            message: `Test "${test.name}" has threads ${JSON.stringify(test.threads)}. Use one or more of "main", "render" and "task"`
+                        });
+                    } else if (outsideSuite.length > 0) {
+                        event.program.diagnostics.register({
+                            location: test.annotation.location,
+                            severity: DiagnosticSeverity.Warning,
+                            code: 'bsbench-thread-outside-suite',
+                            message: `Test "${test.name}" lists ${outsideSuite.map(t => `"${t}"`).join(', ')}, but suite "${suite.name}" doesn't run there (supportedThreads: ${JSON.stringify(suite.config.supportedThreads)}), so it won't run there either`
+                        });
+                    }
+                }
+            }
+            for (const test of tests) {
                 const userParams = test.functionStatement.func.parameters.filter(p => !!p.location?.uri);
                 if (userParams.length > 0) {
                     event.program.diagnostics.register({
@@ -294,6 +315,7 @@ class BsBenchPlugin implements CompilerPlugin {
                     case: test.case,
                     approach: test.approach,
                     snippet: test.snippet,
+                    threads: test.threads ? suite.config.supportedThreads.filter(t => test.threads.includes(t)) : undefined,
                     code: code,
                     codeHash: hash([
                         normalizeCode(setupCode),
@@ -481,6 +503,7 @@ class BsBenchPlugin implements CompilerPlugin {
                                 name: ${this.toBrsString(test.name)}
                                 key: "${test.key}"
                                 suiteKey: "${suite.key}"
+                                ${test.threads ? `threads: [${test.threads.map(t => `"${t}"`).join(', ')}]` : ''}
                                 func: ${test.functionName}
                             }`).join(', ')}
                         ]
@@ -703,6 +726,10 @@ class BsBenchPlugin implements CompilerPlugin {
                     snippet: typeof config.snippet === 'string' ? config.snippet.replace(/""/g, '"') : undefined,
                     case: typeof config.case === 'string' ? config.case.replace(/""/g, '"') : undefined,
                     approach: typeof config.approach === 'string' ? config.approach.replace(/""/g, '"') : undefined,
+                    //@test({ threads: ["main", "task"] }): only run this test on these threads (within the suite's own)
+                    threads: Array.isArray(config.threads)
+                        ? (config.threads as unknown[]).filter((t): t is string => typeof t === 'string').map(t => t.toLowerCase())
+                        : undefined,
                     functionName: func.getName(ParseMode.BrightScript)
                 }
             })

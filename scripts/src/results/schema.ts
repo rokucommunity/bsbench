@@ -192,6 +192,11 @@ export interface CatalogTest {
      * meaningful line of the test body
      */
     snippet?: string;
+    /**
+     * From `@test({ threads: [...] })`: the threads this test runs on, when it's limited to fewer than its suite's
+     * (e.g. objects that can't be created on the render thread). Absent means every thread the suite runs on
+     */
+    threads?: string[];
     code: string;
     /**
      * Hash of everything that affects what is timed (setup + code + teardown + component config).

@@ -4,6 +4,7 @@ import * as prompts from 'prompts';
 import * as fs from 'fs';
 import * as path from 'path';
 import { Runner } from './Runner';
+import { flushOutput } from './output';
 
 let argv = yargs
     .usage('$0', 'bsbench, a benchmarking tool for Roku\'s BrightScript language')
@@ -81,6 +82,8 @@ async function main() {
         process.exitCode = 1;
     } finally {
         runner.dispose();
+        //output is written asynchronously (see output.ts), so let it all reach the console before exiting
+        await flushOutput();
         //the telnet socket and promise timers can keep node alive
         setTimeout(() => process.exit(), 100);
     }

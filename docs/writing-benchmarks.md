@@ -99,7 +99,7 @@ A test that's only there for reference, like doing the work inline to show what 
 
 | Option | Example | What it does |
 |---|---|---|
-| `supportedThreads` | `["main", "render"]` | Threads to run on. Default: `main`, `render` and `task` |
+| `supportedThreads` | `["main", "render"]` | Threads to run on. Default: `main`, `render` and `task`. A single test can narrow this further with `@test({ name: "...", threads: ["main", "task"] })`, for things that only work on some threads (many `ro*` objects can't be created on the render thread) |
 | `componentExtends` + `depth` | `"Group"`, `4` | Run the suite inside a generated chain of components that many levels deep (for `m.top` and inheritance costs) |
 | `key`, `aliases` | see below | Keep results history across renames |
 

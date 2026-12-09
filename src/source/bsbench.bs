@@ -165,6 +165,10 @@ namespace bsbench
 
     function runSuiteThreadVariant(suite, thread, variant)
         return bsbench.promiseForEach(suite.tests, function(test, ctx) as object
+            '@test({ threads: [...] }) limits a test to some of its suite's threads
+            if not bsbench.testRunsOn(test, ctx.thread)
+                return promises.resolve(invalid)
+            end if
             if ctx.thread = "render"
                 suiteNode = bsbench.getSuiteNode(ctx.suite)
                 return suiteNode@.runRenderThreadTest(ctx.suite.name, test.name, ctx.thread, ctx.variant)
@@ -763,6 +767,20 @@ namespace bsbench
         bsbench.reportEvent("error", data)
     end sub
 
+    ' True when the test has no thread list of its own (it runs everywhere its suite does), or the list includes this thread
+    function testRunsOn(test as object, thread as string) as boolean
+        threads = test["threads"]
+        if type(threads) <> "roArray"
+            return true
+        end if
+        for each t in threads
+            if t = thread
+                return true
+            end if
+        end for
+        return false
+    end function
+
     function getVariantKey(variant as dynamic) as string
         if type(variant) = "roAssociativeArray" and promises.internal.isNonEmptyString(variant.__key)
             return variant.__key
@@ -818,6 +836,8 @@ interface BenchmarkTest
     key as string
     ' Key of the suite this test belongs to
     suiteKey as string
+    ' From @test({ threads: [...] }). Absent means every thread the suite runs on
+    threads as string[]
     func as function
 end interface
 
