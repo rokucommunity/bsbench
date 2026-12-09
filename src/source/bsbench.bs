@@ -165,6 +165,7 @@ namespace bsbench
 
     function runSuiteThreadVariant(suite, thread, variant)
         return bsbench.promiseForEach(suite.tests, function(test, ctx) as object
+            bsbench.keepAwake()
             '@test({ threads: [...] }) limits a test to some of its suite's threads
             if not bsbench.testRunsOn(test, ctx.thread)
                 return promises.resolve(invalid)
@@ -180,6 +181,20 @@ namespace bsbench
             end if
         end function, { suite: suite, thread: thread, variant: variant })
     end function
+
+    'Nobody touches the remote during a run, so the screensaver starts after a few minutes, and when it does the
+    'device kills or freezes the app. Tell the device someone is still here, at most every 30 seconds.
+    'Runs on the main thread, between tests (roAppManager doesn't exist on the render thread)
+    sub keepAwake()
+        if m.keepAwakeTimer = invalid
+            m.keepAwakeTimer = createObject("roTimespan")
+            m.appManager = createObject("roAppManager")
+        else if m.keepAwakeTimer.totalSeconds() < 30
+            return
+        end if
+        m.appManager.updateLastKeyPressTime()
+        m.keepAwakeTimer.mark()
+    end sub
 
     function runTest(test as BenchmarkTest, variant as roAssociativeArray, thread as string, suiteName as string) as object
         'append the variant's __name (e.g. " (value: 1&)") so results from different
@@ -198,7 +213,10 @@ namespace bsbench
             estimatedUsPerOp# = 500000.0# / iterationsForDuration
             metricColWidth = bsbench.formatMetric(estimatedUsPerOp#).len() + 1
             return promises.onThen(bsbench.promiseForEach(sampleIndexes, function(i, ctx) as object
-                sample = ctx.test.func(ctx.iterationsForDuration, ctx.variant)
+                'call it as a plain function, the same way calibrate does. Calling ctx.test.func(...) makes `m` the
+                'test's AA, so any test that reads m (m.global, m.aa) fails or measures the wrong thing
+                testFunc = ctx.test.func
+                sample = testFunc(ctx.iterationsForDuration, ctx.variant)
                 if sample = invalid
                     print `    ERROR: test "${ctx.displayName}" returned invalid`
                     'an invalid sample is a bug in the test, so record it rather than silently dropping it
@@ -504,30 +522,33 @@ namespace bsbench
         'collect thread labels in order (use suite's allowedThreads to preserve order even if results are empty)
         threads = suite.allowedThreads
 
-        'use the first non-empty thread's results to get test order
+        'every test, in the order first seen. A test limited to some threads (@test({ threads })) has no
+        'result on the others, so it may be missing from any thread's results, including the first
         testNames = [] as string[]
+        'testName -> { thread: µs/op }
+        byThread = {} as object
         for each threadResults in allThreadResults
-            if threadResults.count() > 0
-                for each r in threadResults
+            for each r in threadResults
+                if byThread[r.testName] = invalid
                     testNames.push(r.testName)
-                end for
-                exit for
-            end if
+                    byThread[r.testName] = {}
+                end if
+                byThread[r.testName][r.threadTarget] = r.microsecondsPerOp
+            end for
         end for
         if testNames.count() = 0 then return
 
-        'build a lookup: testName -> array of µs/op values (one per thread)
+        'testName -> the µs/op values it has, for averages and column widths
         usMap = {} as object
         for each testName in testNames
-            usMap[testName] = []
-        end for
-        for i = 0 to allThreadResults.count() - 1
-            for each r in allThreadResults[i]
-                usMap[r.testName].push(r.microsecondsPerOp)
+            values = []
+            for each thread in threads
+                if byThread[testName][thread] <> invalid then values.push(byThread[testName][thread])
             end for
+            usMap[testName] = values
         end for
 
-        'compute each test's average µs/op across threads, then a single
+        'compute each test's average µs/op across the threads it ran on, then a single
         'avg speed label per test (avg-vs-avg, not per-thread)
         threadCount = threads.count()
         testAvgs = {} as object
@@ -588,9 +609,14 @@ namespace bsbench
         for i = 0 to testNames.count() - 1
             testName = testNames[i]
             row = bsbench.padRight(testName + ":", nameColWidth, " ")
-            for threadIdx = 0 to threadCount - 1
-                us = usMap[testName][threadIdx]
-                row += bsbench.padRight(bsbench.formatMetric(us, useMicrosecondsOverride), colWidth, " ")
+            for each thread in threads
+                us = byThread[testName][thread]
+                if us = invalid
+                    'the test doesn't run on this thread
+                    row += bsbench.padRight("-", colWidth, " ")
+                else
+                    row += bsbench.padRight(bsbench.formatMetric(us, useMicrosecondsOverride), colWidth, " ")
+                end if
             end for
             row += bsbench.padRight(avgLabels[testName], avgColWidth, " ")
             print "  " + row

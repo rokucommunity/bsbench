@@ -70,6 +70,17 @@ describe('Runner', () => {
         expect(runner.getRemainingSuites()).to.eql(['c']);
     });
 
+    it('finishes once every planned suite is done, even if the device\'s done line never arrives', () => {
+        const runner = createRunner();
+        const outcomes: string[] = [];
+        runner.finishAttempt = (x: string) => outcomes.push(x);
+        event(runner, 'start', { suites: ['a', 'b'] });
+        event(runner, 'suiteDone', { suite: 'a' });
+        expect(outcomes).to.eql([]);
+        event(runner, 'suiteDone', { suite: 'b' });
+        expect(outcomes).to.eql(['done']);
+    });
+
     it('does not relaunch after the last suite, or when turned off', () => {
         const runner = new Runner({ host: '127.0.0.1', password: 'x', noSave: true, relaunchMinutes: 0 }) as any;
         runner.attemptRunId = 'attempt-1';

@@ -280,7 +280,11 @@ export class Runner {
         } else if (eventName === 'suiteDone') {
             this.doneSuites.add(data.suite);
             this.currentSuite = undefined;
-            if (this.shouldRelaunch()) {
+            if (this.plannedSuites && this.getRemainingSuites().length === 0) {
+                //that was the last suite. Don't wait for the `done` line: the debug console drops lines when it's
+                //busy, and without it we'd sit out the idle timeout and then call a finished run a hang
+                this.finishAttempt?.('done');
+            } else if (this.shouldRelaunch()) {
                 //ignore anything the old app prints from here on (it has already started the next suite, which the
                 //next attempt runs again from the start)
                 this.attemptRunId = undefined;
@@ -311,11 +315,14 @@ export class Runner {
     /**
      * Ask the device (ECP) which app is in the foreground. The sideloaded app's id is `dev`
      */
-    public async queryAppState(): Promise<'running' | 'gone' | 'unreachable'> {
+    public async queryAppState(): Promise<'running' | 'screensaver' | 'gone' | 'unreachable'> {
         try {
             const response = await fetch(`http://${this.options.host}:8060/query/active-app`, { signal: AbortSignal.timeout(5_000) });
             const xml = await response.text();
-            return /<app\b[^>]*\bid="dev"/.test(xml) ? 'running' : 'gone';
+            if (!/<app\b[^>]*\bid="dev"/.test(xml)) {
+                return 'gone';
+            }
+            return /<screensaver\b/.test(xml) ? 'screensaver' : 'running';
         } catch {
             return 'unreachable';
         }
@@ -343,18 +350,25 @@ export class Runner {
             return;
         }
         this.goneChecks = 0;
+        //the app keeps the screensaver away (bsbench.keepAwake). If it starts anyway, the app gets frozen or killed
+        if (state === 'screensaver' && !this.screensaverReported) {
+            this.screensaverReported = true;
+            logger.warn(`The screensaver is on${during}. The device may freeze or kill the app`);
+        }
         //every couple of quiet minutes, say so, so a long silence in the log is never a mystery
         if (quietMinutes >= 2 && quietMinutes !== this.lastQuietReport && quietMinutes % 2 === 0) {
             this.lastQuietReport = quietMinutes;
-            logger.warn(state === 'running'
-                ? `No output from the device for ${quietMinutes} minutes${during}, but the app is still running`
-                : `No output from the device for ${quietMinutes} minutes${during}, and it isn't answering ECP requests`);
+            logger.warn(state === 'unreachable'
+                ? `No output from the device for ${quietMinutes} minutes${during}, and it isn't answering ECP requests`
+                : `No output from the device for ${quietMinutes} minutes${during}, but the app is still running${state === 'screensaver' ? ' (behind the screensaver)' : ''}`);
         }
     }
 
     private goneChecks = 0;
 
     private lastQuietReport = 0;
+
+    private screensaverReported = false;
 
     /** set once the current attempt's app is installed and launched */
     private sideloaded = false;
@@ -369,6 +383,7 @@ export class Runner {
         let lastTick = Date.now();
         this.goneChecks = 0;
         this.lastQuietReport = 0;
+        this.screensaverReported = false;
         this.stallReason = undefined;
         const appCheckMs = (this.options.appCheckInterval ?? 60) * 1000;
         let checking = false;
