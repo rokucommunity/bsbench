@@ -52,7 +52,8 @@ namespace BrightScriptObjectCreations
 
     @test("roAudioResource")
     sub _()
-        result = createObject("roAudioResource", "pkg:/beep1.wav")
+        'a built-in system sound. The app has no audio files, and a missing file fails with "Invalid audio resource"
+        result = createObject("roAudioResource", "select")
     end sub
 
     @test("roBitmap")
@@ -135,10 +136,12 @@ namespace BrightScriptObjectCreations
         result = createObject("roFloat")
     end sub
 
-    @test("roFont")
-    sub _()
-        result = createObject("roFont")
-    end sub
+    'Not valid: roFont can't be made with CreateObject ("invalid number of parameters" on every thread, Roku OS 16.1.4).
+    'Fonts come from roFontRegistry.GetFont() instead
+    '@test("roFont")
+    'sub _()
+    '    result = createObject("roFont")
+    'end sub
 
     @test("roFontRegistry")
     sub _()
@@ -215,6 +218,12 @@ namespace BrightScriptObjectCreations
         result = createObject("roPath", "pkg:/source/appMain.brs")
     end sub
 
+    'Not valid: roProgramGuide no longer exists ("unknown classname" on Roku OS 16)
+    '@test("roProgramGuide")
+    'sub _()
+    '    result = createObject("roProgramGuide")
+    'end sub
+
     @test("roRegex")
     sub _()
         result = createObject("roRegex", "a", "i")
@@ -222,7 +231,8 @@ namespace BrightScriptObjectCreations
 
     @test("roRegion")
     sub _()
-        result = createObject("roRegion", bitmap, 1, 1, 1, 1)
+        'the setup bitmap is 1x1, so the only valid region starts at 0,0 (1,1,1,1 is out of bounds and returns invalid)
+        result = createObject("roRegion", bitmap, 0, 0, 1, 1)
     end sub
 
     @test("roRegistry")
@@ -260,10 +270,12 @@ namespace BrightScriptObjectCreations
         result = createObject("roSocketAddress")
     end sub
 
-    @test("roSprite")
-    sub _()
-        result = createObject("roSprite")
-    end sub
+    'Not valid: roSprite no longer exists ("unknown classname" on every thread, Roku OS 16.1.4). Sprites are made
+    'with roCompositor.NewSprite()
+    '@test("roSprite")
+    'sub _()
+    '    result = createObject("roSprite")
+    'end sub
 
     @test("roStreamSocket")
     sub _()
