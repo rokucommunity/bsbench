@@ -215,11 +215,6 @@ namespace BrightScriptObjectCreations
         result = createObject("roPath", "pkg:/source/appMain.brs")
     end sub
 
-    @test("roProgramGuide")
-    sub _()
-        result = createObject("roProgramGuide")
-    end sub
-
     @test("roRegex")
     sub _()
         result = createObject("roRegex", "a", "i")
