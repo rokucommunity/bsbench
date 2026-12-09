@@ -1,29 +1,30 @@
 #!/usr/bin/env bash
 # Widen a sparse checkout of bsbench-results to just what a build needs, so builds stay fast as years of raw data pile up:
-#   - catalog/, rollups/ and aliases.json (small; the checkout already includes them)
+#   - catalog/ and aliases.json (small; the checkout already includes them)
 #   - raw runs for the current year
-#   - raw runs for any finished year that has no rollup cache yet (e.g. right after New Year), so it can be cached
+#   - raw runs for any finished year with no rollup cache (right after New Year, or after the Actions cache was lost or
+#     the rollup format changed), so it can be cached
 #   - with --all: every year (for the monthly full rebuild of the caches)
 #
-# usage: scripts/ci/sparse-results.sh <results-checkout-dir> [--all]
+# usage: scripts/ci/sparse-results.sh <results-checkout-dir> <rollup-cache-dir> [--all]
 set -euo pipefail
 dir="$1"
-mode="${2:-}"
-cd "$dir"
+cache_dir="$(cd "$(dirname "$2")" && pwd)/$(basename "$2")"
+mode="${3:-}"
 
 if [ "$mode" = "--all" ]; then
-    git sparse-checkout disable
+    git -C "$dir" sparse-checkout disable
     echo "Checked out every year of raw runs"
     exit 0
 fi
 
-year="$(date -u +%Y)"
-paths=("runs/$year")
-# finished years in the repo (read from git, not the working tree, since they aren't checked out)
-for y in $(git ls-tree -d --name-only HEAD runs/ 2>/dev/null | sed 's#runs/##'); do
-    if [ "$y" -lt "$year" ] && ! git cat-file -e "HEAD:rollups/$y/runs.json" 2>/dev/null; then
-        paths+=("runs/$y")
-    fi
+# years in the repo, read from git rather than the working tree, since they aren't checked out
+stored_years="$(git -C "$dir" ls-tree -d --name-only HEAD runs/ 2>/dev/null | sed 's#runs/##' | tr '\n' ' ')"
+# the rollup code knows which caches are valid for its format version
+needed="$(npx ts-node scripts/src/site/rollup.ts years-needed --cache-dir "$cache_dir" $stored_years)"
+paths=()
+for y in $needed; do
+    paths+=("runs/$y")
 done
-git sparse-checkout add "${paths[@]}"
+git -C "$dir" sparse-checkout add "${paths[@]}"
 echo "Checked out raw runs for: ${paths[*]}"

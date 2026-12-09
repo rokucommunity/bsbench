@@ -9,7 +9,7 @@ import Link from '@docusaurus/Link';
 import useDocusaurusContext from '@docusaurus/useDocusaurusContext';
 import {
     useIndex, useData, useQuery, useMetricPreference, median, toMetric, metricLabel, formatNumber, formatDate, compareFirmware,
-    firmwareLabel, modelLabel, color, UNIT_DASHES, orderThreads
+    firmwareLabel, modelLabel, color, BUILD_DASHES, orderThreads
 } from '../../components/results/data';
 import { ResultsLayout, Panel, Select, Segmented, Badge, DataState, HighlightedCode, InlineMarkdown, describeRatio, RankingBars, rankingAgreement, describeVsFastest, formatChange, describeSlower, SpeedValue, CodeEyeToggle } from '../../components/results/ui';
 import ChartCanvas from '../../components/results/ChartCanvas';
@@ -514,7 +514,8 @@ function TrendPanel({ summary, file, model, modelUnits, chartTests, runtimes, ch
                 if (s.model !== model || s.variant !== chartVariant || s.thread !== thread) {
                     continue;
                 }
-                const id = [s.test, s.runtime, s.unit].join('|');
+                //one line per Roku OS build: units of the model are merged, so it doesn't matter which one ran each night
+                const id = [s.test, s.runtime, s.firmware].join('|');
                 const entry = merged.get(id) ?? { ...s, points: [], resolution: new Set() };
                 entry.resolution.add(trend.resolution);
                 for (const p of s.points) {
@@ -525,23 +526,24 @@ function TrendPanel({ summary, file, model, modelUnits, chartTests, runtimes, ch
                 merged.set(id, entry);
             }
         }
+        //the Roku OS builds with points in range, oldest first
+        const builds = Array.from(new Set(Array.from(merged.values()).filter(s => s.points.length).map(s => s.firmware))).sort(compareFirmware);
         const datasets = [];
         chartTests.forEach((test, testIndex) => {
             runtimes.forEach((runtime, runtimeIndex) => {
-                modelUnits.forEach((unit, unitIndex) => {
-                    const s = merged.get([test.key, runtime, unit].join('|'));
+                builds.forEach((build, buildIndex) => {
+                    const s = merged.get([test.key, runtime, build].join('|'));
                     if (!s?.points.length) {
                         return;
                     }
                     s.points.sort((a, b) => a.at - b.at);
-                    const label = (runtimes.length > 1 ? `${test.name} (${runtime})` : test.name) + (modelUnits.length > 1 ? ` · ${unit}` : '');
+                    const label = (runtimes.length > 1 ? `${test.name} (${runtime})` : test.name) + (builds.length > 1 ? ` · OS ${firmwareLabel(build)}` : '');
                     const codeChanged = (p, j) => j > 0 && p.codeHash && s.points[j - 1].codeHash && p.codeHash !== s.points[j - 1].codeHash;
                     datasets.push({
                         label,
-                        unit,
                         borderColor: color(testIndex * runtimes.length + runtimeIndex),
                         backgroundColor: color(testIndex * runtimes.length + runtimeIndex),
-                        borderDash: UNIT_DASHES[unitIndex % UNIT_DASHES.length],
+                        borderDash: BUILD_DASHES[buildIndex % BUILD_DASHES.length],
                         borderWidth: 2,
                         tension: 0.2,
                         data: s.points.map(p => ({ x: p.at, y: toMetric(p.us, metric), point: p })),
@@ -551,16 +553,14 @@ function TrendPanel({ summary, file, model, modelUnits, chartTests, runtimes, ch
                 });
             });
         });
-        //a dashed line wherever a unit's Roku OS changes
+        //a dashed line where each newer Roku OS build first shows up
         const markers = [];
-        for (const unit of modelUnits) {
-            const unitPoints = Array.from(merged.values()).filter(s => s.unit === unit).flatMap(s => s.points).sort((a, b) => a.at - b.at);
-            for (let i = 1; i < unitPoints.length; i++) {
-                if (unitPoints[i].fw !== unitPoints[i - 1].fw && !markers.some(m => m.unit === unit && m.fw === unitPoints[i].fw)) {
-                    markers.push({ unit, fw: unitPoints[i].fw, x: unitPoints[i].at, label: `${modelUnits.length > 1 ? `${unit}: ` : ''}OS ${unitPoints[i].fw}` });
-                }
+        builds.slice(1).forEach(build => {
+            const first = Math.min(...Array.from(merged.values()).filter(s => s.firmware === build).flatMap(s => s.points.map(p => p.at)));
+            if (isFinite(first)) {
+                markers.push({ fw: build, x: first, label: `OS ${build}` });
             }
-        }
+        });
         return {
             type: 'line',
             data: { datasets },
@@ -583,12 +583,12 @@ function TrendPanel({ summary, file, model, modelUnits, chartTests, runtimes, ch
             }
         };
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [trendState.data, model, chartVariant, thread, metric, yAxis.type, range.value, modelUnits.join('|')]);
+    }, [trendState.data, model, chartVariant, thread, metric, yAxis.type, range.value]);
 
     const weekly = trendState.data?.some(t => t.resolution === 'weekly');
     return (
         <Panel title={`Over time · ${thread} thread${chartVariant ? ` · ${variantName(chartVariant)}` : ''}`}
-            note={`${modelLabel(index, model)}${modelUnits.length > 1 ? ` · ${modelUnits.length} units, one line style each` : ''} · dashed lines mark Roku OS changes · ▲ marks a change to the benchmark code${weekly ? ' · older years shown as weekly medians' : ''}`}>
+            note={`${modelLabel(index, model)}${modelUnits.length > 1 ? ` · ${modelUnits.length} units merged` : ''} · one line style per Roku OS build · dashed lines mark a new build · ▲ marks a change to the benchmark code${weekly ? ' · older years shown as weekly medians' : ''}`}>
             <div className="results-controls results-controls--tight">
                 <Segmented label="Range" value={range.value} onChange={value => setQuery({ range: value === '90d' ? '' : value })} options={RANGES.map(r => ({ value: r.value, label: r.label }))} />
             </div>

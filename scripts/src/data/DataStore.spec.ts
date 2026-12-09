@@ -155,5 +155,46 @@ describe('DataStore', () => {
             expect(summary.added.map(x => x.substring(5, 15))).to.eql(['2026/01/03', '2026/01/11']);
             expect(summary.skipped).to.have.length(1);
         });
+
+        it('keeps one run per model, Roku OS build and day: complete first, then the first to finish', () => {
+            const catalog = makeCatalog([{ key: 's', tests: [{ key: 't' }] }]);
+            write(dataDir, `catalog/${catalog.hash}.json`, catalog);
+            const night = '2026-03-01T07:00:00.000Z';
+            const ultra = (unit: string, finishedAt: string, overrides: Partial<RunFile> = {}) => makeRun(catalog, night, [['s', 't']], {
+                device: { key: unit, modelNumber: '4850X' }, finishedAt: finishedAt, ...overrides
+            });
+            //four Ultras on the same build: a4 finished first but only partly, so a6 (complete) is kept
+            writeRun(incomingDir, ultra('bronley-a4', '2026-03-01T09:00:00.000Z', { status: 'partial' }));
+            writeRun(incomingDir, ultra('bronley-a5', '2026-03-01T10:30:00.000Z'));
+            writeRun(incomingDir, ultra('bronley-a6', '2026-03-01T10:00:00.000Z'));
+            //one Ultra already on a newer build: kept, it's a different build
+            writeRun(incomingDir, ultra('bronley-a7', '2026-03-01T11:00:00.000Z', { firmware: { version: '16.1.0', build: '900' } }));
+            //another model: kept
+            writeRun(incomingDir, makeRun(catalog, night, [['s', 't']], { device: { key: 'bronley-a2', modelNumber: '3960X' } }));
+            //a manual run with a suite filter measures something else: kept
+            writeRun(incomingDir, ultra('bronley-a5', '2026-03-01T12:00:00.000Z', { trigger: 'manual', harness: { commit: 'abc', measurementVersion: 1, options: { only: ['s'] } } }));
+
+            const summary = ingest({ dataDir, from: [incomingDir], log: () => { } });
+            expect(summary.added.map(x => x.split('/')[4].split('_')[0]).sort()).to.eql(['bronley-a2', 'bronley-a5', 'bronley-a6', 'bronley-a7']);
+            expect(summary.skipped.filter(x => x.includes('same model, Roku OS build and day'))).to.have.length(2);
+
+            //a re-run of the workflow the same day doesn't add another copy
+            fs.rmSync(incomingDir, { recursive: true, force: true });
+            writeRun(incomingDir, ultra('bronley-a4', '2026-03-01T15:00:00.000Z'));
+            expect(ingest({ dataDir, from: [incomingDir], log: () => { } }).added).to.eql([]);
+            //unless asked to keep everything
+            expect(ingest({ dataDir, from: [incomingDir], keepDuplicates: true, log: () => { } }).added).to.have.length(1);
+        });
+
+        it('skips a truncated incoming file instead of losing the rest of the night', () => {
+            const catalog = makeCatalog([{ key: 's', tests: [{ key: 't' }] }]);
+            write(dataDir, `catalog/${catalog.hash}.json`, catalog);
+            fs.mkdirSync(incomingDir, { recursive: true });
+            fs.writeFileSync(path.join(incomingDir, 'broken.json'), '{"kind": "bsbench-run", "resu');
+            writeRun(incomingDir, makeRun(catalog, '2026-03-01T07:00:00.000Z', [['s', 't']]));
+            const summary = ingest({ dataDir, from: [incomingDir], log: () => { } });
+            expect(summary.added).to.have.length(1);
+            expect(summary.warnings[0]).to.include('broken.json');
+        });
     });
 });

@@ -6,6 +6,8 @@
  *
  * - Validates every incoming run and catalog with the same readers the website uses.
  * - Never overwrites an existing file.
+ * - Keeps one run per hardware model, Roku OS build and day (see `getDuplicateKey`). Every device in the pool runs each
+ *   night, but several units of one model on the same Roku OS build measure the same thing, so only the first is stored.
  * - Warns when benchmark keys disappear without an alias (likely an accidental rename that would orphan history).
  */
 import * as fs from 'fs';
@@ -24,17 +26,28 @@ export interface IngestOptions {
      */
     policy?: 'always' | 'changed';
     heartbeatDays?: number;
+    /** Store every run, even when one for the same model, Roku OS build and day is already stored */
+    keepDuplicates?: boolean;
     log?: (...args: any[]) => void;
 }
 
 export function ingest(options: IngestOptions) {
     const log = options.log ?? console.log;
-    const store = new DataStore(options.dataDir).load();
+    //headers are enough for every check here, and keep memory flat however many runs are stored
+    const store = new DataStore(options.dataDir).load({ headersOnly: true });
     const summary = { added: [] as string[], skipped: [] as string[], catalogs: [] as string[], warnings: [] as string[] };
 
+    const incoming: Array<{ run: RunFile; source: string }> = [];
     for (const fromDir of options.from) {
         for (const file of walk(fromDir)) {
-            const json = JSON.parse(fs.readFileSync(file).toString());
+            let json: any;
+            try {
+                json = JSON.parse(fs.readFileSync(file).toString());
+            } catch (e) {
+                //one truncated file shouldn't stop the rest of the night's results from being stored
+                summary.warnings.push(`${file} is not valid JSON, skipped: ${(e as Error).message}`);
+                continue;
+            }
             if (json?.kind === 'bsbench-catalog') {
                 const catalog = readCatalog(json);
                 const dest = path.join(options.dataDir, 'catalog', `${catalog.hash}.json`);
@@ -44,30 +57,50 @@ export function ingest(options: IngestOptions) {
                     store.catalogs.set(catalog.hash, catalog);
                 }
             } else if (json?.kind === 'bsbench-run') {
-                const run = readRun(json);
-                //made-up preview data (scripts/dev/make-synthetic-data.js) must never reach the real results
-                if (run.trigger === 'synthetic' || (run.harness as any).synthetic) {
-                    summary.skipped.push(`${path.basename(file)} (synthetic preview data, never stored)`);
-                    continue;
+                try {
+                    incoming.push({ run: readRun(json), source: file });
+                } catch (e) {
+                    summary.warnings.push(`${file} is not a readable run, skipped: ${(e as Error).message}`);
                 }
-                const dest = path.join(options.dataDir, getRunFilePath(run));
-                if (fs.existsSync(dest)) {
-                    summary.skipped.push(`${path.basename(dest)} (already exists)`);
-                    continue;
-                }
-                const duplicateOf = options.policy === 'changed' ? findEquivalentRun(store, run, options.heartbeatDays ?? 7) : undefined;
-                if (duplicateOf) {
-                    summary.skipped.push(`${path.basename(dest)} (nothing changed since ${duplicateOf})`);
-                    continue;
-                }
-                writeFile(dest, fs.readFileSync(file).toString());
-                summary.added.push(path.relative(options.dataDir, dest).replace(/\\/g, '/'));
-                store.runs.push({ run, file: dest });
             }
         }
     }
 
-    summary.warnings.push(...findOrphanedKeys(new DataStore(options.dataDir).load()));
+    //when several units ran the same thing, the one stored is the best: complete over partial, then the first to finish
+    incoming.sort((a, b) => {
+        return (a.run.status === 'complete' ? 0 : 1) - (b.run.status === 'complete' ? 0 : 1) ||
+            a.run.finishedAt.localeCompare(b.run.finishedAt);
+    });
+    const storedByKey = new Map(store.runs.map(x => [getDuplicateKey(x.run), x.file]));
+    for (const { run, source } of incoming) {
+        //made-up preview data (scripts/dev/make-synthetic-data.js) must never reach the real results
+        if (run.trigger === 'synthetic' || (run.harness as any).synthetic) {
+            summary.skipped.push(`${path.basename(source)} (synthetic preview data, never stored)`);
+            continue;
+        }
+        const relative = getRunFilePath(run);
+        const dest = path.join(options.dataDir, relative);
+        if (fs.existsSync(dest)) {
+            summary.skipped.push(`${relative} (already exists)`);
+            continue;
+        }
+        const sameAs = options.keepDuplicates ? undefined : storedByKey.get(getDuplicateKey(run));
+        if (sameAs) {
+            summary.skipped.push(`${relative} (same model, Roku OS build and day as ${sameAs})`);
+            continue;
+        }
+        const duplicateOf = options.policy === 'changed' ? findEquivalentRun(store, run, options.heartbeatDays ?? 7) : undefined;
+        if (duplicateOf) {
+            summary.skipped.push(`${relative} (nothing changed since ${duplicateOf})`);
+            continue;
+        }
+        writeFile(dest, fs.readFileSync(source).toString());
+        summary.added.push(relative);
+        store.runs.push({ run: { ...run, results: [], benchmarks: [] }, file: relative, headerOnly: true });
+        storedByKey.set(getDuplicateKey(run), relative);
+    }
+
+    summary.warnings.push(...findOrphanedKeys(store));
 
     log(`Added ${summary.added.length} run(s), ${summary.catalogs.length} catalog(s). Skipped ${summary.skipped.length}.`);
     for (const x of summary.added) {
@@ -80,6 +113,23 @@ export function ingest(options: IngestOptions) {
         log(`WARNING: ${x}`);
     }
     return summary;
+}
+
+/**
+ * Runs with the same key measured the same thing: the same hardware model on the same Roku OS build, the same day (UTC),
+ * started the same way, with the same benchmark code and the same filters. Only the first one is stored. A different
+ * Roku OS build is a different key, so when units of a model are split across builds, each build is kept
+ */
+export function getDuplicateKey(run: RunFile) {
+    return [
+        run.device.modelNumber ?? run.device.key,
+        run.firmware.version,
+        run.firmware.build,
+        run.startedAt.substring(0, 10),
+        run.trigger,
+        run.catalogHash,
+        JSON.stringify(run.harness.options ?? {})
+    ].join('\u0000');
 }
 
 function findEquivalentRun(store: DataStore, run: RunFile, heartbeatDays: number) {
@@ -96,8 +146,9 @@ function findEquivalentRun(store: DataStore, run: RunFile, heartbeatDays: number
 }
 
 /**
- * Find suite/test keys that have stored results but no longer exist in the newest catalog and aren't aliased.
- * This is how an accidental rename shows up: the old key's history would be orphaned.
+ * Find suite/test keys that stored runs were built with but that no longer exist in the newest catalog and aren't
+ * aliased. This is how an accidental rename shows up: the old key's history would be orphaned. Reads the catalogs the
+ * stored runs reference rather than every run's results, so it's cheap however many runs there are
  */
 export function findOrphanedKeys(store: DataStore) {
     const catalogs = store.getCatalogsInOrder().filter(c => store.runs.some(r => r.run.catalogHash === c.hash));
@@ -112,12 +163,14 @@ export function findOrphanedKeys(store: DataStore) {
         }
     }
     const orphaned = new Set<string>();
-    for (const { run } of store.runs) {
-        for (const result of run.results) {
-            const suiteKey = store.canonicalSuiteKey(result.suite);
-            const key = `${suiteKey}/${store.canonicalTestKey(suiteKey, result.test)}`;
-            if (!liveTests.has(key)) {
-                orphaned.add(key);
+    for (const catalog of catalogs) {
+        for (const suite of catalog.suites) {
+            const suiteKey = store.canonicalSuiteKey(suite.key);
+            for (const test of suite.tests) {
+                const key = `${suiteKey}/${store.canonicalTestKey(suiteKey, test.key)}`;
+                if (!liveTests.has(key)) {
+                    orphaned.add(key);
+                }
             }
         }
     }
@@ -154,11 +207,13 @@ if (require.main === module) {
         .option('from', { type: 'array', string: true, demandOption: true, description: 'Folder(s) or file(s) containing new results' })
         .option('policy', { choices: ['always', 'changed'] as const, default: 'always' as const, description: 'Whether to store runs where nothing changed' })
         .option('heartbeat-days', { type: 'number', default: 7, description: 'With --policy changed, still store an unchanged run if the last one is older than this' })
+        .option('keep-duplicates', { type: 'boolean', default: false, description: 'Store every run, even when one for the same model, Roku OS build and day is already stored' })
         .argv;
     ingest({
         dataDir: path.resolve(argv['data-dir']),
         from: (argv.from as string[]).map(x => path.resolve(x)),
         policy: argv.policy,
-        heartbeatDays: argv['heartbeat-days']
+        heartbeatDays: argv['heartbeat-days'],
+        keepDuplicates: argv['keep-duplicates']
     });
 }

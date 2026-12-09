@@ -6,8 +6,9 @@ Nightly results are stored in a separate repository, [rokucommunity/bsbench-resu
 runs/<yyyy>/<mm>/<dd>/<deviceKey>_<runId8>.json   one file per device per run (append-only)
 catalog/<hash>.json                              benchmark names + source code, content-addressed
 aliases.json                                     optional hand-written renames
-rollups/<yyyy>/                                  rolled-up data for finished years (a cache, see below)
 ```
+
+Rolled-up data for finished years is derived from these files, so it isn't stored here (see below).
 
 Everything runs from this repo: [`.github/workflows/nightly.yml`](https://github.com/rokucommunity/bsbench/blob/master/.github/workflows/nightly.yml) runs the suite on each device, commits the new run files to bsbench-results, and deploys this website.
 
@@ -21,7 +22,7 @@ A measurement is identified by:
 | test key | `multi-type-check` | kebab-cased `@test("name")`, or `@test({ name: "...", key: "..." })` |
 | variant key | `value='a'` | the variant values from `@suite({ variants: ... })`. `""` if none |
 | thread | `main`, `render`, `task` | |
-| runtime | `brightscript`, `hermes` | defaults to `brightscript` |
+| runtime | `brightscript`, `hermes` | the engine that ran the timed code, sent by the device with each result |
 | device key | `roku-4850x` | CI runner label (`--device-key`), defaults to the model number |
 | firmware | `16.1.4` build `1210` | device-info, stored per run |
 
@@ -30,11 +31,19 @@ Keys are derived from names with `toKey()` (`scripts/src/results/schema.ts`), so
 
 ### Models vs. units
 
-The website groups by **hardware model** (`device.modelNumber`) first, then Roku OS version. The device key is a
-**unit**: one physical device in the pool. Several units can share a model, e.g. one 4900X locked to Roku OS 15 and
-another locked to 16. Name their runner labels so they stay distinct (`roku-4900x-os15`, `roku-4900x-os16`). The
-"By Roku OS version" chart then compares OS 15 and OS 16 on the same hardware, and the trend chart draws one line
-style per unit. Use a label that names the slot, not the OS, if a unit will be upgraded over time.
+The website groups by **hardware model** (`device.modelNumber`) first, then Roku OS build. The device key is a
+**unit**: one physical device in the pool (in CI, the runner's own label, e.g. `bronley-a4`). Several units can share
+a model. Units of a model are merged everywhere on the site: the trend chart draws one line per Roku OS build, so it
+doesn't matter which unit ran on a given night.
+
+### One run per model, Roku OS build and day
+
+Every device in the pool runs every night, but `npm run data:ingest` stores only one run per hardware model, Roku OS
+build and day (`getDuplicateKey` in `scripts/src/data/ingest.ts`). Four Ultras on the same build measure the same
+thing, so one is kept: a complete run over a partial one, then the first to finish. A different Roku OS build is a
+different key, so when Roku updates some units before others, a run on each build is kept. Runs started differently
+(nightly vs. manual), with different benchmark code, or with a suite filter are never merged with each other.
+`--keep-duplicates` stores everything.
 
 Serial numbers, device ids, MAC addresses and network names are never stored. `device.fingerprint` is a one-way hash
 of the UDN, so two physical units of the same model can be told apart.
@@ -82,14 +91,15 @@ incomparable (a new timer, a new calibration target) should bump `MEASUREMENT_VE
 - A reader that sees a *newer* schema than it knows refuses the file (and the site build skips it with a warning)
   instead of misreading it.
 - The website only reads rolled-up files (see below), which are rebuilt from raw runs, so their shape can change freely.
-  Cached rollups carry their own `schemaVersion`, and the monthly full rebuild replaces them.
+  Cached rollups live under a folder named for `ROLLUP_SCHEMA_VERSION`, so a cache in an older shape is never read.
 
 ## JavaScript (Hermes)
 
 `runtime` is its own dimension, so a JavaScript port of a benchmark correlates with the BrightScript one by sharing the
 suite and test keys: a JS suite with key `add-vs-increment` and tests `add` / `increment` shows up as extra columns on
 the same page. The catalog records `runtime` per suite, and each run records `runtimes.hermes.bytecodeVersion` from
-device-info. The JS runner itself isn't built yet; it only needs to emit the same `bsbench:result` lines with
+device-info. Every `bsbench:result` line says which runtime produced it (the BrightScript harness sends
+`"runtime": "brightscript"`). The JS runner itself isn't built yet; it only needs to emit the same lines with
 `"runtime": "hermes"`.
 
 ## How the website reads results
@@ -106,16 +116,28 @@ The website never loads raw run files. `npm run site:data` (`scripts/src/site/ro
 
 A page loads `index.json`, then only the suite you open and the years its chart shows. Everything is served by GitHub Pages, so there are no API rate limits.
 
-Rolled-up data for a finished year never changes, so it's cached in `rollups/<yyyy>/` in bsbench-results. Each nightly build only reads the current year's raw runs (a partial clone), so it doesn't slow down as years of data pile up. A monthly full rebuild regenerates every cached year from raw runs, so renames added later also apply to old data. The rolled-up files are derived: their format can change at any time without touching stored runs.
+Rolled-up data for a finished year never changes, so CI keeps it in the GitHub Actions cache (`.rollup-cache/`), not
+in bsbench-results. Each nightly build only reads the current year's raw runs (a partial clone), so it doesn't slow down
+as years of data pile up. A monthly full rebuild regenerates every cached year from raw runs, so renames added later
+also apply to old data. If the Actions cache is ever evicted, the next build checks out the missing years and rebuilds
+them (slower, same result). Runs are read one at a time, so memory stays flat however many years there are. Locally,
+the cache goes in `<data-dir>/rollups/` unless you pass `--cache-dir`.
 
 ## Do we store every night?
 
-Yes, by default. Every run is a different measurement (noise, thermal state, firmware updates that land silently), so
-there's nothing to deduplicate in the measurements themselves. What *is* duplicated night to night is the metadata,
-which is why benchmark source code lives in content-addressed `catalog/` files instead of in each run.
+Yes, one run per model and Roku OS build (see above). Every night is a different measurement (noise, thermal state,
+firmware updates that land silently). What *is* duplicated night to night is the metadata, which is why benchmark
+source code lives in content-addressed `catalog/` files instead of in each run.
 
-A full run is ~2,000 results at ~340 bytes each, so a run file is roughly 600 KB. With about 6 devices that's ~1.1 GB a
-year before git compression (an estimate; JSON compresses well in git). The website doesn't grow with it: rolled-up data is
-about 25 MB a year, and older years are published as weekly medians. If the results repo grows too large,
-`npm run data:ingest -- --policy changed` skips storing a run when the same device already has a run with the same
-firmware, benchmark code and harness commit in the last 7 days (`--heartbeat-days`).
+A full run is ~2,000 results at ~340 bytes each, so a run file is roughly 600 KB. With about 5 distinct model and Roku
+OS builds that's ~1.1 GB a year before git compression (an estimate; JSON compresses well in git). The website doesn't
+grow with it: rolled-up data is about 25 MB a year, and older years are published as weekly medians. If the results repo
+grows too large, `npm run data:ingest -- --policy changed` skips storing a run when the same device already has a run
+with the same firmware, benchmark code and harness commit in the last 7 days (`--heartbeat-days`).
+
+## Long runs
+
+A full run takes about 3 hours. The runner relaunches the app between suites every 15 minutes (`--relaunch-minutes`,
+`0` turns it off), continuing with the suites that haven't run. Each relaunch presses Home and sideloads a fresh install,
+which keeps the screensaver from starting partway through and gives each chunk a fresh app. A test sample that returns
+`invalid` is recorded in the run's `errors`, since it means the test itself is broken.

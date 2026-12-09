@@ -247,9 +247,9 @@ export function color(i) {
 }
 
 /**
- * Line styles that tell device units of the same model apart on trend charts
+ * Line styles that tell Roku OS builds of the same model apart on trend charts
  */
-export const UNIT_DASHES = [[], [6, 4], [2, 3], [10, 3, 2, 3]];
+export const BUILD_DASHES = [[], [6, 4], [2, 3], [10, 3, 2, 3]];
 
 export function orderThreads(threads, preferred = []) {
     const order = [...(preferred ?? []), 'main', 'render', 'task'];

@@ -197,6 +197,8 @@ namespace bsbench
                 sample = ctx.test.func(ctx.iterationsForDuration, ctx.variant)
                 if sample = invalid
                     print `    ERROR: test "${ctx.displayName}" returned invalid`
+                    'an invalid sample is a bug in the test, so record it rather than silently dropping it
+                    bsbench.reportError(ctx.test.suiteKey, ctx.test.key, ctx.variant, { message: `sample ${i + 1} of ${ctx.samples} returned invalid`, thread: ctx.thread })
                     return promises.resolve(invalid)
                 end if
                 sample = sample as SampleResult
@@ -739,6 +741,8 @@ namespace bsbench
             test: test.key,
             variant: bsbench.getVariantKey(variant),
             thread: thread,
+            'the engine that ran the timed code. A JavaScript (Hermes) harness would send "hermes" here
+            runtime: "brightscript",
             samples: packedSamples
         })
     end sub

@@ -5,9 +5,10 @@ name: nightly-benchmarks
 #
 # Setup (one time):
 #  - Repo variable BSBENCH_DEVICES: JSON array of runner labels, one per physical device, e.g.
-#      ["roku-4850x", "roku-4900x-os15", "roku-4900x-os16", "roku-tv-c000x"]
+#      ["bronley-a1", "bronley-a2", "bronley-a4", "bronley-a5"]
 #    Each label must match exactly one self-hosted runner that exposes ROKU_HOST and ROKU_PASSWORD for its Roku.
-#    Several units may share a model (e.g. one locked to each Roku OS version); the site groups them by model.
+#    Several units may share a model. They all run, but only one run per model + Roku OS build per day is stored, so
+#    when Roku updates some units before others, both builds are kept.
 #  - Secret BSBENCH_RESULTS_DEPLOY_KEY: the private half of a deploy key with write access on bsbench-results
 #    (deploy keys never expire and can only touch that one repo).
 #  - Settings > Pages > Source: "GitHub Actions"
@@ -125,7 +126,13 @@ jobs:
           filter: blob:none
           sparse-checkout: |
             catalog
-            rollups
+      # rolled-up data for finished years. It's derived from raw runs, so it lives in the Actions cache rather than in
+      # bsbench-results. If the cache is ever evicted, this build rebuilds those years from raw runs (slower, same result)
+      - uses: actions/cache@v6
+        with:
+          path: .rollup-cache
+          key: rollups-${{ github.run_id }}
+          restore-keys: rollups-
       - id: rebuild
         # a full rebuild of every year's rolled-up data on the 1st of each month (or on request), so renames added
         # later also apply to old years and any cache mistake heals itself
@@ -136,7 +143,7 @@ jobs:
             echo "all=false" >> "$GITHUB_OUTPUT"
           fi
       - name: Widen the checkout to the years this build needs
-        run: bash scripts/ci/sparse-results.sh results-repo ${{ steps.rebuild.outputs.all == 'true' && '--all' || '' }}
+        run: bash scripts/ci/sparse-results.sh results-repo .rollup-cache ${{ steps.rebuild.outputs.all == 'true' && '--all' || '' }}
 
       - uses: actions/download-artifact@v8
         with:
@@ -144,9 +151,10 @@ jobs:
           path: incoming
       - name: Ingest results
         if: ${{ github.event_name == 'schedule' || inputs.store }}
+        # every device runs, but only one run per hardware model + Roku OS build per day is stored (see ingest.ts)
         run: npm run data:ingest -- --data-dir results-repo --from incoming
       - name: Update rolled-up data for finished years
-        run: npm run data:rollup -- --data-dir results-repo ${{ steps.rebuild.outputs.all == 'true' && '--all' || '--closed-years' }}
+        run: npm run data:rollup -- --data-dir results-repo --cache-dir .rollup-cache ${{ steps.rebuild.outputs.all == 'true' && '--all' || '--closed-years' }}
       - name: Commit to bsbench-results
         if: ${{ github.event_name == 'schedule' || inputs.store }}
         working-directory: results-repo
@@ -163,7 +171,7 @@ jobs:
 
       - name: Build the website
         run: |
-          npm run site:data -- --data-dir results-repo
+          npm run site:data -- --data-dir results-repo --cache-dir .rollup-cache
           npm run build-docs
       - uses: actions/upload-pages-artifact@v5
         with:

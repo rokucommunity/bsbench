@@ -42,6 +42,47 @@ describe('Runner', () => {
         expect(runner.handleEventLine('  multi type check (value: 1)')).to.equal(false);
     });
 
+    it('reads the runtime from the result line, defaulting to brightscript', () => {
+        const runner = createRunner();
+        event(runner, 'result', { suite: 'a', test: 't', thread: 'main', runtime: 'hermes', samples: [[1, 1]] });
+        event(runner, 'result', { suite: 'a', test: 'u', thread: 'main', samples: [[1, 1]] });
+        expect(runner.results.map((r: any) => r.runtime)).to.eql(['hermes', 'brightscript']);
+    });
+
+    it('relaunches between suites once the app has run long enough, ignoring the old app from then on', () => {
+        const runner = new Runner({ host: '127.0.0.1', password: 'x', noSave: true, relaunchMinutes: 15 }) as any;
+        runner.attemptRunId = 'attempt-1';
+        let outcome: string;
+        runner.finishAttempt = (x: string) => {
+            outcome = x;
+        };
+        event(runner, 'start', { suites: ['a', 'b', 'c'] });
+        runner.attemptStartedAt = Date.now();
+        event(runner, 'suiteDone', { suite: 'a' });
+        expect(outcome).to.equal(undefined);
+
+        runner.attemptStartedAt = Date.now() - 16 * 60_000;
+        event(runner, 'suiteDone', { suite: 'b' });
+        expect(outcome).to.equal('relaunch');
+        //the old app has started suite c; its output no longer counts
+        expect(event(runner, 'result', { suite: 'c', test: 't', thread: 'main', samples: [[1, 1]] }, 'attempt-1')).to.equal(true);
+        expect(runner.results).to.have.length(0);
+        expect(runner.getRemainingSuites()).to.eql(['c']);
+    });
+
+    it('does not relaunch after the last suite, or when turned off', () => {
+        const runner = new Runner({ host: '127.0.0.1', password: 'x', noSave: true, relaunchMinutes: 0 }) as any;
+        runner.attemptRunId = 'attempt-1';
+        runner.plannedSuites = ['a', 'b'];
+        runner.attemptStartedAt = Date.now() - 60 * 60_000;
+        expect(runner.shouldRelaunch()).to.equal(false);
+        runner.options.relaunchMinutes = 15;
+        expect(runner.shouldRelaunch()).to.equal(true);
+        runner.doneSuites.add('a');
+        runner.doneSuites.add('b');
+        expect(runner.shouldRelaunch()).to.equal(false);
+    });
+
     it('builds an exact, escaped suite filter for retries', () => {
         const runner = createRunner();
         runner.catalog = { suites: [{ key: 'is-number', name: 'IsNumber' }, { key: 'weird', name: 'a.b(c)' }] };

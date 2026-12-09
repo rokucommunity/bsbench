@@ -35,9 +35,15 @@ export interface RunnerOptions {
      * finished yet (skipping the one that hung), up to this many times. Default 2
      */
     retries?: number;
+    /**
+     * Relaunch the app between suites once it has been running this many minutes, continuing with the suites that
+     * haven't run. Each relaunch presses Home and sideloads a fresh install, which keeps the screensaver from starting
+     * during long runs and gives every chunk a fresh app. 0 turns it off. Default 15
+     */
+    relaunchMinutes?: number;
 }
 
-type AttemptOutcome = 'done' | 'idle' | 'timeout' | 'interrupted';
+type AttemptOutcome = 'done' | 'idle' | 'timeout' | 'interrupted' | 'relaunch';
 
 export class Runner {
     public constructor(
@@ -80,6 +86,9 @@ export class Runner {
 
     private attempts = 0;
 
+    /** when the current attempt's app was sideloaded */
+    private attemptStartedAt = Date.now();
+
     /** suite keys the first attempt planned to run (from the device's `start` event) */
     private plannedSuites: string[];
 
@@ -115,34 +124,42 @@ export class Runner {
 
         await this.telnetMonitor.connect();
 
-        const maxAttempts = 1 + (this.options.retries ?? 2);
+        const maxRetries = this.options.retries ?? 2;
+        let retries = 0;
         let only = this.options.only;
         while (true) {
             this.attempts++;
             this.attemptRunId = this.attempts === 1 ? this.runId : crypto.randomUUID();
             await this.buildApp(only);
             this.lastOutcome = await this.runAttempt();
-            if (this.lastOutcome !== 'idle' || interrupted) {
+            if ((this.lastOutcome !== 'idle' && this.lastOutcome !== 'relaunch') || interrupted) {
                 break;
             }
-            //the device stopped responding. Skip the suite it was in, and continue with the ones that haven't run yet
-            if (this.currentSuite) {
-                this.skippedSuites.add(this.currentSuite);
-                this.errors.push({ suite: this.currentSuite, message: `device stopped responding during this suite (attempt ${this.attempts}); skipped the rest of it` });
-            } else {
-                this.errors.push({ message: `device stopped responding (attempt ${this.attempts})` });
+            if (this.lastOutcome === 'idle') {
+                //the device stopped responding. Skip the suite it was in, and continue with the ones that haven't run yet
+                if (this.currentSuite) {
+                    this.skippedSuites.add(this.currentSuite);
+                    this.errors.push({ suite: this.currentSuite, message: `device stopped responding during this suite (attempt ${this.attempts}); skipped the rest of it` });
+                } else {
+                    this.errors.push({ message: `device stopped responding (attempt ${this.attempts})` });
+                }
             }
-            const remaining = (this.plannedSuites ?? []).filter(x => !this.doneSuites.has(x) && !this.skippedSuites.has(x));
+            const remaining = this.getRemainingSuites();
             if (this.plannedSuites && remaining.length === 0) {
                 break;
             }
-            if (this.attempts >= maxAttempts) {
-                logger.error(`Giving up after ${this.attempts} attempts`);
-                break;
+            if (this.lastOutcome === 'idle') {
+                retries++;
+                if (retries > maxRetries) {
+                    logger.error(`Giving up after ${retries} failed attempts`);
+                    break;
+                }
             }
             //(if the device never reported its plan, retry the same selection)
             only = this.plannedSuites ? [this.toExactPattern(remaining)] : only;
-            logger.log(`Retrying (attempt ${this.attempts + 1} of ${maxAttempts})${this.plannedSuites ? ` with the ${remaining.length} suite(s) that haven't finished` : ''}`);
+            logger.log(this.lastOutcome === 'relaunch'
+                ? `Relaunching the app to continue with the ${remaining.length} suite(s) that haven't run`
+                : `Retrying (${retries} of ${maxRetries})${this.plannedSuites ? ` with the ${remaining.length} suite(s) that haven't finished` : ''}`);
         }
         process.off('SIGINT', onSigint);
 
@@ -164,11 +181,31 @@ export class Runner {
         const stopWatchdog = this.startWatchdog();
         try {
             await this.sideload();
+            this.attemptStartedAt = Date.now();
             return await outcome;
         } finally {
             stopWatchdog();
             this.finishAttempt = undefined;
         }
+    }
+
+    /**
+     * Planned suites that haven't finished and weren't skipped
+     */
+    private getRemainingSuites() {
+        return (this.plannedSuites ?? []).filter(x => !this.doneSuites.has(x) && !this.skippedSuites.has(x));
+    }
+
+    /**
+     * After a suite finishes: if the app has been running long enough and suites are left, end this attempt so the
+     * next one starts from a fresh install
+     */
+    private shouldRelaunch() {
+        const relaunchMs = (this.options.relaunchMinutes ?? 15) * 60_000;
+        return relaunchMs > 0 &&
+            !!this.plannedSuites &&
+            Date.now() - this.attemptStartedAt >= relaunchMs &&
+            this.getRemainingSuites().length > 0;
     }
 
     /**
@@ -213,7 +250,8 @@ export class Runner {
                 test: data.test,
                 variant: data.variant ?? '',
                 thread: data.thread,
-                runtime: 'brightscript',
+                //older harness builds didn't send it, and they only ever ran BrightScript
+                runtime: data.runtime ?? 'brightscript',
                 usPerOp: samplesToUsPerOp(samples),
                 samples: samples
             });
@@ -229,6 +267,12 @@ export class Runner {
         } else if (eventName === 'suiteDone') {
             this.doneSuites.add(data.suite);
             this.currentSuite = undefined;
+            if (this.shouldRelaunch()) {
+                //ignore anything the old app prints from here on (it has already started the next suite, which the
+                //next attempt runs again from the start)
+                this.attemptRunId = undefined;
+                this.finishAttempt?.('relaunch');
+            }
         } else if (eventName === 'done') {
             this.finishAttempt?.('done');
         }

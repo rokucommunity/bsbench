@@ -3,7 +3,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { DataStore } from '../data/DataStore';
 import { Catalog, computeCatalogHash, getRunFilePath, RunFile } from '../results/schema';
-import { buildYear, computeLatestOsChanges, computeOsCompareData, computeOsTrend, computeQuickWin, computeRanking, toSnippet, downsampleWeekly, getCachedYears, publishSiteData, TrendPoint, updateYearCaches } from './rollup';
+import { buildYear, computeLatestOsChanges, computeOsCompareData, computeOsTrend, computeQuickWin, computeRanking, toSnippet, downsampleWeekly, getCachedYears, publishSiteData, ROLLUP_SCHEMA_VERSION, TrendPoint, updateYearCaches } from './rollup';
 
 const tempDir = path.join(__dirname, '../../../.tmp/rollup-spec');
 const dataDir = path.join(tempDir, 'data');
@@ -59,15 +59,18 @@ describe('rollup', () => {
         fs.rmSync(tempDir, { recursive: true, force: true });
     });
 
-    it('builds one series per unit and applies renames', () => {
-        writeRun(catalog, '2026-01-01T07:00:00.000Z', 'roku-4900x-os15', '4900X', '15.1.2', 2, 'plus');
-        writeRun(catalog, '2026-01-02T07:00:00.000Z', 'roku-4900x-os15', '4900X', '15.1.2', 2.2);
-        writeRun(catalog, '2026-01-01T07:00:00.000Z', 'roku-4900x-os16', '4900X', '16.1.4', 1);
-        const rollup = buildYear(new DataStore(dataDir).load(), 2026);
+    it('builds one series per model and Roku OS build, merging units, and applies renames', () => {
+        writeRun(catalog, '2026-01-01T07:00:00.000Z', 'bronley-a4', '4850X', '15.1.2', 2, 'plus');
+        //a different unit of the same model on the same build continues the same line
+        writeRun(catalog, '2026-01-02T07:00:00.000Z', 'bronley-a6', '4850X', '15.1.2', 2.2);
+        //one unit got a newer build: a line of its own
+        writeRun(catalog, '2026-01-02T07:00:00.000Z', 'bronley-a5', '4850X', '16.1.4', 1);
+        //the store may only hold headers; results are re-read one run at a time
+        const rollup = buildYear(new DataStore(dataDir).load({ headersOnly: true }), 2026);
         const suite = rollup.suites.get('math');
-        expect(suite.series.map(s => [s.test, s.unit, s.points.length])).to.eql([
-            ['add', 'roku-4900x-os15', 2],
-            ['add', 'roku-4900x-os16', 1]
+        expect(suite.series.map(s => [s.test, s.firmware, s.units, s.points.length])).to.eql([
+            ['add', '15.1.2.100', ['bronley-a4', 'bronley-a6'], 2],
+            ['add', '16.1.4.100', ['bronley-a5'], 1]
         ]);
         expect(suite.firmwares).to.eql(['15.1.2.100', '16.1.4.100']);
         expect(rollup.runs).to.have.length(3);
@@ -76,16 +79,21 @@ describe('rollup', () => {
     it('caches finished years only, and the current year always comes from raw runs', () => {
         writeRun(catalog, '2025-06-01T07:00:00.000Z', 'u', '4850X', '15.0.0', 5);
         writeRun(catalog, '2026-06-01T07:00:00.000Z', 'u', '4850X', '16.0.0', 4);
-        const store = new DataStore(dataDir).load();
-        expect(updateYearCaches(store, 'missing', 2026)).to.eql([2025]);
-        expect(getCachedYears(dataDir)).to.eql([2025]);
+        const cacheDir = path.join(tempDir, 'cache');
+        const store = new DataStore(dataDir).load({ headersOnly: true });
+        expect(updateYearCaches(store, 'missing', 2026, cacheDir)).to.eql([2025]);
+        expect(getCachedYears(cacheDir)).to.eql([2025]);
         //already cached
-        expect(updateYearCaches(new DataStore(dataDir).load(), 'missing', 2026)).to.eql([]);
+        expect(updateYearCaches(new DataStore(dataDir).load(), 'missing', 2026, cacheDir)).to.eql([]);
+        //a cache written by another rollup format version is never read
+        fs.renameSync(path.join(cacheDir, `v${ROLLUP_SCHEMA_VERSION}`), path.join(cacheDir, 'v0'));
+        expect(getCachedYears(cacheDir)).to.eql([]);
+        fs.renameSync(path.join(cacheDir, 'v0'), path.join(cacheDir, `v${ROLLUP_SCHEMA_VERSION}`));
 
         //simulate the nightly job's sparse checkout: 2025's raw runs aren't there, only its cache
         fs.rmSync(path.join(dataDir, 'runs', '2025'), { recursive: true });
         writeRun(catalog, '2026-06-02T07:00:00.000Z', 'u', '4850X', '16.0.0', 3);
-        publishSiteData({ dataDir, outDir, currentYear: 2026, log: () => { } });
+        publishSiteData({ dataDir, outDir, cacheDir, currentYear: 2026, log: () => { } });
 
         const index = readJson('index.json');
         expect(index.years).to.eql([2025, 2026]);

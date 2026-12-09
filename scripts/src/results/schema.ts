@@ -45,7 +45,10 @@ export interface RunFile {
         bsbenchVersion?: string;
         brighterscriptVersion?: string;
         nodeVersion?: string;
-        /** how many times the app was launched. More than 1 means it hung and was resumed (see `errors`) */
+        /**
+         * How many times the app was launched. Long runs are relaunched between suites on purpose (`--relaunch-minutes`);
+         * a hang also relaunches, and is recorded in `errors`
+         */
         attempts?: number;
         /** CLI filters used. A filtered run only contains some suites */
         options?: { only?: string[]; threads?: string[] };

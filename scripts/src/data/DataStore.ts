@@ -18,9 +18,20 @@ export interface AliasFile {
 }
 
 export interface LoadedRun {
+    /** With `headersOnly`, everything but `results` and `benchmarks` (which are empty). See `DataStore.readFull` */
     run: RunFile;
     /** path relative to the data dir, using forward slashes */
     file: string;
+    /** true when `run` is only the header */
+    headerOnly?: boolean;
+}
+
+export interface LoadOptions {
+    /**
+     * Keep only each run's header in memory (drop `results` and `benchmarks`), and re-read a file with `readFull` when
+     * its results are needed. A year of raw runs is over a gigabyte of JSON, so anything that walks every run uses this
+     */
+    headersOnly?: boolean;
 }
 
 /**
@@ -43,7 +54,7 @@ export class DataStore {
 
     private testAliases = new Map<string, string>();
 
-    public load() {
+    public load(options: LoadOptions = {}) {
         for (const file of walk(path.join(this.dataDir, 'catalog'))) {
             try {
                 const catalog = readCatalog(JSON.parse(fs.readFileSync(file).toString()));
@@ -54,10 +65,10 @@ export class DataStore {
         }
         for (const file of walk(path.join(this.dataDir, 'runs'))) {
             try {
-                this.runs.push({
-                    run: readRun(JSON.parse(fs.readFileSync(file).toString())),
-                    file: this.relative(file)
-                });
+                const run = readRun(JSON.parse(fs.readFileSync(file).toString()));
+                this.runs.push(options.headersOnly
+                    ? { run: { ...run, results: [], benchmarks: [] }, file: this.relative(file), headerOnly: true }
+                    : { run: run, file: this.relative(file) });
             } catch (e) {
                 this.problems.push({ file: this.relative(file), message: (e as Error).message });
             }
@@ -65,6 +76,16 @@ export class DataStore {
         this.runs.sort((a, b) => a.run.startedAt.localeCompare(b.run.startedAt));
         this.buildAliases();
         return this;
+    }
+
+    /**
+     * The whole run, results included. Re-reads the file when the store only kept its header
+     */
+    public readFull(loaded: LoadedRun): RunFile {
+        if (!loaded.headerOnly) {
+            return loaded.run;
+        }
+        return readRun(JSON.parse(fs.readFileSync(path.join(this.dataDir, loaded.file)).toString()));
     }
 
     private relative(file: string) {

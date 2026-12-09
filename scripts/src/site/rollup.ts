@@ -5,15 +5,16 @@
  * Raw runs (cold storage, the bsbench-results repo) are big and permanent. The website only needs one number per result
  * per night, so this turns them into:
  *
- *   <dataDir>/rollups/<year>/...        per-year cache, committed to the results repo once a year is over
+ *   <cacheDir>/v<N>/<year>/...          per-year cache for finished years (CI keeps it in the Actions cache)
  *   docs/static/data/...                what the website loads (see `publishSiteData`)
  *
  * The current year is always rebuilt from raw runs. Finished years come from the cache, so a nightly build only has to
  * read one year of raw data no matter how many years exist. `--all` rebuilds every cached year (run monthly, so aliases
- * added later also apply to old years, and any cache mistake heals itself).
+ * added later also apply to old years, and any cache mistake heals itself). The cache is derived data: if it's lost,
+ * the next build rebuilds it from raw runs. Runs are read one at a time, so memory doesn't grow with the years.
  *
- *   npm run data:rollup -- --data-dir ../bsbench-results [--closed-years | --all | --year 2026]
- *   npm run site:data   -- --data-dir ../bsbench-results [--out-dir docs/static/data]
+ *   npm run data:rollup -- --data-dir ../bsbench-results [--cache-dir .rollup-cache] [--closed-years | --all | --year 2026]
+ *   npm run site:data   -- --data-dir ../bsbench-results [--cache-dir .rollup-cache] [--out-dir docs/static/data]
  */
 import * as fs from 'fs';
 import * as path from 'path';
@@ -22,7 +23,8 @@ import { DataStore } from '../data/DataStore';
 import { compareFirmware, parseFirmware, toKey } from '../results/schema';
 import { CATEGORIES } from '../results/categories';
 
-export const ROLLUP_SCHEMA_VERSION = 1;
+/** Bump when the shape of a year cache changes. Caches live under `v<version>/`, so an old cache is never read */
+export const ROLLUP_SCHEMA_VERSION = 2;
 export const SITE_DATA_SCHEMA_VERSION = 1;
 
 /**
@@ -30,14 +32,20 @@ export const SITE_DATA_SCHEMA_VERSION = 1;
  */
 export type TrendPoint = [number, number, number, number, number];
 
+/**
+ * One line on a trend chart: a test on one hardware model and one Roku OS build. Units of the same model are merged, so
+ * the line doesn't care which physical device produced a given night's run
+ */
 export interface TrendSeries {
     test: string;
     variant: string;
     thread: string;
     runtime: string;
-    /** device unit (CI runner label) */
-    unit: string;
     model: string;
+    /** full Roku OS version, e.g. `16.0.4.853` */
+    firmware: string;
+    /** device units (CI runner labels) that contributed points */
+    units: string[];
     points: TrendPoint[];
 }
 
@@ -135,10 +143,24 @@ export function getRawYears(store: DataStore) {
 }
 
 /**
- * Years that have a rollup cache in the data dir
+ * Where year caches go when no cache dir is given: `<dataDir>/rollups`. CI keeps them in the Actions cache instead
  */
-export function getCachedYears(dataDir: string) {
-    const dir = path.join(dataDir, 'rollups');
+export function defaultCacheDir(dataDir: string) {
+    return path.join(dataDir, 'rollups');
+}
+
+/**
+ * Caches are kept per rollup schema version, so a cache written by older code is never read (that year is rebuilt)
+ */
+function versionDir(cacheDir: string) {
+    return path.join(cacheDir, `v${ROLLUP_SCHEMA_VERSION}`);
+}
+
+/**
+ * Years that have a rollup cache (for this rollup schema version) in the cache dir
+ */
+export function getCachedYears(cacheDir: string) {
+    const dir = versionDir(cacheDir);
     if (!fs.existsSync(dir)) {
         return [];
     }
@@ -152,10 +174,13 @@ export function buildYear(store: DataStore, year: number): YearRollup {
     const rollup: YearRollup = { schemaVersion: ROLLUP_SCHEMA_VERSION, year: year, runs: [], suites: new Map() };
     const seriesIndex = new Map<string, TrendSeries>();
 
-    for (const { run, file } of store.runs) {
-        if (yearOf(run.startedAt) !== year) {
+    for (const loaded of store.runs) {
+        if (yearOf(loaded.run.startedAt) !== year) {
             continue;
         }
+        //one run in memory at a time (the store may only hold headers)
+        const run = store.readFull(loaded);
+        const file = loaded.file;
         const firmwareFull = parseFirmware(run.firmware).full;
         const model = run.device.modelNumber ?? run.device.key;
         const epoch = Math.round(Date.parse(run.startedAt) / 1000);
@@ -202,12 +227,15 @@ export function buildYear(store: DataStore, year: number): YearRollup {
                 suite = { key: suiteKey, firmwares: [], codeHashes: [], series: [], errors: [] };
                 rollup.suites.set(suiteKey, suite);
             }
-            const id = [suiteKey, testKey, r.variant, r.thread, r.runtime, run.device.key].join('\u0000');
+            const id = [suiteKey, testKey, r.variant, r.thread, r.runtime, model, firmwareFull].join('\u0000');
             let series = seriesIndex.get(id);
             if (!series) {
-                series = { test: testKey, variant: r.variant, thread: r.thread, runtime: r.runtime, unit: run.device.key, model: model, points: [] };
+                series = { test: testKey, variant: r.variant, thread: r.thread, runtime: r.runtime, model: model, firmware: firmwareFull, units: [], points: [] };
                 seriesIndex.set(id, series);
                 suite.series.push(series);
+            }
+            if (!series.units.includes(run.device.key)) {
+                series.units.push(run.device.key);
             }
             const perSample = r.samples.filter(s => s[0] > 0).map(([iterations, elapsed]) => elapsed / iterations);
             series.points.push([
@@ -235,14 +263,15 @@ export function buildYear(store: DataStore, year: number): YearRollup {
     for (const suite of rollup.suites.values()) {
         for (const series of suite.series) {
             series.points.sort((a, b) => a[0] - b[0]);
+            series.units.sort();
         }
     }
     rollup.runs.sort((a, b) => a.startedAt.localeCompare(b.startedAt));
     return rollup;
 }
 
-export function writeYearCache(dataDir: string, rollup: YearRollup) {
-    const dir = path.join(dataDir, 'rollups', String(rollup.year));
+export function writeYearCache(cacheDir: string, rollup: YearRollup) {
+    const dir = path.join(versionDir(cacheDir), String(rollup.year));
     fs.rmSync(dir, { recursive: true, force: true });
     fs.mkdirSync(path.join(dir, 'suites'), { recursive: true });
     for (const suite of rollup.suites.values()) {
@@ -252,12 +281,9 @@ export function writeYearCache(dataDir: string, rollup: YearRollup) {
     fs.writeFileSync(path.join(dir, 'runs.json'), JSON.stringify({ schemaVersion: rollup.schemaVersion, year: rollup.year, runs: rollup.runs }, null, 1));
 }
 
-export function readYearCache(dataDir: string, year: number): YearRollup {
-    const dir = path.join(dataDir, 'rollups', String(year));
+export function readYearCache(cacheDir: string, year: number): YearRollup {
+    const dir = path.join(versionDir(cacheDir), String(year));
     const runsFile = JSON.parse(fs.readFileSync(path.join(dir, 'runs.json')).toString());
-    if (runsFile.schemaVersion > ROLLUP_SCHEMA_VERSION) {
-        throw new Error(`rollups/${year} uses schemaVersion ${runsFile.schemaVersion}, newer than this code understands (${ROLLUP_SCHEMA_VERSION}). Update bsbench.`);
-    }
     const suites = new Map<string, SuiteYear>();
     const suitesDir = path.join(dir, 'suites');
     for (const file of fs.existsSync(suitesDir) ? fs.readdirSync(suitesDir) : []) {
@@ -271,15 +297,15 @@ export function readYearCache(dataDir: string, year: number): YearRollup {
  * Write rollup caches for finished years.
  * @param mode `missing`: only finished years without a cache. `all`: rebuild every finished year that has raw runs available
  */
-export function updateYearCaches(store: DataStore, mode: 'missing' | 'all' | number, currentYear = new Date().getUTCFullYear()) {
-    const cached = new Set(getCachedYears(store.dataDir));
+export function updateYearCaches(store: DataStore, mode: 'missing' | 'all' | number, currentYear = new Date().getUTCFullYear(), cacheDir = defaultCacheDir(store.dataDir)) {
+    const cached = new Set(getCachedYears(cacheDir));
     const written: number[] = [];
     for (const year of getRawYears(store)) {
         const shouldWrite = typeof mode === 'number'
             ? year === mode
             : year < currentYear && (mode === 'all' || !cached.has(year));
         if (shouldWrite) {
-            writeYearCache(store.dataDir, buildYear(store, year));
+            writeYearCache(cacheDir, buildYear(store, year));
             written.push(year);
         }
     }
@@ -309,6 +335,8 @@ export function downsampleWeekly(points: TrendPoint[]): TrendPoint[] {
 export interface PublishOptions {
     dataDir: string;
     outDir: string;
+    /** where finished years' caches are. Defaults to `<dataDir>/rollups` */
+    cacheDir?: string;
     currentYear?: number;
     /** years older than this many years before the current one are published at weekly resolution. Default 1 */
     dailyYears?: number;
@@ -326,15 +354,16 @@ export function publishSiteData(options: PublishOptions) {
     const log = options.log ?? console.log;
     const currentYear = options.currentYear ?? new Date().getUTCFullYear();
     const dailyYears = options.dailyYears ?? 1;
-    const store = new DataStore(options.dataDir).load();
+    const store = new DataStore(options.dataDir).load({ headersOnly: true });
 
     //each year from raw runs if we have them and it's current (or uncached), otherwise from the cache
+    const cacheDir = options.cacheDir ?? defaultCacheDir(options.dataDir);
     const rawYears = new Set(getRawYears(store));
-    const cachedYears = new Set(getCachedYears(options.dataDir));
+    const cachedYears = new Set(getCachedYears(cacheDir));
     const years = [...new Set([...rawYears, ...cachedYears])].sort();
     const rollups: YearRollup[] = years.map(year => {
         if (cachedYears.has(year) && (year < currentYear || !rawYears.has(year))) {
-            return readYearCache(options.dataDir, year);
+            return readYearCache(cacheDir, year);
         }
         return buildYear(store, year);
     });
@@ -403,7 +432,9 @@ export function publishSiteData(options: PublishOptions) {
                     const group = groups.get(id) ?? { values: [], cvs: [], units: new Set(), lastAt: 0, fw: fw, s: s };
                     group.values.push(p[1]);
                     group.cvs.push(p[2]);
-                    group.units.add(s.unit);
+                    for (const unit of s.units) {
+                        group.units.add(unit);
+                    }
                     group.lastAt = Math.max(group.lastAt, p[0]);
                     groups.set(id, group);
                 }
@@ -1017,14 +1048,22 @@ if (require.main === module) {
         .option('closed-years', { type: 'boolean', description: '(cache) write caches for finished years that don\'t have one yet' })
         .option('all', { type: 'boolean', description: '(cache) rebuild every finished year\'s cache from raw runs' })
         .option('year', { type: 'number', description: '(cache) rebuild one year\'s cache' })
+        .option('cache-dir', { type: 'string', description: 'Where finished years\' rollup caches are kept. Defaults to <data-dir>/rollups' })
         .argv as any;
     const dataDir = path.resolve(argv['data-dir']);
+    const cacheDir = argv['cache-dir'] ? path.resolve(argv['cache-dir']) : defaultCacheDir(dataDir);
     if (command === 'cache') {
-        const store = new DataStore(dataDir).load();
-        const written = updateYearCaches(store, argv.year ?? (argv.all ? 'all' : 'missing'));
+        const store = new DataStore(dataDir).load({ headersOnly: true });
+        const written = updateYearCaches(store, argv.year ?? (argv.all ? 'all' : 'missing'), undefined, cacheDir);
         console.log(written.length ? `Wrote rollup cache for ${written.join(', ')}` : 'No rollup caches needed updating');
+    } else if (command === 'years-needed') {
+        //for CI's partial checkout: the raw years a build needs (the current year, plus finished years with no cache)
+        const year = new Date().getUTCFullYear();
+        const cached = new Set(getCachedYears(cacheDir));
+        const years = (argv._ as Array<string | number>).map(Number).filter(y => y === year || (y < year && !cached.has(y)));
+        console.log([...new Set([year, ...years])].sort().join(' '));
     } else if (command === 'publish') {
-        publishSiteData({ dataDir: dataDir, outDir: path.resolve(argv['out-dir']) });
+        publishSiteData({ dataDir: dataDir, outDir: path.resolve(argv['out-dir']), cacheDir: cacheDir });
     } else {
         console.error('Usage: rollup.ts <cache|publish> [options]');
         process.exit(1);
