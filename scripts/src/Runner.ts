@@ -41,6 +41,12 @@ export interface RunnerOptions {
      * during long runs and gives every chunk a fresh app. 0 turns it off. Default 15
      */
     relaunchMinutes?: number;
+    /**
+     * How often to ask the device (over ECP) whether the app is still running. If it's gone for two checks in a row,
+     * the attempt ends right away (the suite it was in is skipped) instead of waiting out `idleTimeoutMinutes`.
+     * 0 turns it off. Default 60
+     */
+    livenessCheckSeconds?: number;
 }
 
 type AttemptOutcome = 'done' | 'idle' | 'timeout' | 'interrupted' | 'relaunch';
@@ -137,11 +143,12 @@ export class Runner {
             }
             if (this.lastOutcome === 'idle') {
                 //the device stopped responding. Skip the suite it was in, and continue with the ones that haven't run yet
+                const reason = this.stallReason ?? 'device stopped responding';
                 if (this.currentSuite) {
                     this.skippedSuites.add(this.currentSuite);
-                    this.errors.push({ suite: this.currentSuite, message: `device stopped responding during this suite (attempt ${this.attempts}); skipped the rest of it` });
+                    this.errors.push({ suite: this.currentSuite, message: `${reason} during this suite (attempt ${this.attempts}); skipped the rest of it` });
                 } else {
-                    this.errors.push({ message: `device stopped responding (attempt ${this.attempts})` });
+                    this.errors.push({ message: `${reason} (attempt ${this.attempts})` });
                 }
             }
             const remaining = this.getRemainingSuites();
@@ -178,13 +185,16 @@ export class Runner {
         const outcome = new Promise<AttemptOutcome>((resolve) => {
             this.finishAttempt = resolve;
         });
+        this.sideloaded = false;
         const stopWatchdog = this.startWatchdog();
         try {
             await this.sideload();
             this.attemptStartedAt = Date.now();
+            this.sideloaded = true;
             return await outcome;
         } finally {
             stopWatchdog();
+            this.sideloaded = false;
             this.finishAttempt = undefined;
         }
     }
@@ -279,11 +289,88 @@ export class Runner {
         return true;
     }
 
+    /**
+     * Ask the device (ECP) which app is in the foreground. The sideloaded app's id is `dev`
+     */
+    public async queryAppState(): Promise<'running' | 'gone' | 'unreachable'> {
+        try {
+            const response = await fetch(`http://${this.options.host}:8060/query/active-app`, { signal: AbortSignal.timeout(5_000) });
+            const xml = await response.text();
+            return /<app\b[^>]*\bid="dev"/.test(xml) ? 'running' : 'gone';
+        } catch {
+            return 'unreachable';
+        }
+    }
+
+    /**
+     * "Is it still there?": run every `livenessCheckSeconds` while an attempt is running. Ends the attempt as soon as
+     * the app has been gone for two checks in a row (it exited or crashed), instead of waiting out the idle timeout,
+     * and says what's going on whenever the device has been quiet for a while
+     */
+    public async checkLiveness() {
+        if (!this.sideloaded || !this.finishAttempt) {
+            return;
+        }
+        const state = await this.queryAppState();
+        const quietMinutes = Math.floor((Date.now() - this.lastOutputAt) / 60_000);
+        const during = this.currentSuite ? ` (during ${this.currentSuite})` : '';
+        if (state === 'gone') {
+            this.goneChecks++;
+            if (this.goneChecks >= 2) {
+                logger.error(`The app is no longer running on the device${during}. It exited or crashed`);
+                this.stallReason = 'the app exited or crashed';
+                this.finishAttempt?.('idle');
+            }
+            return;
+        }
+        this.goneChecks = 0;
+        //every couple of quiet minutes, say so, so a long silence in the log is never a mystery
+        if (quietMinutes >= 2 && quietMinutes !== this.lastQuietReport && quietMinutes % 2 === 0) {
+            this.lastQuietReport = quietMinutes;
+            logger.warn(state === 'running'
+                ? `No output from the device for ${quietMinutes} minutes${during}, but the app is still running`
+                : `No output from the device for ${quietMinutes} minutes${during}, and it isn't answering ECP requests`);
+        }
+    }
+
+    private goneChecks = 0;
+
+    private lastQuietReport = 0;
+
+    /** set once the current attempt's app is installed and launched */
+    private sideloaded = false;
+
+    /** why the current attempt stopped responding, for its error message */
+    private stallReason: string;
+
     private startWatchdog() {
         const idleMs = (this.options.idleTimeoutMinutes ?? 10) * 60_000;
         const totalMs = (this.options.timeoutMinutes ?? 600) * 60_000;
+        const tickMs = 15_000;
+        let lastTick = Date.now();
+        this.goneChecks = 0;
+        this.lastQuietReport = 0;
+        this.stallReason = undefined;
+        const livenessMs = (this.options.livenessCheckSeconds ?? 60) * 1000;
+        let checking = false;
+        const livenessHandle = livenessMs > 0 ? setInterval(() => {
+            //never stack up requests if the device is slow to answer
+            if (!checking) {
+                checking = true;
+                void this.checkLiveness().finally(() => {
+                    checking = false;
+                });
+            }
+        }, livenessMs) : undefined;
         const handle = setInterval(() => {
             const now = Date.now();
+            //timers only run when the event loop is free. A late tick means the runner itself was stuck (e.g. writing
+            //a flood of device output to a console that couldn't keep up), which would also delay these checks
+            const late = now - lastTick - tickMs;
+            lastTick = now;
+            if (late > 30_000) {
+                logger.warn(`The runner was blocked for ${Math.round(late / 1000)}s, so these checks were delayed`);
+            }
             if (now - this.lastOutputAt > idleMs) {
                 logger.error(`No output from the device for ${this.options.idleTimeoutMinutes ?? 10} minutes${this.currentSuite ? ` (during ${this.currentSuite})` : ''}. The app probably hung or crashed`);
                 this.finishAttempt?.('idle');
@@ -292,8 +379,13 @@ export class Runner {
                 this.errors.push({ message: 'run aborted: total timeout exceeded' });
                 this.finishAttempt?.('timeout');
             }
-        }, 15_000);
-        return () => clearInterval(handle);
+        }, tickMs);
+        return () => {
+            clearInterval(handle);
+            if (livenessHandle) {
+                clearInterval(livenessHandle);
+            }
+        };
     }
 
     private async buildApp(only: string[]) {

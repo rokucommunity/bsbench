@@ -83,6 +83,48 @@ describe('Runner', () => {
         expect(runner.shouldRelaunch()).to.equal(false);
     });
 
+    describe('liveness check', () => {
+        function liveRunner(states: string[]) {
+            const runner = createRunner();
+            runner.sideloaded = true;
+            runner.queryAppState = async () => states.shift();
+            const outcomes: string[] = [];
+            runner.finishAttempt = (x: string) => outcomes.push(x);
+            return { runner, outcomes };
+        }
+
+        it('ends the attempt once the app has been gone for two checks in a row', async () => {
+            const { runner, outcomes } = liveRunner(['gone', 'running', 'gone', 'gone']);
+            runner.currentSuite = 'brightscript-object-creations';
+            await runner.checkLiveness();
+            //a running check in between resets the count
+            await runner.checkLiveness();
+            await runner.checkLiveness();
+            expect(outcomes).to.eql([]);
+            await runner.checkLiveness();
+            expect(outcomes).to.eql(['idle']);
+            expect(runner.stallReason).to.equal('the app exited or crashed');
+        });
+
+        it('never ends the attempt while the app is running or the device just doesn\'t answer', async () => {
+            const { runner, outcomes } = liveRunner(['running', 'unreachable', 'unreachable', 'running']);
+            runner.lastOutputAt = Date.now() - 4 * 60_000;
+            for (let i = 0; i < 4; i++) {
+                await runner.checkLiveness();
+            }
+            expect(outcomes).to.eql([]);
+            expect(runner.lastQuietReport).to.equal(4);
+        });
+
+        it('does nothing before the app is installed', async () => {
+            const { runner, outcomes } = liveRunner(['gone', 'gone']);
+            runner.sideloaded = false;
+            await runner.checkLiveness();
+            await runner.checkLiveness();
+            expect(outcomes).to.eql([]);
+        });
+    });
+
     it('builds an exact, escaped suite filter for retries', () => {
         const runner = createRunner();
         runner.catalog = { suites: [{ key: 'is-number', name: 'IsNumber' }, { key: 'weird', name: 'a.b(c)' }] };
