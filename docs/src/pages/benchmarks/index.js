@@ -23,18 +23,19 @@ export default function BenchmarksPage() {
         (!category || s.category === category) &&
         (!needle || [s.question, s.title, s.name, s.key, s.description, ...(s.ranking?.tests.map(t => t.name) ?? [])].some(x => x?.toLowerCase().includes(needle))));
     const retiredCount = index.suites.filter(s => s.retired).length;
+    const activeCount = index.suites.length - retiredCount;
     //one list, A to Z by what each card shows as its heading; the category chips above do the grouping
     const sorted = [...matches].sort((a, b) => (a.question ?? a.title).localeCompare(b.question ?? b.title, undefined, { sensitivity: 'base' }));
 
     return (
         <ResultsLayout title="Benchmarks" description="Every BrightScript and SceneGraph benchmark in bsbench, by topic">
             <h1>Benchmarks</h1>
-            <p className="results-muted">{index.suites.filter(s => !s.retired).length} benchmarks. Each one compares a few ways of doing the same thing on real Roku hardware.</p>
+            <p className="results-muted">{activeCount} benchmarks. Each one compares a few ways of doing the same thing on real Roku hardware.</p>
 
             <div className="library-filters">
                 <input type="search" placeholder="Search benchmarks…" value={search} onChange={e => setQuery({ q: e.target.value }, true)} aria-label="Search benchmarks" />
                 <div className="library-chips" role="group" aria-label="Category">
-                    <button type="button" className={!category ? 'active' : ''} onClick={() => setQuery({ category: '' }, true)}>All</button>
+                    <button type="button" className={!category ? 'active' : ''} onClick={() => setQuery({ category: '' }, true)}>All <span>{activeCount}</span></button>
                     {index.categories.filter(c => c.suiteCount > 0).map(c => (
                         <button key={c.key} type="button" className={category === c.key ? 'active' : ''} onClick={() => setQuery({ category: c.key }, true)}>
                             {c.label} <span>{c.suiteCount}</span>

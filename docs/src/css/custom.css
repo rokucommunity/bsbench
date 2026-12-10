@@ -2330,9 +2330,18 @@ html[data-theme='dark'] .os-change {
     cursor: pointer;
 }
 
+/* the suite count: a small badge, so it doesn't read as part of the category name */
 .library-chips button span {
-    color: var(--ifm-color-emphasis-600);
-    font-size: 0.75rem;
+    margin-left: 0.35rem;
+    font-size: 0.7rem;
+    font-weight: 600;
+    line-height: 1;
+    padding: 0.15rem 0.45rem;
+    border-radius: 999px;
+    background: var(--ifm-color-emphasis-200);
+    color: var(--ifm-color-emphasis-700);
+    font-variant-numeric: tabular-nums;
+    vertical-align: 0.1em;
 }
 
 .library-chips button.active {
@@ -2342,8 +2351,8 @@ html[data-theme='dark'] .os-change {
 }
 
 .library-chips button.active span {
+    background: rgba(0, 0, 0, 0.18);
     color: inherit;
-    opacity: 0.8;
 }
 
 [data-theme='dark'] .library-chips button.active {
