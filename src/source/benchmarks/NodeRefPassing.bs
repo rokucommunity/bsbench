@@ -41,7 +41,6 @@ namespace NodeRefPassing5
     sub _()
         for i = 0 to nodeArray.count() - 1
             result = nodeArray[i]
-            print
         end for
     end sub
 
