@@ -120,7 +120,7 @@ export class Runner {
         this.startedAt = new Date();
         logger.log(`Starting run ${this.runId}`);
 
-        this.deviceInfo = await rokuDeploy.getDeviceInfo({ host: this.options.host, enhance: true }) as any;
+        this.deviceInfo = await rokuDeploy.getDeviceInfo({ device: { host: this.options.host }, enhance: true }) as any;
         logger.log(`Device: ${this.deviceInfo.modelName} ${this.deviceInfo.modelNumber}, Roku OS ${this.deviceInfo.softwareVersion} build ${this.deviceInfo.softwareBuild}`);
 
         let interrupted = false;
@@ -446,23 +446,17 @@ export class Runner {
     }
 
     private async sideload() {
-        const options = {
-            host: this.options.host,
-            stagingDir: './dist',
-            outDir: './out',
-            outFile: 'bsbench.zip',
-            cwd: this.cwd,
-            password: this.options.password,
-            logLevel: logger.logLevel
-        };
+        //(a plain string would be looked up as a name in roku-deploy's device registry)
+        const device = { host: this.options.host };
+        const zipPath = './out/bsbench.zip';
         logger.log('Closing any existing channel');
-        await rokuDeploy.closeChannel(options);
+        await rokuDeploy.closeChannel({ device: device });
 
         logger.log('Zipping app');
-        await rokuDeploy.zip(options);
+        await rokuDeploy.zip({ dir: './dist', out: zipPath, cwd: this.cwd });
 
         logger.log('Sideloading app');
-        await rokuDeploy.sideload(options);
+        await rokuDeploy.sideload({ device: device, password: this.options.password, zip: zipPath, cwd: this.cwd });
     }
 
     private getGitInfo() {
