@@ -35,7 +35,7 @@ function writeRun(catalog: Catalog, startedAt: string, unit: string, model: stri
         firmware: { version, build: '100' },
         runtimes: {}, catalogHash: catalog.hash,
         benchmarks: [{ suite: 'math', name: 'Math', tests: [{ key: testKey, name: testKey, codeHash: 'aaaaaaaaaaaa' }], variants: [{ key: '', name: '' }] }],
-        results: [{ suite: 'math', test: testKey, variant: '', thread: 'main', runtime: 'brightscript', usPerOp, samples: [[100, usPerOp * 100], [100, usPerOp * 100]] }],
+        results: [{ suite: 'math', test: testKey, variant: '', thread: 'main', runtime: 'brightscript', usPerOp, samples: [{ iterations: 100, elapsedMicroseconds: usPerOp * 100 }, { iterations: 100, elapsedMicroseconds: usPerOp * 100 }] }],
         errors: []
     };
     const file = path.join(dataDir, getRunFilePath(run));

@@ -90,11 +90,15 @@ export interface RunResult {
     runtime?: Runtime;
     /** Mean of the per-sample µs/op. Derivable from `samples`, stored for convenience */
     usPerOp: number;
-    /**
-     * Raw samples as `[iterations, elapsedMicroseconds]`. This is the source of truth. More values may be appended to
-     * each sample later, so readers must use the first two by position and ignore the rest
-     */
-    samples: Array<[number, number]>;
+    /** Raw samples. This is the source of truth */
+    samples: Sample[];
+}
+
+export interface Sample {
+    /** how many times the test ran in this sample */
+    iterations: number;
+    /** how long those iterations took */
+    elapsedMicroseconds: number;
 }
 
 export interface RunError {
@@ -344,8 +348,8 @@ export function readCatalog(json: any): Catalog {
 /**
  * Mean of the per-sample microseconds-per-operation
  */
-export function samplesToUsPerOp(samples: Array<[number, number]>) {
-    const values = samples.filter(([iterations]) => iterations > 0).map(([iterations, elapsed]) => elapsed / iterations);
+export function samplesToUsPerOp(samples: Sample[]) {
+    const values = samples.filter(s => s.iterations > 0).map(s => s.elapsedMicroseconds / s.iterations);
     if (values.length === 0) {
         return 0;
     }

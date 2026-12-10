@@ -237,7 +237,7 @@ export function buildYear(store: DataStore, year: number): YearRollup {
             if (!series.units.includes(run.device.key)) {
                 series.units.push(run.device.key);
             }
-            const perSample = r.samples.filter(s => s[0] > 0).map(([iterations, elapsed]) => elapsed / iterations);
+            const perSample = r.samples.filter(s => s.iterations > 0).map(s => s.elapsedMicroseconds / s.iterations);
             series.points.push([
                 epoch,
                 round(r.usPerOp),

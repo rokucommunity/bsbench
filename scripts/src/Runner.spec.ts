@@ -16,7 +16,7 @@ describe('Runner', () => {
         const runner = createRunner();
         event(runner, 'start', { suites: ['a', 'b', 'c'] });
         event(runner, 'suiteStart', { suite: 'a' });
-        event(runner, 'result', { suite: 'a', test: 't', variant: '', thread: 'main', samples: [[100, 50]] });
+        event(runner, 'result', { suite: 'a', test: 't', variant: '', thread: 'main', samples: [{ iterations: 100, elapsedMicroseconds: 50 }] });
         event(runner, 'suiteDone', { suite: 'a' });
         event(runner, 'suiteStart', { suite: 'b' });
         expect(runner.plannedSuites).to.eql(['a', 'b', 'c']);
@@ -24,8 +24,8 @@ describe('Runner', () => {
         expect(runner.currentSuite).to.equal('b');
         expect(runner.results).to.have.length(1);
         expect(runner.results[0].usPerOp).to.equal(0.5);
+        expect(runner.results[0].samples).to.eql([{ iterations: 100, elapsedMicroseconds: 50 }]);
     });
-
     it('keeps the first attempt\'s plan when a retry only runs what was left', () => {
         const runner = createRunner();
         event(runner, 'start', { suites: ['a', 'b', 'c'] });
@@ -36,7 +36,7 @@ describe('Runner', () => {
 
     it('ignores output from other attempts', () => {
         const runner = createRunner();
-        expect(event(runner, 'result', { suite: 'a', test: 't', thread: 'main', samples: [[1, 1]] }, 'old-attempt')).to.equal(true);
+        expect(event(runner, 'result', { suite: 'a', test: 't', thread: 'main', samples: [{ iterations: 1, elapsedMicroseconds: 1 }] }, 'old-attempt')).to.equal(true);
         expect(runner.results).to.have.length(0);
         //non-event lines are passed through to the console
         expect(runner.handleEventLine('  multi type check (value: 1)')).to.equal(false);
@@ -44,8 +44,8 @@ describe('Runner', () => {
 
     it('reads the runtime from the result line, defaulting to brightscript', () => {
         const runner = createRunner();
-        event(runner, 'result', { suite: 'a', test: 't', thread: 'main', runtime: 'hermes', samples: [[1, 1]] });
-        event(runner, 'result', { suite: 'a', test: 'u', thread: 'main', samples: [[1, 1]] });
+        event(runner, 'result', { suite: 'a', test: 't', thread: 'main', runtime: 'hermes', samples: [{ iterations: 1, elapsedMicroseconds: 1 }] });
+        event(runner, 'result', { suite: 'a', test: 'u', thread: 'main', samples: [{ iterations: 1, elapsedMicroseconds: 1 }] });
         expect(runner.results.map((r: any) => r.runtime)).to.eql(['hermes', 'brightscript']);
     });
     it('relaunches between suites once the app has run long enough, ignoring the old app from then on', () => {
@@ -64,7 +64,7 @@ describe('Runner', () => {
         event(runner, 'suiteDone', { suite: 'b' });
         expect(outcome).to.equal('relaunch');
         //the old app has started suite c; its output no longer counts
-        expect(event(runner, 'result', { suite: 'c', test: 't', thread: 'main', samples: [[1, 1]] }, 'attempt-1')).to.equal(true);
+        expect(event(runner, 'result', { suite: 'c', test: 't', thread: 'main', samples: [{ iterations: 1, elapsedMicroseconds: 1 }] }, 'attempt-1')).to.equal(true);
         expect(runner.results).to.have.length(0);
         expect(runner.getRemainingSuites()).to.eql(['c']);
     });

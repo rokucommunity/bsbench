@@ -46,7 +46,7 @@ function makeRun(catalog: Catalog, startedAt: string, results: Array<[suite: str
         runtimes: {},
         catalogHash: catalog.hash,
         benchmarks: [],
-        results: results.map(([suite, test]) => ({ suite, test, variant: '', thread: 'main', runtime: 'brightscript', usPerOp: 1, samples: [[100, 100]] as [number, number][] })),
+        results: results.map(([suite, test]) => ({ suite, test, variant: '', thread: 'main', runtime: 'brightscript', usPerOp: 1, samples: [{ iterations: 100, elapsedMicroseconds: 100 }] })),
         errors: [],
         ...overrides
     };

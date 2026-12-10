@@ -138,7 +138,7 @@ for (const device of devices) {
             //nightly noise of about ±2%, and whatever this test's Roku OS builds changed
             const us = s.base / (device.speed * osChange(s, version)) * (1 + (Math.random() - 0.5) * 0.04);
             const iterations = Math.max(1, Math.round(500000 / us));
-            const samples = Array.from({ length: 5 }, () => [iterations, Math.round(us * iterations * (1 + (Math.random() - 0.5) * 0.02))]);
+            const samples = Array.from({ length: 5 }, () => ({ iterations, elapsedMicroseconds: Math.round(us * iterations * (1 + (Math.random() - 0.5) * 0.02)) }));
             return { suite: s.suite, test: s.test, variant: s.variant, thread: s.thread, runtime: 'brightscript', usPerOp: Number(us.toPrecision(6)), samples };
         });
         const run = {

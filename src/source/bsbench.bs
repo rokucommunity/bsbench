@@ -760,11 +760,11 @@ namespace bsbench
         #end if
     end sub
 
-    ' Report the raw samples for one test/variant/thread. Samples are `[iterations, elapsedMicroseconds]`
+    ' Report the raw samples for one test/variant/thread. Samples are `{ iterations, elapsedMicroseconds }`
     sub reportResult(test as BenchmarkTest, variant as object, thread as string, samples as SampleResult[])
         packedSamples = []
         for each sample in samples
-            packedSamples.push([sample.iterations, sample.elapsedMicroseconds])
+            packedSamples.push({ iterations: sample.iterations, elapsedMicroseconds: sample.elapsedMicroseconds })
         end for
         bsbench.reportEvent("result", {
             suite: test.suiteKey,

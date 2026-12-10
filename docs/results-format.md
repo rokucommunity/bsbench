@@ -85,8 +85,8 @@ incomparable (a new timer, a new calibration target) should bump `MEASUREMENT_VE
 - Every run and catalog file has `kind` and `schemaVersion`.
 - **Additive changes don't bump the version.** Readers ignore unknown fields and fill defaults for missing optional
   ones (`readRun()` / `readCatalog()`).
-- Each sample is `[iterations, elapsedMicroseconds]`. New per-sample values get appended to the end, so readers use the
-  first two by position and ignore the rest.
+- Values are named fields, never positions in an array: a sample is `{ "iterations": …, "elapsedMicroseconds": … }`.
+  Arrays only hold a series of the same kind of thing.
 - **Breaking changes bump the version** and add a migration to `runMigrations` in `schema.ts`. Old files are upgraded
   in memory when read; they are never rewritten on disk.
 - Every schema version has a frozen fixture in `scripts/src/results/fixtures/`. `npm test` loads each one through the
@@ -132,8 +132,8 @@ Yes, one run per model and Roku OS build (see above). Every night is a different
 firmware updates that land silently). What *is* duplicated night to night is the metadata, which is why benchmark
 source code lives in content-addressed `catalog/` files instead of in each run.
 
-A full run is ~2,000 results at ~340 bytes each, so a run file is roughly 600 KB. With about 5 distinct model and Roku
-OS builds that's ~1.1 GB a year before git compression (an estimate; JSON compresses well in git). The website doesn't
+A full run is ~2,300 results at ~480 bytes each, so a run file is roughly 1.1 MB, or about 125 KB once git compresses
+it. With about 5 distinct model and Roku OS builds that's roughly 230 MB a year in the repo. The website doesn't
 grow with it: rolled-up data is about 25 MB a year, and older years are published as weekly medians. If the results repo
 grows too large, `npm run data:ingest -- --policy changed` skips storing a run when the same device already has a run
 with the same firmware, benchmark code and harness commit in the last 7 days (`--heartbeat-days`).

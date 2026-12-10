@@ -43,7 +43,7 @@ describe('schema', () => {
     });
 
     it('computes µs/op as the mean of per-sample values', () => {
-        expect(samplesToUsPerOp([[100, 50], [100, 70]])).to.equal(0.6);
+        expect(samplesToUsPerOp([{ iterations: 100, elapsedMicroseconds: 50 }, { iterations: 100, elapsedMicroseconds: 70 }])).to.equal(0.6);
         expect(samplesToUsPerOp([])).to.equal(0);
     });
 
@@ -73,7 +73,8 @@ describe('schema', () => {
                     expect(result.test).to.be.a('string');
                     expect(result.variant).to.be.a('string');
                     expect(result.runtime).to.be.a('string');
-                    expect(result.samples[0]).to.have.length(2);
+                    expect(result.samples[0].iterations).to.be.a('number');
+                    expect(result.samples[0].elapsedMicroseconds).to.be.a('number');
                 }
                 expect(run.device.key).to.be.a('string');
                 expect(run.firmware.version).to.be.a('string');
@@ -89,12 +90,11 @@ describe('schema', () => {
         }
 
         it('fills defaults for optional fields', () => {
-            const run = readRun({ kind: 'bsbench-run', schemaVersion: 1, results: [{ suite: 's', test: 't', thread: 'main', usPerOp: 1, samples: [[1, 1]] }] });
+            const run = readRun({ kind: 'bsbench-run', schemaVersion: 1, results: [{ suite: 's', test: 't', thread: 'main', usPerOp: 1, samples: [{ iterations: 1, elapsedMicroseconds: 1 }] }] });
             expect(run.results[0].runtime).to.equal('brightscript');
             expect(run.results[0].variant).to.equal('');
             expect(run.errors).to.eql([]);
         });
-
         it('refuses files from a newer schema instead of misreading them', () => {
             expect(() => readRun({ kind: 'bsbench-run', schemaVersion: CURRENT_RUN_SCHEMA_VERSION + 1 })).to.throw(/Update bsbench/);
         });
