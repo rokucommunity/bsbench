@@ -75,7 +75,8 @@ can't express (a suite that was deleted and re-added, fixing history after the f
 accidental rename looks like.
 
 Changing a test's *code* without renaming it is also tracked: every run records a `codeHash` per test (setup + body +
-teardown + variant values, whitespace-insensitive). The trend chart marks the point where the hash changed, so a jump
+teardown + variant values + the suite's other functions, whitespace-insensitive). Code outside the suite's namespace
+isn't included, so a benchmark should keep the code it times inside its own namespace. The trend chart marks the point where the hash changed, so a jump
 caused by editing the benchmark isn't mistaken for a Roku OS regression. Harness changes that make all numbers
 incomparable (a new timer, a new calibration target) should bump `MEASUREMENT_VERSION` in `schema.ts`.
 
@@ -84,6 +85,8 @@ incomparable (a new timer, a new calibration target) should bump `MEASUREMENT_VE
 - Every run and catalog file has `kind` and `schemaVersion`.
 - **Additive changes don't bump the version.** Readers ignore unknown fields and fill defaults for missing optional
   ones (`readRun()` / `readCatalog()`).
+- Each sample is `[iterations, elapsedMicroseconds]`. New per-sample values get appended to the end, so readers use the
+  first two by position and ignore the rest.
 - **Breaking changes bump the version** and add a migration to `runMigrations` in `schema.ts`. Old files are upgraded
   in memory when read; they are never rewritten on disk.
 - Every schema version has a frozen fixture in `scripts/src/results/fixtures/`. `npm test` loads each one through the
@@ -137,7 +140,7 @@ with the same firmware, benchmark code and harness commit in the last 7 days (`-
 
 ## Long runs
 
-A full run takes about 3 hours. The runner relaunches the app between suites every 15 minutes (`--relaunch-minutes`,
-`0` turns it off), continuing with the suites that haven't run. Each relaunch presses Home and sideloads a fresh install,
-which keeps the screensaver from starting partway through and gives each chunk a fresh app. A test sample that returns
+A full run takes about 2.5 hours. The runner relaunches the app between suites every 15 minutes (`--relaunch-minutes`,
+`0` turns it off), continuing with the suites that haven't run, so each chunk gets a fresh app. The app also tells
+Roku OS a key was pressed between tests, so the screensaver never starts (it kills or freezes a sideloaded app). A test sample that returns
 `invalid` is recorded in the run's `errors`, since it means the test itself is broken.

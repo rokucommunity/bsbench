@@ -78,7 +78,7 @@ export class Runner {
 
     private runId = crypto.randomUUID();
 
-    private startedAt: Date;
+    private startedAt = new Date();
 
     private lastOutputAt = Date.now();
 

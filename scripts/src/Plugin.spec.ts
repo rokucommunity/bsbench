@@ -129,6 +129,30 @@ describe('Plugin', () => {
         expect(changed).not.to.equal(first);
     });
 
+    it('includes the functions a test calls in its codeHash', async () => {
+        const make = (helperBody: string) => `
+            @suite()
+            namespace Delta
+                @test("t")
+                sub _()
+                    x = helper()
+                end sub
+                function helper()
+                    ${helperBody}
+                end function
+            end namespace
+        `;
+        program.setFile('source/benchmarks/Delta.bs', make('return 1'));
+        const first = (await build()).catalog.suites[0];
+
+        program.setFile('source/benchmarks/Delta.bs', make('return 2'));
+        const changed = (await build()).catalog.suites[0];
+
+        expect(first.helperCode).to.include('function helper()');
+        expect(first.helperCode).not.to.include('x = helper()');
+        expect(changed.tests[0].codeHash).not.to.equal(first.tests[0].codeHash);
+    });
+
     it('reads title, category and the article comment above @suite', async () => {
         program.setFile('source/benchmarks/Meta.bs', [
             `'bs:disable-next-line`,

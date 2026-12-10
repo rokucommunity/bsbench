@@ -285,6 +285,7 @@ class BsBenchPlugin implements CompilerPlugin {
     private buildCatalogSuite(suite: Suite, cwd: string): CatalogSuite {
         const setupCode = this.getFunctionBodyText(suite, this.findFunction(suite, 'setup'));
         const teardownCode = this.getFunctionBodyText(suite, this.findFunction(suite, 'teardown'));
+        const helperCode = this.getHelperCode(suite);
         const variants = this.getVariants(suite).map(v => this.getVariantInfo(suite, v));
         return {
             key: suite.key,
@@ -302,6 +303,7 @@ class BsBenchPlugin implements CompilerPlugin {
             depth: suite.config.depth,
             setupCode: setupCode,
             teardownCode: teardownCode,
+            helperCode: helperCode,
             variants: variants.map(v => ({ key: v.key, name: v.name, values: v.values })),
             tests: this.findTests(suite).map(test => {
                 const code = this.getFunctionBodyText(suite, test.functionStatement);
@@ -324,7 +326,9 @@ class BsBenchPlugin implements CompilerPlugin {
                         //variant values are part of what gets measured
                         JSON.stringify(variants.map(v => v.values)),
                         suite.config.componentExtends ?? '',
-                        suite.config.depth ?? ''
+                        suite.config.depth ?? '',
+                        //only when there are helpers, so suites without any keep the hashes they already have
+                        ...(helperCode ? [normalizeCode(helperCode)] : [])
                     ].join('\n---\n'))
                 };
             })
@@ -353,6 +357,20 @@ class BsBenchPlugin implements CompilerPlugin {
         }
         const text = collected.join('\n').trim();
         return text || undefined;
+    }
+
+    /**
+     * The full source of the suite's other functions (not tests, `setup` or `teardown`), e.g. a function the tests call.
+     * They change what a test measures, so they're part of its `codeHash`
+     */
+    private getHelperCode(suite: Suite) {
+        const tests = new Set(this.findTests(suite).map(x => x.functionStatement));
+        const lines = suite.file.fileContents.split(/\r?\n/);
+        const helpers = suite.namespaceStatement.body
+            .findChildren<FunctionStatement>(isFunctionStatement)
+            .filter(func => !tests.has(func) && !['setup', 'teardown'].includes(func.tokens.name.text.toLowerCase()) && func.location)
+            .map(func => lines.slice(func.location.range.start.line, func.location.range.end.line + 1).join('\n'));
+        return helpers.join('\n\n').trim() || undefined;
     }
 
     /**

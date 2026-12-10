@@ -48,7 +48,6 @@ describe('Runner', () => {
         event(runner, 'result', { suite: 'a', test: 'u', thread: 'main', samples: [[1, 1]] });
         expect(runner.results.map((r: any) => r.runtime)).to.eql(['hermes', 'brightscript']);
     });
-
     it('relaunches between suites once the app has run long enough, ignoring the old app from then on', () => {
         const runner = new Runner({ host: '127.0.0.1', password: 'x', noSave: true, relaunchMinutes: 15 }) as any;
         runner.attemptRunId = 'attempt-1';

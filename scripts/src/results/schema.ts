@@ -90,7 +90,10 @@ export interface RunResult {
     runtime?: Runtime;
     /** Mean of the per-sample µs/op. Derivable from `samples`, stored for convenience */
     usPerOp: number;
-    /** Raw samples as `[iterations, elapsedMicroseconds]`. This is the source of truth */
+    /**
+     * Raw samples as `[iterations, elapsedMicroseconds]`. This is the source of truth. More values may be appended to
+     * each sample later, so readers must use the first two by position and ignore the rest
+     */
     samples: Array<[number, number]>;
 }
 
@@ -162,6 +165,8 @@ export interface CatalogSuite {
     depth?: number;
     setupCode?: string;
     teardownCode?: string;
+    /** the suite's other functions (ones the tests call), in full. Part of every test's `codeHash` */
+    helperCode?: string;
     variants: Array<{ key: string; name: string; values: Record<string, string> }>;
     tests: CatalogTest[];
 }
