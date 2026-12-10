@@ -24,4 +24,4 @@ To see how the site looks with lots of data, `npm run site:demo` generates made-
 - Code is highlighted at build time with [Shiki](https://shiki.style), the same way as the brighterscript docs: VS Code's Light+/Dark+ themes and the BrightScript grammar from vscode-brightscript-language, downloaded before each build (a copy is committed in [`grammars/`](grammars) in case the download fails). That covers markdown code blocks and the benchmark code on the results pages, which `scripts/site.mjs` highlights into the data files ([`code-highlighting.mjs`](code-highlighting.mjs)).
 
 ## Deploying
-[`.github/workflows/nightly.yml`](../.github/workflows/nightly.yml) deploys the site after each nightly run. [`.github/workflows/site.yml`](../.github/workflows/site.yml) redeploys it when docs or site code change on `master`.
+[`.github/workflows/nightly.yml`](../.github/workflows/nightly.yml) deploys the site after each nightly run. [`.github/workflows/website.yml`](../.github/workflows/website.yml) redeploys it when docs or site code change on `master`.

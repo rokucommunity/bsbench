@@ -1,4 +1,4 @@
-name: site
+name: website
 
 # Redeploy the website (docs + results) when the docs or site code change on master. Results data comes from
 # rokucommunity/bsbench-results (read-only here, it's public). The nightly workflow also deploys after every run.
