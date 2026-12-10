@@ -378,10 +378,8 @@ namespace bsbench
         return sum / values.Count()
     end function
 
-    ' Internally everything is stored in microseconds-per-operation. Conversion
-    ' to the user-facing display unit (µs/op or ops/sec) happens at the display
-    ' boundary, and averaging is done in display-unit space so each averaged
-    ' cell is the arithmetic mean of the values shown around it.
+    ' Internally everything is stored in microseconds-per-operation. Conversion to the display unit (µs/op or ops/sec)
+    ' happens when printing (formatMetric).
     function getMicrosecondsPerOperation(elapsedMicroseconds as longinteger, iterations as longinteger) as double
         if iterations = 0 then return 0.0#
         return elapsedMicroseconds * 1.0# / iterations
@@ -390,41 +388,6 @@ namespace bsbench
     function getOperationsPerSecond(microsecondsPerOperation as double) as double
         if microsecondsPerOperation = 0 then return 0.0#
         return 1000000.0# / microsecondsPerOperation
-    end function
-
-    ' Project a µs/op value into the user-facing display unit (µs/op or ops/sec).
-    ' Pass useMicrosecondsOverride to force a specific unit regardless of the build-time const.
-    function toDisplayMetric(microsecondsPerOperation as double, useMicrosecondsOverride = invalid) as double
-        useUs = usesMicroseconds
-        if useMicrosecondsOverride <> invalid then useUs = useMicrosecondsOverride
-        if useUs then return microsecondsPerOperation
-        return bsbench.getOperationsPerSecond(microsecondsPerOperation)
-    end function
-
-    ' Inverse of toDisplayMetric — takes a value in the display unit and returns
-    ' the equivalent in µs/op (the canonical internal storage unit).
-    function fromDisplayMetric(displayValue as double, useMicrosecondsOverride = invalid) as double
-        useUs = usesMicroseconds
-        if useMicrosecondsOverride <> invalid then useUs = useMicrosecondsOverride
-        if useUs then return displayValue
-        if displayValue = 0 then return 0.0#
-        return 1000000.0# / displayValue
-    end function
-
-    ' Arithmetic mean of values in display-unit space, returned as µs/op so it
-    ' can be stored alongside other µs/op values and displayed via formatMetric.
-    ' Use this for every level of averaging so per-thread and cross-thread avgs
-    ' are consistent with what the user sees in the row.
-    function averageMicrosecondsPerOperation(values as object, key = invalid, useMicrosecondsOverride = invalid) as double
-        displayValues = []
-        for each item in values
-            if key <> invalid
-                displayValues.push(bsbench.toDisplayMetric(item[key], useMicrosecondsOverride))
-            else
-                displayValues.push(bsbench.toDisplayMetric(item, useMicrosecondsOverride))
-            end if
-        end for
-        return bsbench.fromDisplayMetric(bsbench.average(displayValues), useMicrosecondsOverride)
     end function
 
     '
@@ -728,10 +691,6 @@ namespace bsbench
         return result
     end function
 
-    function microsecondsToMs(elapsedMicroseconds as longinteger) as longinteger
-        return elapsedMicroseconds \ 1000&
-    end function
-
     ' Returns the unit label for the current display mode.
     ' Pass useMicrosecondsOverride to force a specific unit regardless of the build-time const.
     function metricUnit(useMicrosecondsOverride = invalid) as string
@@ -865,10 +824,6 @@ interface BenchmarkTest
     ' From @test({ threads: [...] }). Absent means every thread the suite runs on
     threads as string[]
     func as function
-end interface
-
-' Options passed to the top-level run functions. Reserved for future use.
-interface RunOptions
 end interface
 
 ' Internal to calibrate. Tracks the outcome of one calibration
