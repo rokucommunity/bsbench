@@ -574,9 +574,10 @@ export interface RankedTest {
     snippet?: string;
     /**
      * How this test changed on the most recent Roku OS update, across the platform: geometric mean of (previous / latest)
-     * time per op over the models that have both. 1.2 means 20% faster. `consistent` is false when models disagree
+     * time per op over the models that have both. 1.2 means 20% faster. `consistent` is false when models disagree.
+     * `noticeable`: consistent, and bigger than OS_CHANGE_THRESHOLD
      */
-    osChange?: { change: number; models: number; consistent: boolean };
+    osChange?: { change: number; models: number; consistent: boolean; noticeable: boolean };
 }
 
 /** one case of a case suite: each approach's time relative to the fastest approach in that case */
@@ -652,11 +653,13 @@ function osChangeOf(changes: number[]) {
         return undefined;
     }
     const change = geomean(changes);
+    //every model moved the same way (or stayed flat)
+    const consistent = changes.every(c => Math.abs(Math.log(c)) < Math.log(1 + OS_CHANGE_THRESHOLD) || Math.sign(Math.log(c)) === Math.sign(Math.log(change)));
     return {
         change: round(change, 4),
         models: changes.length,
-        //every model moved the same way (or stayed flat)
-        consistent: changes.every(c => Math.abs(Math.log(c)) < Math.log(1 + OS_CHANGE_THRESHOLD) || Math.sign(Math.log(c)) === Math.sign(Math.log(change)))
+        consistent: consistent,
+        noticeable: consistent && Math.abs(Math.log(change)) >= Math.log(1 + OS_CHANGE_THRESHOLD)
     };
 }
 
@@ -924,6 +927,7 @@ export function computeLatestOsChanges(
  * Everything the Roku OS compare page needs to compare any two versions in the browser: each series' (suite, test,
  * variant, thread) median per model per Roku OS version, packed small.
  *
+ *   threshold: 0.05                  changes smaller than this are noise
  *   versions: ["15.1.2.4120", ...]   oldest first
  *   models:   ["3941X", ...]
  *   suites:   [{ key, title, tests: [{ key, name }], variants: [{ key, name }] }]
@@ -951,6 +955,8 @@ export function computeOsCompareData(suites: Array<{ key: string; title: string;
     });
     return {
         schemaVersion: SITE_DATA_SCHEMA_VERSION,
+        //a change smaller than this is noise (the page compares any two versions, so it applies this itself)
+        threshold: OS_CHANGE_THRESHOLD,
         versions,
         models,
         suites: suites.map(s => ({ key: s.key, title: s.question ?? s.title, tests: s.tests.map(t => ({ key: t.key, name: t.name })), variants: s.variants.map(v => ({ key: v.key, name: v.name })) })),

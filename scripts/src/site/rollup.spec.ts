@@ -195,8 +195,8 @@ describe('rollup', () => {
         expect(ranking).to.include({ thread: 'main', modelCount: 2 });
         expect(ranking.tests.map(t => [t.name, t.relative, t.fastestOn])).to.eql([['Alpha', 1, 2], ['Beta', 6, 0]]);
         //only model A has a previous OS: a got twice as fast, b stayed the same
-        expect(ranking.tests[0].osChange).to.eql({ change: 2, models: 1, consistent: true });
-        expect(ranking.tests[1].osChange).to.eql({ change: 1, models: 1, consistent: true });
+        expect(ranking.tests[0].osChange).to.eql({ change: 2, models: 1, consistent: true, noticeable: true });
+        expect(ranking.tests[1].osChange).to.eql({ change: 1, models: 1, consistent: true, noticeable: false });
     });
 
     it('keeps baseline tests out of the ranking, but measures them against the fastest approach', () => {

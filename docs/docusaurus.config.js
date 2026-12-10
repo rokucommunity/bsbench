@@ -45,7 +45,8 @@ const config = {
     //values the results pages need at runtime
     customFields: {
         repoUrl: repoUrl,
-        resultsRepoUrl: resultsRepoUrl
+        resultsRepoUrl: resultsRepoUrl,
+        editBranch: editBranch
     },
 
     presets: [

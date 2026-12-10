@@ -62,7 +62,7 @@ export default function RunsPage() {
                                         {run.commit && <a href={`${siteConfig.customFields.repoUrl}/commit/${run.commit}`} target="_blank" rel="noopener noreferrer">{run.commit.substring(0, 7)}</a>}
                                         {run.dirty && <span className="results-muted results-small"> (dirty)</span>}
                                     </td>
-                                    <td><a href={`${siteConfig.customFields.resultsRepoUrl}/blob/master/${run.file}`} target="_blank" rel="noopener noreferrer">json</a></td>
+                                    <td><a href={`${siteConfig.customFields.resultsRepoUrl}/blob/${siteConfig.customFields.editBranch}/${run.file}`} target="_blank" rel="noopener noreferrer">json</a></td>
                                 </tr>
                             ))}
                         </tbody>

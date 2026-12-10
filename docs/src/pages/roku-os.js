@@ -1,18 +1,16 @@
 /**
  * Roku OS compare: every test's change between two Roku OS versions (the latest and the one before by default, or any
  * pair from the pickers). Each test is compared only with itself, on device models that ran both versions; a change
- * counts when every such model moved the same way by more than 5%. Data: os-compare.json (computeOsCompareData in
- * scripts/src/site/rollup.ts). The selection lives in the URL (?from=&to=&show=) so it can be shared
+ * counts when every such model moved the same way by more than the data's `threshold`. Data: os-compare.json
+ * (computeOsCompareData in scripts/src/site/rollup.ts). The selection lives in the URL (?from=&to=&show=) so it can be
+ * shared
  */
 import React, { useMemo, useState } from 'react';
-import { useData, useQuery, useMetricPreference, firmwareLabel } from '../components/results/data';
+import { useData, useQuery, useMetricPreference, firmwareLabel, shortFirmware } from '../components/results/data';
 import { ResultsLayout, Select, Segmented, DataState, formatChange } from '../components/results/ui';
 import OsChangeRow from '../components/results/OsChangeRow';
 
-/** changes smaller than this are noise (matches OS_CHANGE_THRESHOLD in scripts/src/site/rollup.ts) */
-const THRESHOLD = 0.05;
 const PAGE = 100;
-const shortFirmware = (fw) => (fw ?? '').split('.').slice(0, 3).join('.');
 
 const SHOW = [
     { value: 'changed', label: 'Changed' },
@@ -99,9 +97,10 @@ function Compare({ data }) {
 
 /**
  * Every series' change from one version to another: geometric mean over the models that ran both. `significant` when
- * every such model moved the same way by more than THRESHOLD
+ * every such model moved the same way by more than the data's threshold
  */
 function compare(data, from, to) {
+    const threshold = data.threshold;
     const fromIndex = data.versions.indexOf(from);
     const toIndex = data.versions.indexOf(to);
     const allLogs = [];
@@ -141,7 +140,7 @@ function compare(data, from, to) {
             testName: suite.tests[testIndex]?.name ?? '',
             change,
             //every model, thread and variant moved the same way
-            significant: each.every(c => c >= 1 + THRESHOLD) || each.every(c => c <= 1 / (1 + THRESHOLD)),
+            significant: each.every(c => c >= 1 + threshold) || each.every(c => c <= 1 / (1 + threshold)),
             fromUs: geomean(pairs.map(p => p.from)),
             toUs: geomean(pairs.map(p => p.to))
         };

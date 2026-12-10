@@ -6,54 +6,16 @@
  *   one line of the fastest approach's code
  *   ---------------------------------------
  *   every approach ranked, with bars and its speed (µs/op or ops/sec)
- *   ---------------------------------------
- *   gain                           category      (the chin: off by default, `showChin`)
  *
- * The gain is the suite's quick win when it has one (the fastest approach vs. the way most code does it, see
- * computeQuickWin), otherwise the fastest approach vs. the slowest ("up to 23x faster"). Hovering an approach shows its
- * full code; the suite's code is only downloaded the first time someone hovers the card
+ * Hovering an approach shows its full code; the suite's code is only downloaded the first time someone hovers the card
  */
 import React, { useState } from 'react';
 import Link from '@docusaurus/Link';
-import { useHistory } from '@docusaurus/router';
-import useBaseUrl from '@docusaurus/useBaseUrl';
 import { useData } from './data';
-import { CategoryBadge, RankingBars, Badge, describeFaster, CodeEyeToggle } from './ui';
+import { RankingBars, describeFaster, CodeEyeToggle, SAME_SPEED_RATIO } from './ui';
 
-/**
- * How much faster this suite's best approach is: `{ ratio, label, title, neutral }`. Always returns something
- * ("All about the same", "One approach", "Not run yet" are `neutral`), so every card's chin is filled
- */
-export function cardGain(suite) {
-    if (suite.quickWin) {
-        return {
-            ratio: suite.quickWin.ratio,
-            label: describeFaster(suite.quickWin.ratio),
-            title: `${suite.quickWin.fastest.name} vs. ${suite.quickWin.common.name}, the way most code does it`
-        };
-    }
-    const tests = suite.ranking?.tests ?? [];
-    const slowest = tests[tests.length - 1];
-    //every card's chin says something, so they all line up
-    if (tests.length === 0) {
-        return { label: 'Not run yet', neutral: true };
-    }
-    if (tests.length === 1) {
-        return { label: 'One approach', neutral: true };
-    }
-    if (!(slowest.relative >= 1.05)) {
-        return { ratio: slowest.relative, label: 'All about the same', neutral: true, title: 'Every approach is within 5% of the fastest' };
-    }
-    return {
-        ratio: slowest.relative,
-        label: `up to ${describeFaster(slowest.relative)}`,
-        title: `${tests[0].name} vs. ${slowest.name}, the slowest approach`
-    };
-}
-
-export default function AnswerCard({ index, suite, limit = 6, showSpeed = true, showCategory = true, showChin = false, speedAsValue = true }) {
+export default function AnswerCard({ suite, limit = 6, showSpeed = true, speedAsValue = true }) {
     const ranking = suite.ranking;
-    const gain = cardGain(suite);
     const winner = ranking?.tests[0];
     //full code for the hover popovers, fetched on first hover. (onPointerEnter below, not onMouseEnter: Docusaurus's Link
     //replaces onMouseEnter with its own preload handler)
@@ -87,13 +49,6 @@ export default function AnswerCard({ index, suite, limit = 6, showSpeed = true, 
                     ? <RankingBars ranking={ranking} limit={limit} codeFor={codeFor} showCode={showCode} showSpeed={showSpeed} speedAsValue={speedAsValue} winnerBadge={runnerUpGain(ranking)} />
                     : <div className="results-muted results-small">Not run yet</div>}
             </div>
-            {showChin && <div className="dash-answer__chin">
-                <span className={`dash-win__gain ${gain.neutral ? 'dash-win__gain--neutral' : ''}`} title={gain.title}>{gain.label}</span>
-                <div className="dash-answer__badges">
-                    {suite.retired && <Badge kind="warn">retired</Badge>}
-                    {showCategory && <CategoryFilter index={index} category={suite.category} />}
-                </div>
-            </div>}
         </Link>
     );
 }
@@ -104,30 +59,7 @@ export default function AnswerCard({ index, suite, limit = 6, showSpeed = true, 
  */
 function runnerUpGain(ranking) {
     const runnerUp = ranking?.tests[1];
-    return runnerUp?.relative >= 1.05 ? describeFaster(runnerUp.relative) : undefined;
-}
-
-/**
- * The category badge, which filters the benchmark library to that category instead of opening the card's benchmark.
- * (A span acting as a button: the whole card is already a link, and links can't nest)
- */
-function CategoryFilter({ index, category }) {
-    const history = useHistory();
-    const libraryUrl = useBaseUrl('/benchmarks');
-    if (!index?.categories?.some(c => c.key === category)) {
-        return null;
-    }
-    const go = (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        history.push(`${libraryUrl}?category=${encodeURIComponent(category)}`);
-    };
-    return (
-        <span role="button" tabIndex={0} className="dash-answer__category" title="Show all benchmarks in this category"
-            onClick={go} onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && go(e)}>
-            <CategoryBadge index={index} category={category} asText />
-        </span>
-    );
+    return runnerUp?.relative >= SAME_SPEED_RATIO ? describeFaster(runnerUp.relative) : undefined;
 }
 
 /**

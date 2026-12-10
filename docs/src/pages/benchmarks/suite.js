@@ -8,7 +8,7 @@ import React, { useMemo, useState } from 'react';
 import Link from '@docusaurus/Link';
 import useDocusaurusContext from '@docusaurus/useDocusaurusContext';
 import {
-    useIndex, useData, useQuery, useMetricPreference, median, toMetric, metricLabel, formatNumber, formatDate, compareFirmware,
+    useIndex, useData, useQuery, useMetricPreference, toMetric, metricLabel, formatNumber, formatDate, compareFirmware,
     firmwareLabel, modelLabel, color, BUILD_DASHES, orderThreads
 } from '../../components/results/data';
 import { ResultsLayout, Panel, Select, Segmented, Badge, DataState, HighlightedCode, InlineMarkdown, describeRatio, RankingBars, rankingAgreement, describeVsFastest, formatChange, describeSlower, SpeedValue, CodeEyeToggle } from '../../components/results/ui';
@@ -100,7 +100,7 @@ function Suite({ index, summary, file }) {
             <p className="results-muted results-small">
                 {summary.tests.length} test{summary.tests.length === 1 ? '' : 's'}
                 {summary.variants.filter(v => v.key).length > 0 && ` · ${summary.variants.filter(v => v.key).length} variants`}
-                {summary.file && <> · <a href={`${siteConfig.customFields.repoUrl}/blob/master/${summary.file}`} target="_blank" rel="noopener noreferrer">{summary.file}</a></>}
+                {summary.file && <> · <a href={`${siteConfig.customFields.repoUrl}/blob/${siteConfig.customFields.editBranch}/${summary.file}`} target="_blank" rel="noopener noreferrer">{summary.file}</a></>}
                 {summary.aliases?.length > 0 && ` · formerly: ${summary.aliases.join(', ')}`}
             </p>
         </div>

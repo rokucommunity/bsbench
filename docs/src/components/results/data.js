@@ -86,15 +86,6 @@ export function useQuery() {
     return [query, setQuery];
 }
 
-export function median(values) {
-    if (!values.length) {
-        return undefined;
-    }
-    const sorted = [...values].sort((a, b) => a - b);
-    const mid = Math.floor(sorted.length / 2);
-    return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
-}
-
 export function toMetric(us, metric) {
     if (!us) {
         return undefined;
@@ -208,7 +199,7 @@ export function formatDate(value, withTime = false) {
     if (!value) {
         return '–';
     }
-    const date = typeof value === 'number' ? new Date(value) : new Date(value);
+    const date = new Date(value);
     return withTime
         ? date.toLocaleString(undefined, { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
         : date.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
@@ -224,6 +215,13 @@ export function compareFirmware(a, b) {
         }
     }
     return 0;
+}
+
+/**
+ * `16.1.4.1210` -> `16.1.4`
+ */
+export function shortFirmware(full) {
+    return (full ?? '').split('.').slice(0, 3).join('.');
 }
 
 /**
@@ -251,8 +249,10 @@ export function color(i) {
  */
 export const BUILD_DASHES = [[], [6, 4], [2, 3], [10, 3, 2, 3]];
 
-export function orderThreads(threads, preferred = []) {
-    const order = [...(preferred ?? []), 'main', 'render', 'task'];
+/**
+ * Threads in the order the suite declares them (`summary.threads`), then any others alphabetically
+ */
+export function orderThreads(threads, order = []) {
     return [...threads].sort((a, b) => {
         const ia = order.indexOf(a);
         const ib = order.indexOf(b);

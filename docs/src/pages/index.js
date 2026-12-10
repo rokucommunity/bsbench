@@ -10,7 +10,7 @@ import Layout from '@theme/Layout';
 import useDocusaurusContext from '@docusaurus/useDocusaurusContext';
 import { useHistory } from '@docusaurus/router';
 import useBaseUrl from '@docusaurus/useBaseUrl';
-import { useIndex, useData, useMetricPreference } from '../components/results/data';
+import { useIndex, useData, useMetricPreference, shortFirmware } from '../components/results/data';
 import OsChangeRow from '../components/results/OsChangeRow';
 import { describeRatio } from '../components/results/ui';
 import AnswerCard from '../components/results/AnswerCard';
@@ -18,8 +18,6 @@ import AnswerCard from '../components/results/AnswerCard';
 const suiteUrl = (key) => `/benchmarks/suite?key=${encodeURIComponent(key)}`;
 //how many quick wins the home page shows before sending people to the full list
 const MAX_WINS = 6;
-//"16.1.4" from "16.1.4.1210"
-const shortFirmware = (fw) => (fw ?? '').split('.').slice(0, 3).join('.');
 
 export default function Dashboard() {
     const { siteConfig } = useDocusaurusContext();
@@ -101,7 +99,7 @@ function SuiteSearch({ suites }) {
             history.push(`${libraryUrl}?q=${encodeURIComponent(text)}`);
         }}>
             <input type="search" value={text} onChange={e => setText(e.target.value)} aria-label="Search benchmarks"
-                placeholder="Try “string”, “type check”, “array” or “node field”" />
+                placeholder={`Search ${suites.length} benchmarks`} />
             {needle && (
                 <div className="dash-search__results">
                     {matches.length === 0 && <div className="dash-search__empty">No benchmarks match “{text}”.</div>}
@@ -126,9 +124,6 @@ function SuiteSearch({ suites }) {
 }
 
 /**
- * The featured questions (`@suite({ featured: true, question })`), each with every approach ranked
- */
-/**
  * The biggest wins: suites where the way most people write it (`@test({ common: true })`) is much slower than the
  * fastest approach, biggest gain first
  */
@@ -150,7 +145,7 @@ function QuickWins({ index, suites }) {
                 Common BrightScript code, and the faster way to write it, biggest gain first. Measured on every Roku model we test, on its latest Roku OS.
             </p>
             <div className="dash-answers">
-                {wins.map(suite => <AnswerCard key={suite.key} index={index} suite={suite} />)}
+                {wins.map(suite => <AnswerCard key={suite.key} suite={suite} />)}
             </div>
             <div className="dash-answers__more">
                 <Link className="button button--primary button--lg" to="/benchmarks">See all {suites.length} benchmarks</Link>
@@ -196,7 +191,7 @@ function OsLatestChanges({ data }) {
                 </div>
             </div>
             <p className="results-muted results-small dash-section__lede">
-                Same code, new Roku OS. Roku OS {to} made these faster or slower without a single line changing, on every model we test.
+                Same code, new Roku OS. Roku OS {to} made these faster or slower without a single line changing, on every model that ran both versions.
             </p>
             <div className="os-changes">
                 {group('up', 'Biggest speedups', speedups)}

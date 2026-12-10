@@ -106,11 +106,14 @@ function describeSlowerBy(timeRatio) {
     return timeRatio < 2 ? `${Math.round((timeRatio - 1) * 100)}% slower` : `${formatMultiple(timeRatio)} slower`;
 }
 
+/** two speeds closer than this time ratio are "about the same" */
+export const SAME_SPEED_RATIO = 1.05;
+
 /**
  * "3.2x faster than", "45% faster than", "about the same speed as". `ratio` = slower time / faster time
  */
 export function describeRatio(ratio) {
-    if (!ratio || ratio < 1.05) {
+    if (!ratio || ratio < SAME_SPEED_RATIO) {
         return 'about the same speed as';
     }
     return `${describeFaster(ratio)} than`;
@@ -123,20 +126,17 @@ export function describeSlower(relative) {
     if (relative <= 1) {
         return 'fastest';
     }
-    if (relative < 1.05) {
+    if (relative < SAME_SPEED_RATIO) {
         return 'about the same';
     }
     return describeSlowerBy(relative);
 }
 
-/** changes smaller than this are noise (matches OS_CHANGE_THRESHOLD in scripts/src/site/rollup.ts) */
-const OS_CHANGE_THRESHOLD = 0.05;
-
 /**
  * A short note when an approach got clearly faster or slower on the latest Roku OS update, on every device that has data
  */
 export function OsChangeNote({ osChange }) {
-    if (!osChange?.consistent || Math.abs(Math.log(osChange.change)) < Math.log(1 + OS_CHANGE_THRESHOLD)) {
+    if (!osChange?.noticeable) {
         return null;
     }
     const faster = osChange.change > 1;
@@ -147,10 +147,6 @@ export function OsChangeNote({ osChange }) {
     );
 }
 
-/**
- * Every approach in a suite, fastest first, platform-wide (see computeRanking in scripts/src/site/rollup.ts).
- * Bar length is speed relative to the fastest
- */
 /** at this many times slower than the fastest, a bar is fully red */
 const SLOWEST_COLOR_AT = 8;
 
@@ -325,10 +321,10 @@ export function CodeEyeToggle({ open, onToggle }) {
  * A baseline's speed against the fastest approach: "4x faster", "about the same", "45% slower"
  */
 export function describeVsFastest(relative) {
-    if (relative < 1 / 1.05) {
+    if (relative < 1 / SAME_SPEED_RATIO) {
         return describeFaster(1 / relative);
     }
-    return relative < 1.05 ? 'about the same' : describeSlower(relative);
+    return relative < SAME_SPEED_RATIO ? 'about the same' : describeSlower(relative);
 }
 
 /**
@@ -361,31 +357,8 @@ export function formatChange(change) {
     return `${change > 1 ? '+' : '−'}${pct >= 10 ? Math.round(pct) : pct.toFixed(1)}%`;
 }
 
-/**
- * A category label that links to the library filtered to that category. Pass `asText` inside other links
- */
-export function CategoryBadge({ index, category, asText }) {
-    const label = index?.categories?.find(c => c.key === category)?.label;
-    if (!label) {
-        return null;
-    }
-    if (asText) {
-        return <span className={`results-category results-category--${category}`}>{label}</span>;
-    }
-    return <Link className={`results-category results-category--${category}`} to={`/benchmarks?category=${category}`}>{label}</Link>;
-}
-
 export function Badge({ kind, children }) {
     return <span className={`results-badge ${kind ? `results-badge--${kind}` : ''}`}>{children}</span>;
-}
-
-export function Stat({ value, label }) {
-    return (
-        <div className="results-stat">
-            <div className="results-stat__value">{value}</div>
-            <div className="results-stat__label">{label}</div>
-        </div>
-    );
 }
 
 /**

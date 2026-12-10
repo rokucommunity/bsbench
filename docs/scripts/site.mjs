@@ -143,8 +143,6 @@ async function highlightSiteData() {
                 for (const t of [...(suite.ranking?.tests ?? []), ...(suite.ranking?.baselines ?? [])]) {
                     await highlight(t);
                 }
-                await highlight(suite.quickWin?.common);
-                await highlight(suite.quickWin?.fastest);
             }
             index.highlighted = true;
             fs.writeFileSync(indexFile, JSON.stringify(index));

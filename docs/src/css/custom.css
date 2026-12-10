@@ -506,46 +506,6 @@ img {
     margin-bottom: 0.75rem;
 }
 
-.results-stats {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-    gap: 0.75rem;
-    margin: 1.25rem 0;
-}
-
-.results-stat {
-    padding: 0.75rem 1rem;
-    border: 1px solid var(--ifm-color-emphasis-200);
-    border-radius: var(--ifm-global-radius);
-    background: var(--ifm-background-surface-color);
-}
-
-.results-stat__value {
-    font-size: 1.4rem;
-    font-weight: 650;
-}
-
-.results-stat__label {
-    font-size: 0.75rem;
-    color: var(--ifm-color-emphasis-600);
-}
-
-.results-cards {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-    gap: 0.75rem;
-}
-
-.results-card {
-    padding: 0.75rem 0.9rem;
-    border: 1px solid var(--ifm-color-emphasis-200);
-    border-radius: var(--ifm-global-radius);
-}
-
-.results-card__title {
-    font-weight: 600;
-}
-
 .results-controls {
     display: flex;
     flex-wrap: wrap;
@@ -554,7 +514,6 @@ img {
     margin: 1rem 0 1.25rem;
 }
 
-.results-controls--inline,
 .results-controls--tight {
     margin: 0;
 }
@@ -734,12 +693,6 @@ img {
     color: #f0a648;
 }
 
-.results-note {
-    margin-top: 0.5rem;
-    font-size: 0.75rem;
-    color: var(--ifm-color-emphasis-600);
-}
-
 .results-empty {
     padding: 1.5rem;
     text-align: center;
@@ -841,12 +794,6 @@ img {
     font-size: 1.15rem;
     opacity: 0.92;
     margin-bottom: 1.5rem;
-}
-
-.dash-hero__buttons {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.75rem;
 }
 
 .dash-hero__outline {
@@ -1123,37 +1070,6 @@ html[data-theme='dark'] .dash-band:nth-child(even) {
     vertical-align: 0.1em;
 }
 
-/* title and gain read as one unit */
-.dash-answer__chin .dash-win__gain {
-    font-size: 1.05rem;
-    line-height: 1.3;
-    white-space: nowrap;
-}
-
-/* "All about the same" and friends: same size and spot, without the green */
-.dash-answer__chin .dash-win__gain--neutral,
-[data-theme='dark'] .dash-answer__chin .dash-win__gain--neutral {
-    color: var(--ifm-color-emphasis-700);
-}
-
-/* the chin: the gain on the left, the category on the right, always at the very bottom of the card */
-.dash-answer__chin {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.75rem;
-    padding: 0.45rem 1.1rem;
-    border-top: 1px solid var(--bsb-card-border);
-    border-radius: 0 0 var(--ifm-global-radius) var(--ifm-global-radius);
-    background: var(--bsb-card-chin);
-}
-
-.dash-answer__badges {
-    display: flex;
-    flex: none;
-    gap: 0.35rem;
-}
-
 /* suite page: the "all code" disclosure above the ranking */
 .ranking-toolbar {
     display: flex;
@@ -1190,17 +1106,6 @@ html[data-theme='dark'] .dash-band:nth-child(even) {
 /* rows with open code: a little more room between them, so each code block clearly belongs to the row above it */
 .ranking:has(.ranking__row--code-open) {
     row-gap: 1.1rem;
-}
-
-/* the category badge filters the library (it doesn't open the card) */
-.dash-answer__category {
-    cursor: pointer;
-    border-radius: 999px;
-}
-
-.dash-answer__category:hover .results-category {
-    filter: brightness(1.12);
-    text-decoration: underline;
 }
 
 .dash-answer__results {
@@ -1299,17 +1204,6 @@ html[data-theme='dark'] .dash-band:nth-child(even) {
     background: transparent !important;
 }
 
-.dash-win__gain {
-    font-size: 1.5rem;
-    font-weight: 750;
-    line-height: 1.15;
-    color: #1a7f4b;
-}
-
-[data-theme='dark'] .dash-win__gain {
-    color: #4cc38a;
-}
-
 .dash-answers__more {
     display: flex;
     justify-content: center;
@@ -1334,10 +1228,6 @@ html[data-theme='dark'] .dash-band:nth-child(even) {
     font-weight: 650;
     font-size: 1.05rem;
     line-height: 1.3;
-}
-
-.dash-answer__footer {
-    margin-top: auto;
 }
 
 /*
@@ -1703,36 +1593,6 @@ html[data-theme='dark'] .dash-band:nth-child(even) {
     white-space: nowrap;
 }
 
-/* "Is Roku OS getting faster?": headline number on the left, trend line on the right */
-.dash-os-trend {
-    display: grid;
-    grid-template-columns: minmax(14rem, 1fr) 2fr;
-    gap: 1.5rem;
-    align-items: center;
-    margin-bottom: 0.5rem;
-}
-
-.dash-os-trend__number {
-    font-size: 2.4rem;
-    font-weight: 700;
-    line-height: 1.1;
-}
-
-.dash-os-trend__label {
-    margin-top: 0.35rem;
-    font-size: 1rem;
-}
-
-.dash-os-trend__chart {
-    min-width: 0;
-}
-
-@media (max-width: 700px) {
-    .dash-os-trend {
-        grid-template-columns: 1fr;
-    }
-}
-
 /* "Biggest changes · Roku OS a → b": two columns of compact rows, each with a diverging bar (red left = slower, green right = faster) */
 .dash-changes__title {
     display: flex;
@@ -1955,8 +1815,7 @@ html[data-theme='dark'] .os-change {
     background: currentColor;
 }
 
-.os-changes__count,
-.os-changes__sorted {
+.os-changes__count {
     font-family: var(--ifm-font-family-monospace);
     font-size: 0.78rem;
     color: var(--osc-muted);
@@ -1971,10 +1830,6 @@ html[data-theme='dark'] .os-change {
     border-top: 1px solid var(--osc-border);
     font-size: 0.82rem;
     color: var(--osc-muted);
-}
-
-.os-changes__sorted {
-    margin-left: auto;
 }
 
 .os-changes__legend {
@@ -2439,27 +2294,6 @@ html[data-theme='dark'] .os-change {
     color: var(--brand-deep);
 }
 
-/* ---------- Category labels ---------- */
-.results-category {
-    display: inline-block;
-    padding: 0 0.55rem;
-    border-radius: 999px;
-    font-size: 0.72rem;
-    font-weight: 600;
-    background: var(--ifm-color-primary);
-    color: #fff;
-}
-
-[data-theme='dark'] .results-category {
-    color: #1a1720;
-}
-
-a.results-category:hover {
-    color: #fff;
-    text-decoration: none;
-    opacity: 0.9;
-}
-
 /* ---------- Benchmark library (src/pages/benchmarks/index.js) ---------- */
 .library-filters {
     display: flex;
@@ -2514,55 +2348,6 @@ a.results-category:hover {
 
 [data-theme='dark'] .library-chips button.active {
     color: #1a1720;
-}
-
-.library-group {
-    margin-bottom: 2rem;
-}
-
-.library-group h2 {
-    margin-bottom: 0.2rem;
-}
-
-.library-cards {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
-    gap: 0.75rem;
-}
-
-.library-card {
-    display: flex;
-    flex-direction: column;
-    gap: 0.4rem;
-    padding: 0.9rem 1rem;
-    border: 1px solid var(--ifm-color-emphasis-200);
-    border-radius: var(--ifm-global-radius);
-    background: var(--ifm-background-surface-color);
-    color: var(--ifm-font-color-base);
-    transition: border-color 150ms;
-}
-
-.library-card:hover {
-    color: var(--ifm-font-color-base);
-    text-decoration: none;
-    border-color: var(--ifm-color-primary);
-}
-
-.library-card__title {
-    font-weight: 650;
-}
-
-.library-card__description {
-    font-size: 0.87rem;
-    color: var(--ifm-color-emphasis-800);
-}
-
-.library-card__finding {
-    font-size: 0.85rem;
-    padding: 0.4rem 0.6rem;
-    border-radius: 0.4rem;
-    background: var(--ifm-color-emphasis-100);
-    margin-top: auto;
 }
 
 /* ---------- Suite page (src/pages/benchmarks/suite.js) ---------- */
