@@ -17,10 +17,6 @@ on:
   schedule:
     # 07:00 UTC = 2-3am US Eastern, when the shared device runners are idle
     - cron: '0 7 * * *'
-  # TEMPORARY, remove before merging: run a full test on one device (bronley-a4) on every push to this PR's branch,
-  # storing the result in bsbench-results. workflow_dispatch only works once this file is on master
-  push:
-    branches: [result-storage]
   workflow_dispatch:
     inputs:
       devices:
@@ -51,8 +47,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # TEMPORARY: the push trigger above runs on bronley-a4 only
-        device: ${{ fromJSON(github.event_name == 'push' && '["bronley-a4"]' || inputs.devices || vars.BSBENCH_DEVICES || '["roku-latest"]') }}
+        device: ${{ fromJSON(inputs.devices || vars.BSBENCH_DEVICES || '["roku-latest"]') }}
     runs-on: [self-hosted, '${{ matrix.device }}', enabled]
     # the full suite takes roughly 3 hours per device
     timeout-minutes: 600
@@ -161,14 +156,13 @@ jobs:
           pattern: results-*
           path: incoming
       - name: Ingest results
-        # (push: TEMPORARY test trigger, see the top of this file)
-        if: ${{ github.event_name == 'schedule' || github.event_name == 'push' || inputs.store }}
+        if: ${{ github.event_name == 'schedule' || inputs.store }}
         # every device runs, but only one run per hardware model + Roku OS build per day is stored (see ingest.ts)
         run: npm run data:ingest -- --data-dir results-repo --from incoming
       - name: Update rolled-up data for finished years
         run: npm run data:rollup -- --data-dir results-repo --cache-dir .rollup-cache ${{ steps.rebuild.outputs.all == 'true' && '--all' || '--closed-years' }}
       - name: Commit to bsbench-results
-        if: ${{ github.event_name == 'schedule' || github.event_name == 'push' || inputs.store }}
+        if: ${{ github.event_name == 'schedule' || inputs.store }}
         working-directory: results-repo
         run: |
           git config user.name "github-actions[bot]"
