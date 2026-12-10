@@ -6,12 +6,15 @@ on:
   push:
     branches:
       - master
+      # TEMPORARY, remove before merging: publish the site from this PR's branch so it can be checked before merge
+      - result-storage
     paths:
       - 'docs/**'
       - 'scripts/src/site/**'
       - 'scripts/src/data/**'
       - 'scripts/src/results/**'
       - 'scripts/ci/**'
+      - '.github/workflows/website.yml'
   workflow_dispatch:
 
 concurrency:
