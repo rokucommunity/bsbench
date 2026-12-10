@@ -14,8 +14,8 @@
     "data:rollup": "ts-node scripts/src/site/rollup.ts cache",
     "site:data": "ts-node scripts/src/site/rollup.ts publish",
     "site:demo": "npm run build && node scripts/dev/make-synthetic-data.js && npm run data:rollup -- --data-dir .tmp/synthetic --closed-years && npm run site:data -- --data-dir .tmp/synthetic",
-    "docs": "npm install --prefix docs && npm run start --prefix docs",
-    "build-docs": "npm install --prefix docs && npm run build --prefix docs"
+    "docs": "cd docs && npm install && npm run start",
+    "build-docs": "cd docs && npm install && npm run build"
   },
   "mocha": {
     "spec": "scripts/src/**/*.spec.ts",
@@ -49,5 +49,11 @@
   },
   "ropm": {
     "rootDir": "src"
+  },
+  "overrides": {
+    "form-data": "^4.0.7",
+    "js-yaml": "^4.3.3",
+    "serialize-javascript": "^7.1.5",
+    "uuid": "^11.1.1"
   }
 }
