@@ -1,4 +1,4 @@
-@suite({ category: "language", title: "Ternary operator", description: "A plain `if`/`else` vs. the two ways BrighterScript has transpiled `a ? b : c`: the `bslib_ternary` helper and an inline function." })
+@suite({ category: "BrighterScript syntax", title: "Ternary operator", description: "A plain `if`/`else` vs. the two ways BrighterScript has transpiled `a ? b : c`: the `bslib_ternary` helper and an inline function." })
 namespace TernaryPerformance
     sub setup()
         aa = {

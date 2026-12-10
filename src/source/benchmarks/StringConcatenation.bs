@@ -1,4 +1,4 @@
-@suite({ question: "Join strings", category: "strings", title: "Joining strings", description: "Ten ways to join 26 strings: `+`, literals, `join`, `.format()`, `.arg()`, a custom helper and more." })
+@suite({ question: "Join strings", category: "Strings", title: "Joining strings", description: "Ten ways to join 26 strings: `+`, literals, `join`, `.format()`, `.arg()`, a custom helper and more." })
 namespace StringConcatenation
     sub setup()
         value = 1

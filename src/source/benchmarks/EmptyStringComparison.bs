@@ -1,4 +1,4 @@
-@suite({ question: "Check if a string is empty", category: "strings", title: "Checking for an empty string", description: "`value = """"` vs. `value.isEmpty()`, on literals and variables, empty and non-empty." })
+@suite({ question: "Check if a string is empty", category: "Strings", title: "Checking for an empty string", description: "`value = """"` vs. `value.isEmpty()`, on literals and variables, empty and non-empty." })
 namespace EmptyStringComparison
     sub setup()
         result = invalid

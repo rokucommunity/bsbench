@@ -59,6 +59,18 @@ describe('rollup', () => {
         fs.rmSync(tempDir, { recursive: true, force: true });
     });
 
+    it('lists the categories the suites name, nothing else', () => {
+        catalog.suites[0].category = 'Numbers & operators';
+        catalog.hash = computeCatalogHash(catalog);
+        fs.writeFileSync(path.join(dataDir, 'catalog', `${catalog.hash}.json`), JSON.stringify(catalog));
+        writeRun(catalog, '2026-01-01T07:00:00.000Z', 'u', '4850X', '16.0.0', 1);
+        publishSiteData({ dataDir, outDir, cacheDir: path.join(tempDir, 'cache'), currentYear: 2026, log: () => { } });
+
+        const index = readJson('index.json');
+        expect(index.categories).to.eql([{ key: 'numbers-operators', label: 'Numbers & operators', suiteCount: 1 }]);
+        expect(index.suites[0].category).to.equal('numbers-operators');
+    });
+
     it('builds one series per model and Roku OS build, merging units, and applies renames', () => {
         writeRun(catalog, '2026-01-01T07:00:00.000Z', 'bronley-a4', '4850X', '15.1.2', 2, 'plus');
         //a different unit of the same model on the same build continues the same line

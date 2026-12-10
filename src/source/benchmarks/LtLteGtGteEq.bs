@@ -1,4 +1,4 @@
-@suite({ category: "numbers", title: "Comparison operators", description: "Are `<`, `<=`, `>`, `>=` and `=` all the same speed?" })
+@suite({ category: "Numbers & operators", title: "Comparison operators", description: "Are `<`, `<=`, `>`, `>=` and `=` all the same speed?" })
 namespace LtLteGtGteEq
     function setup()
         result = invalid

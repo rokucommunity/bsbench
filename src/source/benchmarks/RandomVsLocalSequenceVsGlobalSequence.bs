@@ -1,4 +1,4 @@
-@suite({ category: "numbers", title: "Generating unique ids", description: "`rnd()` vs. a local counter vs. a global counter." })
+@suite({ category: "Numbers & operators", title: "Generating unique ids", description: "`rnd()` vs. a local counter vs. a global counter." })
 namespace RandomVsLocalSequenceVsGlobalSequence
     sub setup()
         result = 1

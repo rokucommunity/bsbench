@@ -1,4 +1,4 @@
-@suite({ category: "functions", title: "The cost of a function call", description: "`1 + 1` inline vs. the same thing inside a function call." })
+@suite({ category: "Functions & control flow", title: "The cost of a function call", description: "`1 + 1` inline vs. the same thing inside a function call." })
 namespace FunctionCall
     sub setup()
         m.one = 1

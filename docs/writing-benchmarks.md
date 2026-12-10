@@ -65,7 +65,7 @@ The website shows each suite as a card in the benchmark library and on its own p
 ' Markdown works here, including `code` and lists.
 @suite({
     title: "Joining strings"
-    category: "strings"
+    category: "Strings"
     description: "Ten ways to join 26 strings: `+`, `join`, `.format()` and more."
     question: "Join strings"
 })
@@ -73,7 +73,7 @@ namespace StringConcatenation
 ```
 
 - **`title`**: what the suite is called on the site. Defaults to the namespace name.
-- **`category`**: one of `strings`, `arrays`, `objects`, `types`, `numbers`, `functions`, `scenegraph`, `errors`, `language`, `platform` (see `scripts/src/results/categories.ts`). The build warns about anything else.
+- **`category`**: the topic's name as the site shows it, e.g. `"Strings"` or `"SceneGraph"`. Suites with the same name are grouped together, so reuse an existing one when it fits. The site's list of topics is whatever the suites use.
 - **`description`**: one or two sentences on what's being compared. Use backticks for code.
 - **`question`**: the task the suite answers, short and without "What's the fastest way to" (the site already asks that), e.g. "Check if a value is a number". Used as the heading on the site instead of the title.
 - **The comment block directly above `@suite`** is the suite's write-up: markdown shown under "About this benchmark". Explain why the comparison matters or what's surprising, not the numbers, which the site shows for you.

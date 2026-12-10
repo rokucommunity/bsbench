@@ -1,4 +1,4 @@
-@suite({ category: "objects", title: "Setting properties from a function", description: "Returning a value from a function vs. setting it on a passed-in object vs. setting it on `m`." })
+@suite({ category: "Associative arrays", title: "Setting properties from a function", description: "Returning a value from a function vs. setting it on a passed-in object vs. setting it on `m`." })
 namespace SetPropsOnObject
     sub setup()
         baseObject = {}

@@ -1,4 +1,4 @@
-@suite({ category: "numbers", title: "Add vs. increment", description: "Is `value++` faster than `value = value + 1`?" })
+@suite({ category: "Numbers & operators", title: "Add vs. increment", description: "Is `value++` faster than `value = value + 1`?" })
 namespace AddVsIncrement
     sub setup()
         value = 1

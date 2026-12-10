@@ -3,7 +3,6 @@ import { SourceNode } from 'source-map';
 import * as fs from 'fs';
 import * as path from 'path';
 import { Catalog, CatalogSuite, CURRENT_CATALOG_SCHEMA_VERSION, computeCatalogHash, hash, normalizeCode, toKey } from './results/schema';
-import { CATEGORIES } from './results/categories';
 
 /**
  * Options passed to the plugin through the bsconfig (`bsbenchOptions`). All optional.
@@ -60,15 +59,6 @@ class BsBenchPlugin implements CompilerPlugin {
 
     beforeFileValidate(event: BeforeFileValidateEvent) {
         for (const suite of this.findSuites(event.file)) {
-            const category = suite.config.category;
-            if (category !== undefined && !CATEGORIES.some(x => x.key === category)) {
-                event.program.diagnostics.register({
-                    location: suite.annotation.location,
-                    severity: DiagnosticSeverity.Warning,
-                    code: 'bsbench-unknown-category',
-                    message: `Unknown category "${category}". Use one of: ${CATEGORIES.map(x => x.key).join(', ')} (see scripts/src/results/categories.ts)`
-                });
-            }
             //test keys are the stable identity of a test in stored results, so they must be unique within the suite
             const seenKeys = new Map<string, string>();
             for (const test of this.findTests(suite)) {
@@ -912,7 +902,7 @@ interface Suite {
         title?: string;
         /** one or two sentences on what the suite compares and why it matters */
         description?: string;
-        /** one of the keys in scripts/src/results/categories.ts */
+        /** the category's display name, e.g. "Strings". Suites that give the same name are grouped together */
         category?: string;
         /** the task this suite answers, short: "Check if a value is a number" (the site supplies "the fastest way to…") */
         question?: string;

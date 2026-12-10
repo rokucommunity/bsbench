@@ -1,6 +1,6 @@
 @suite({
     question: "Filter an array"
-    category: "arrays"
+    category: "Arrays"
     title: "Filtering an array"
     description: "Removing items by building a new array, by deleting in place, or by round-tripping through JSON, for arrays of different sizes."
     variants: {

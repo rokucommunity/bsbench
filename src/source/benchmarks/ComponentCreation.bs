@@ -1,4 +1,4 @@
-@suite({ category: "scenegraph", title: "Creating components", description: "Building a Group with children via `.update()` vs. creating BrightScript and XML components." })
+@suite({ category: "SceneGraph", title: "Creating components", description: "Building a Group with children via `.update()` vs. creating BrightScript and XML components." })
 namespace ComponentCreation
     @test(`CreateObject("roSGNode", "Group").update(...)`)
     sub _()

@@ -1,6 +1,7 @@
 # Results format
 
-Nightly results are stored in a separate repository, [rokucommunity/bsbench-results](https://github.com/rokucommunity/bsbench-results), so this repo stays small to clone. It's cold storage: files are added, never changed.
+Nightly results are stored in a separate repository, [rokucommunity/bsbench-results](https://github.com/rokucommunity/bsbench-results), so this repo stays small to clone. New runs only add files; stored files change only when the format does (see
+"Changing the format").
 
 ```
 runs/<yyyy>/<mm>/<dd>/<deviceKey>_<runId8>.json   one file per device per run (append-only)
@@ -50,7 +51,7 @@ of the UDN, so two physical units of the same model can be told apart.
 
 ## Renaming a benchmark
 
-Raw files are never rewritten. Renames are applied when reading:
+Renames don't touch stored files. They're applied when reading:
 
 ```brighterscript
 @suite({ aliases: ["OldSuiteName"] })
@@ -80,19 +81,17 @@ isn't included, so a benchmark should keep the code it times inside its own name
 caused by editing the benchmark isn't mistaken for a Roku OS regression. Harness changes that make all numbers
 incomparable (a new timer, a new calibration target) should bump `MEASUREMENT_VERSION` in `schema.ts`.
 
-## Backwards compatibility
+## Changing the format
 
 - Every run and catalog file has `kind` and `schemaVersion`.
+- **Only the current format is read.** A breaking change bumps `schemaVersion` and migrates every file stored in
+  bsbench-results in the same change. The readers never learn old formats.
 - **Additive changes don't bump the version.** Readers ignore unknown fields and fill defaults for missing optional
   ones (`readRun()` / `readCatalog()`).
 - Values are named fields, never positions in an array: a sample is `{ "iterations": …, "elapsedMicroseconds": … }`.
   Arrays only hold a series of the same kind of thing.
-- **Breaking changes bump the version** and add a migration to `runMigrations` in `schema.ts`. Old files are upgraded
-  in memory when read; they are never rewritten on disk.
-- Every schema version has a frozen fixture in `scripts/src/results/fixtures/`. `npm test` loads each one through the
-  current reader, so a change that breaks old files fails CI. Never edit or delete a fixture.
-- A reader that sees a *newer* schema than it knows refuses the file (and the site build skips it with a warning)
-  instead of misreading it.
+- A file in any other format is refused (and the site build skips it with a warning) instead of being misread.
+- `npm test` writes a run file and a catalog the way the runner and compiler do, and reads them back.
 - The website only reads rolled-up files (see below), which are rebuilt from raw runs, so their shape can change freely.
   Cached rollups live under a folder named for `ROLLUP_SCHEMA_VERSION`, so a cache in an older shape is never read.
 

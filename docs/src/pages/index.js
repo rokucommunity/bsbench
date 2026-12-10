@@ -12,7 +12,7 @@ import { useHistory } from '@docusaurus/router';
 import useBaseUrl from '@docusaurus/useBaseUrl';
 import { useIndex, useData, useMetricPreference } from '../components/results/data';
 import OsChangeRow from '../components/results/OsChangeRow';
-import { InlineMarkdown, describeRatio } from '../components/results/ui';
+import { describeRatio } from '../components/results/ui';
 import AnswerCard from '../components/results/AnswerCard';
 
 const suiteUrl = (key) => `/benchmarks/suite?key=${encodeURIComponent(key)}`;
@@ -220,7 +220,6 @@ function Categories({ index }) {
                 {categories.map(c => (
                     <Link key={c.key} className="dash-category" to={`/benchmarks?category=${c.key}`}>
                         <div className="dash-category__label">{c.label}</div>
-                        <div className="dash-category__description"><InlineMarkdown text={c.description} /></div>
                         <div className="results-small results-muted">{c.suiteCount} benchmark{c.suiteCount === 1 ? '' : 's'}</div>
                     </Link>
                 ))}

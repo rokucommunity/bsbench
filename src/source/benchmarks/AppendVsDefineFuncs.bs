@@ -1,4 +1,4 @@
-@suite({ category: "objects", title: "Building an object full of functions", description: "Three ways to put 20 functions on an AA: assign them one by one, write an AA literal, or `.Append()` a template." })
+@suite({ category: "Associative arrays", title: "Building an object full of functions", description: "Three ways to put 20 functions on an AA: assign them one by one, write an AA literal, or `.Append()` a template." })
 namespace AppendVsDefineFuncs
     sub setup()
         template = {}

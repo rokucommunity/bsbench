@@ -21,7 +21,6 @@ import * as path from 'path';
 import * as yargs from 'yargs';
 import { DataStore } from '../data/DataStore';
 import { compareFirmware, parseFirmware, toKey } from '../results/schema';
-import { CATEGORIES } from '../results/categories';
 
 /** Bump when the shape of a year cache changes. Caches live under `v<version>/`, so an old cache is never read */
 export const ROLLUP_SCHEMA_VERSION = 2;
@@ -412,6 +411,8 @@ export function publishSiteData(options: PublishOptions) {
     const definitions = store.getSuiteDefinitions();
     const suiteKeys = new Set([...definitions.keys(), ...rollups.flatMap(r => [...r.suites.keys()])]);
     const suiteIndex = [];
+    /** category key -> the name a suite gave it */
+    const categoryLabels = new Map<string, string>();
     //every suite's medians, for the dashboard's comparisons across Roku OS versions
     const allGroups: Array<{ key: string; title: string; question?: string; tests: Array<{ key: string; name: string }>; variants: Array<{ key: string; name: string }>; groups: SummaryGroup[]; ranking?: Ranking }> = [];
     for (const key of suiteKeys) {
@@ -455,6 +456,11 @@ export function publishSiteData(options: PublishOptions) {
         });
         const suite = definition?.suite;
         const title = suite?.title ?? suite?.name ?? key;
+        //a suite names its category (`@suite({ category: "Strings" })`); the list of categories is whatever the suites use
+        const category = suite?.category ? toKey(suite.category) : undefined;
+        if (category && !categoryLabels.has(category)) {
+            categoryLabels.set(category, suite.category);
+        }
         const tests = (suite?.tests ?? []).map(t => ({ key: t.key, name: t.name, baseline: t.baseline, common: t.common, case: t.case, approach: t.approach, snippet: toSnippet(t.code, t.snippet) }));
         const variants = (suite?.variants ?? []).map(v => ({ key: v.key, name: v.name }));
         allGroups.push({ key, title, question: suite?.question, tests, variants, groups: summaryGroups });
@@ -464,7 +470,7 @@ export function publishSiteData(options: PublishOptions) {
             name: suite?.name ?? key,
             title: title,
             question: suite?.question,
-            category: suite?.category,
+            category: category,
             description: suite?.description,
             article: suite?.article,
             file: suite?.file,
@@ -492,7 +498,7 @@ export function publishSiteData(options: PublishOptions) {
             name: suite?.name ?? key,
             title: title,
             question: suite?.question,
-            category: suite?.category,
+            category: category,
             description: suite?.description,
             hasArticle: !!suite?.article,
             ranking: ranking,
@@ -531,7 +537,9 @@ export function publishSiteData(options: PublishOptions) {
         lastRunAt: allRuns.length ? allRuns[allRuns.length - 1].startedAt : undefined,
         models: modelList,
         units: unitList,
-        categories: CATEGORIES.map(c => ({ ...c, suiteCount: suiteIndex.filter(x => x.category === c.key && !x.retired).length })),
+        categories: [...categoryLabels.entries()]
+            .map(([key, label]) => ({ key: key, label: label, suiteCount: suiteIndex.filter(x => x.category === key && !x.retired).length }))
+            .sort((a, b) => a.label.localeCompare(b.label)),
         suites: suiteIndex,
         problems: store.problems
     });

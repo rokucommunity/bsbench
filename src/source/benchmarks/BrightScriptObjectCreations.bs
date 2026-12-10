@@ -1,7 +1,7 @@
 'Many objects can only be created on some threads. Each test lists the threads it works on, as checked on a 4850X
 '(Roku OS 16.1.4): creating one elsewhere fails with "creating MAIN|TASK-only component failed on RENDER thread",
 'and roScreen on the render thread crashes the whole app.
-@suite({ category: "platform", title: "Creating ro* objects", description: "How long `CreateObject()` takes for every built-in BrightScript object type." })
+@suite({ category: "Roku APIs", title: "Creating ro* objects", description: "How long `CreateObject()` takes for every built-in BrightScript object type." })
 namespace BrightScriptObjectCreations
 
     sub setup()

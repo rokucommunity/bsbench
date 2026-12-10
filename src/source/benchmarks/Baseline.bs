@@ -1,4 +1,4 @@
-@suite({ category: "functions", title: "Baseline", description: "A test that does nothing, so you can see the cost of the timing loop itself. Everything else is measured on top of this." })
+@suite({ category: "Functions & control flow", title: "Baseline", description: "A test that does nothing, so you can see the cost of the timing loop itself. Everything else is measured on top of this." })
 namespace Baseline
     @test("does literally nothing")
     sub _()

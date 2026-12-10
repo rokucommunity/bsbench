@@ -1,4 +1,4 @@
-@suite({ category: "scenegraph", title: "Creating built-in nodes", description: "How long `CreateObject(""roSGNode"", ...)` takes for every built-in SceneGraph node type." })
+@suite({ category: "SceneGraph", title: "Creating built-in nodes", description: "How long `CreateObject(""roSGNode"", ...)` takes for every built-in SceneGraph node type." })
 namespace RoSGNodeCreation
 
     @test("baseline: 1 + 1")

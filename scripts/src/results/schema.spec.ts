@@ -1,7 +1,5 @@
 import { expect } from 'chai';
-import * as fs from 'fs';
-import * as path from 'path';
-import { compareFirmware, CURRENT_RUN_SCHEMA_VERSION, getRunFilePath, parseFirmware, readCatalog, readRun, samplesToUsPerOp, toKey } from './schema';
+import { compareFirmware, CURRENT_RUN_SCHEMA_VERSION, getRunFilePath, parseFirmware, readRun, samplesToUsPerOp, toKey } from './schema';
 
 describe('schema', () => {
     describe('toKey', () => {
@@ -51,44 +49,7 @@ describe('schema', () => {
         expect(getRunFilePath({ startedAt: '2026-12-03T07:00:00.000Z', device: { key: '4850X', modelNumber: '4850X' }, runId: 'abcdef12-3456' })).to.equal('runs/2026/12/03/4850x_abcdef12.json');
     });
 
-    describe('backwards compatibility', () => {
-        //Every historical schema version gets a frozen fixture in ./fixtures. Never edit or delete these:
-        //they prove that files already stored in bsbench-results still load.
-        const fixtureDir = path.join(__dirname, 'fixtures');
-        const fixtures = fs.readdirSync(fixtureDir).filter(x => x.endsWith('.json'));
-
-        it('has a run fixture for every schema version', () => {
-            for (let v = 1; v <= CURRENT_RUN_SCHEMA_VERSION; v++) {
-                expect(fixtures, `missing fixtures/run.v${v}.json`).to.include(`run.v${v}.json`);
-            }
-        });
-
-        for (const file of fixtures.filter(x => x.startsWith('run.'))) {
-            it(`reads ${file}`, () => {
-                const run = readRun(JSON.parse(fs.readFileSync(path.join(fixtureDir, file)).toString()));
-                expect(run.schemaVersion).to.equal(CURRENT_RUN_SCHEMA_VERSION);
-                expect(run.results.length).to.be.greaterThan(0);
-                for (const result of run.results) {
-                    expect(result.suite).to.be.a('string');
-                    expect(result.test).to.be.a('string');
-                    expect(result.variant).to.be.a('string');
-                    expect(result.runtime).to.be.a('string');
-                    expect(result.samples[0].iterations).to.be.a('number');
-                    expect(result.samples[0].elapsedMicroseconds).to.be.a('number');
-                }
-                expect(run.device.key).to.be.a('string');
-                expect(run.firmware.version).to.be.a('string');
-            });
-        }
-
-        for (const file of fixtures.filter(x => x.startsWith('catalog.'))) {
-            it(`reads ${file}`, () => {
-                const catalog = readCatalog(JSON.parse(fs.readFileSync(path.join(fixtureDir, file)).toString()));
-                expect(catalog.suites.length).to.be.greaterThan(0);
-                expect(catalog.suites[0].tests[0].aliases).to.be.an('array');
-            });
-        }
-
+    describe('reading', () => {
         it('fills defaults for optional fields', () => {
             const run = readRun({ kind: 'bsbench-run', schemaVersion: 1, results: [{ suite: 's', test: 't', thread: 'main', usPerOp: 1, samples: [{ iterations: 1, elapsedMicroseconds: 1 }] }] });
             expect(run.results[0].runtime).to.equal('brightscript');

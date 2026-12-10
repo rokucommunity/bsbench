@@ -2,12 +2,10 @@
  * The on-disk formats for bsbench results.
  *
  * Compatibility rules (see docs/results-format.md):
- *  - Raw run files and catalogs are append-only. Once written they are never rewritten.
- *  - Additive changes (new optional fields) do NOT bump `schemaVersion`. Readers must ignore unknown fields
- *    and tolerate missing optional ones.
- *  - Breaking changes bump `schemaVersion` and add an entry to `runMigrations`, which upgrades old files
- *    in memory when they are read. A frozen fixture of every historical version lives in `fixtures/` and is
- *    covered by tests, so an old file that stops parsing fails CI.
+ *  - Only the current format is read. Additive changes (new optional fields) keep `schemaVersion`; readers ignore
+ *    unknown fields and tolerate missing optional ones.
+ *  - A breaking change bumps `schemaVersion` and migrates the files stored in bsbench-results in the same change,
+ *    instead of teaching the readers old formats.
  */
 import * as crypto from 'crypto';
 
@@ -152,7 +150,7 @@ export interface CatalogSuite {
     name: string;
     /** display title from `@suite({ title })`. Falls back to `name` */
     title?: string;
-    /** one of the keys in categories.ts */
+    /** the category's display name from `@suite({ category })`, e.g. "Strings" */
     category?: string;
     /** the developer question this suite answers, from `@suite({ question })` */
     question?: string;
@@ -273,36 +271,17 @@ export function compareFirmware(a: Pick<FirmwareInfo, 'version' | 'build'>, b: P
 }
 
 /**
- * Upgrade functions keyed by the version they upgrade FROM. `runMigrations[1]` turns a v1 file into v2, etc.
- * Never edit an existing migration; add a new one.
- */
-const runMigrations: Record<number, (run: any) => any> = {
-    //example for the future:
-    //1: (run) => ({ ...run, schemaVersion: 2, results: run.results.map(r => ({ ...r, newField: ... })) })
-};
-
-const catalogMigrations: Record<number, (catalog: any) => any> = {};
-
-/**
- * Read a run file of any supported schema version and return it in the current shape.
- * Throws for files that are not bsbench runs or are from a NEWER schema than this code understands.
+ * Read a run file, filling defaults for missing optional fields.
+ * Throws for files that are not bsbench runs, or are in any format other than the current one.
  */
 export function readRun(json: any): RunFile {
     if (json?.kind !== 'bsbench-run') {
         throw new Error(`Not a bsbench run file (kind=${json?.kind})`);
     }
-    let run = json;
-    let version = run.schemaVersion;
-    if (typeof version !== 'number' || version < 1) {
-        throw new Error(`Invalid schemaVersion: ${version}`);
+    if (json.schemaVersion !== CURRENT_RUN_SCHEMA_VERSION) {
+        throw new Error(`Run file uses schemaVersion ${json.schemaVersion}, but this reader only reads ${CURRENT_RUN_SCHEMA_VERSION}. Update bsbench, or migrate the file.`);
     }
-    if (version > CURRENT_RUN_SCHEMA_VERSION) {
-        throw new Error(`Run file uses schemaVersion ${version}, but this reader only understands up to ${CURRENT_RUN_SCHEMA_VERSION}. Update bsbench.`);
-    }
-    while (version < CURRENT_RUN_SCHEMA_VERSION) {
-        run = runMigrations[version](run);
-        version = run.schemaVersion;
-    }
+    const run = json;
     //fill defaults for optional fields so consumers don't need to null-check
     return {
         ...run,
@@ -324,15 +303,10 @@ export function readCatalog(json: any): Catalog {
     if (json?.kind !== 'bsbench-catalog') {
         throw new Error(`Not a bsbench catalog file (kind=${json?.kind})`);
     }
-    let catalog = json;
-    let version = catalog.schemaVersion;
-    if (version > CURRENT_CATALOG_SCHEMA_VERSION) {
-        throw new Error(`Catalog uses schemaVersion ${version}, but this reader only understands up to ${CURRENT_CATALOG_SCHEMA_VERSION}. Update bsbench.`);
+    if (json.schemaVersion !== CURRENT_CATALOG_SCHEMA_VERSION) {
+        throw new Error(`Catalog uses schemaVersion ${json.schemaVersion}, but this reader only reads ${CURRENT_CATALOG_SCHEMA_VERSION}. Update bsbench, or migrate the file.`);
     }
-    while (version < CURRENT_CATALOG_SCHEMA_VERSION) {
-        catalog = catalogMigrations[version](catalog);
-        version = catalog.schemaVersion;
-    }
+    const catalog = json;
     return {
         ...catalog,
         suites: (catalog.suites ?? []).map((s: CatalogSuite) => ({

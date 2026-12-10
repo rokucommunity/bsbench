@@ -4,7 +4,7 @@
 ' Option B: one append of a literal    result.append([1, 2])
 ' The crossover point (if any) sets SPREAD_APPEND_THRESHOLD in the compiler.
 ' Secondary factors: an `m.result` target (and building in a local temp instead), and value kinds.
-@suite({ category: "language", title: "Array spread", description: "How array spread (`[...a, 1, 2]`) should be transpiled: one `push` per element, or `append` with a literal." })
+@suite({ category: "BrighterScript syntax", title: "Array spread", description: "How array spread (`[...a, 1, 2]`) should be transpiled: one `push` per element, or `append` with a literal." })
 namespace SpreadTrailingElements
     sub setup()
         defaults = [10, 20]

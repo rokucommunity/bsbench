@@ -2206,12 +2206,6 @@ html[data-theme='dark'] .os-change {
     font-weight: 650;
 }
 
-.dash-category__description {
-    font-size: 0.85rem;
-    color: var(--ifm-color-emphasis-700);
-    flex: 1;
-}
-
 /* ---------- Devices page (src/pages/devices.js) ---------- */
 .devices-intro {
     margin-bottom: 1.75rem;

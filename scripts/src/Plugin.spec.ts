@@ -3,7 +3,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { Program, standardizePath as s } from 'brighterscript';
 import pluginFactory from './Plugin';
-import { Catalog } from './results/schema';
+import { Catalog, readCatalog } from './results/schema';
 
 const tempDir = s`${__dirname}/../../.tmp/plugin-spec`;
 
@@ -50,6 +50,27 @@ describe('Plugin', () => {
             brs: fs.readFileSync(s`${tempDir}/stagingDir/source/bsbench.brs`).toString()
         };
     }
+
+    it('writes a catalog that reads back unchanged', async () => {
+        program.setFile('source/benchmarks/Round.bs', `
+            @suite({ title: "Round trip", category: "Numbers & operators", description: "d", variants: { size: [1, 2] } })
+            namespace Round
+                sub setup()
+                    value = variant.size
+                end sub
+                @test({ name: "add", common: true })
+                sub _()
+                    x = helper(value)
+                end sub
+                function helper(v)
+                    return v + 1
+                end function
+            end namespace
+        `);
+        const { catalog } = await build();
+        expect(readCatalog(JSON.parse(JSON.stringify(catalog)))).to.eql(catalog);
+        expect(catalog.suites[0]).to.include({ category: 'Numbers & operators', title: 'Round trip' });
+    });
 
     it('derives stable keys from names and supports explicit keys and aliases', async () => {
         program.setFile('source/benchmarks/Alpha.bs', `
@@ -213,19 +234,6 @@ describe('Plugin', () => {
         const text = diagnostics().join('\n');
         expect(text).to.include('needs both too');
         expect(text).to.include('has only one approach');
-    });
-
-    it('warns about unknown categories', async () => {
-        program.setFile('source/benchmarks/Bad.bs', `
-            @suite({ category: "nope" })
-            namespace Bad
-                @test("t")
-                sub _()
-                end sub
-            end namespace
-        `);
-        await program.validate();
-        expect(diagnostics().join('\n')).to.include('Unknown category "nope"');
     });
 
     it('flags duplicate test keys', async () => {

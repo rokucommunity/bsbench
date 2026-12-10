@@ -3,7 +3,7 @@
 '
 ' This is one of a family of suites (strings, booleans, arrays, AAs, node trees) that read the same value from each of the
 ' three places, so you can see how much of the cost is the field itself and how much is the size of what's being copied.
-@suite({ question: "Read a value: local, m or node field", category: "scenegraph", title: "Reading a short string: local vs. m vs. node field", description: "How much slower is reading a short string from `m` or a node field than from a local variable?" })
+@suite({ question: "Read a value: local, m or node field", category: "SceneGraph", title: "Reading a short string: local vs. m vs. node field", description: "How much slower is reading a short string from `m` or a node field than from a local variable?" })
 namespace FieldSmallStringAccess
     sub setup()
         theVar = "a short string"

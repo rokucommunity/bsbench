@@ -5,7 +5,7 @@
 ' The crossover point (if any) sets SPREAD_APPEND_THRESHOLD in the compiler.
 ' Secondary factors: a no-spread baseline, `m.result` and deeper targets (and building in a local temp instead),
 ' value kinds, and non-identifier keys (which lower to `result["k-1"] = 1` instead of a dotted set).
-@suite({ category: "language", title: "Object spread", description: "How object spread (`{...a, b: 1}`) should be transpiled: one assignment per member, or `append` with a literal." })
+@suite({ category: "BrighterScript syntax", title: "Object spread", description: "How object spread (`{...a, b: 1}`) should be transpiled: one assignment per member, or `append` with a literal." })
 namespace SpreadTrailingMembers
     sub setup()
         defaults = { x: 1, y: 2 }

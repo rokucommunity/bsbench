@@ -1,4 +1,4 @@
-@suite({ category: "functions", title: "Default parameters", description: "Does a function with 10 or 63 default parameters cost more to call than one with none?" })
+@suite({ category: "Functions & control flow", title: "Default parameters", description: "Does a function with 10 or 63 default parameters cost more to call than one with none?" })
 namespace DefaultParamCounts
     @test()
     sub zero()

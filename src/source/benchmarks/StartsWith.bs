@@ -1,4 +1,4 @@
-@suite({ question: "Check how a string starts", category: "strings", title: "startsWith vs. instr", description: "Is the built-in `.startsWith()` faster than doing it with `instr`?" })
+@suite({ question: "Check how a string starts", category: "Strings", title: "startsWith vs. instr", description: "Is the built-in `.startsWith()` faster than doing it with `instr`?" })
 namespace StartsWith
     sub setup()
         smallString = "Lorem ipsum dolor sit amet, consectetur adipiscing elit"

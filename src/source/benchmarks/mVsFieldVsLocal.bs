@@ -1,5 +1,5 @@
 @suite({
-    category: "scenegraph"
+    category: "SceneGraph"
     title: "Setting and getting: node field vs. m vs. local"
     description: "The cost of reading and writing values on a node field, on `m`, and in a local, for numbers and strings."
     variants: {

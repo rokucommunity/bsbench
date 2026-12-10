@@ -1,5 +1,6 @@
 import { expect } from 'chai';
-import { Runner } from './Runner';
+import { Runner, stringifyRun } from './Runner';
+import { readRun } from './results/schema';
 
 describe('Runner', () => {
     function createRunner() {
@@ -26,6 +27,29 @@ describe('Runner', () => {
         expect(runner.results[0].usPerOp).to.equal(0.5);
         expect(runner.results[0].samples).to.eql([{ iterations: 100, elapsedMicroseconds: 50 }]);
     });
+    it('writes run files that read back unchanged', () => {
+        const runner = createRunner();
+        runner.deviceInfo = { modelNumber: '4850X', modelName: 'Ultra', softwareVersion: '16.1.4', softwareBuild: 1216, udn: 'abc' };
+        runner.catalog = {
+            kind: 'bsbench-catalog',
+            schemaVersion: 1,
+            hash: 'h',
+            suites: [{ key: 'a', name: 'A', runtime: 'brightscript', aliases: [], tests: [{ key: 't', name: 't', codeHash: 'c', aliases: [] }], variants: [{ key: '', name: '' }] }]
+        };
+        event(runner, 'start', { suites: ['a'] });
+        event(runner, 'result', { suite: 'a', test: 't', variant: '', thread: 'main', samples: [{ iterations: 100, elapsedMicroseconds: 50 }, { iterations: 100, elapsedMicroseconds: 70 }] });
+        event(runner, 'error', { suite: 'a', test: 't', message: 'boom' });
+        const written = runner.buildRunFile();
+
+        const read = readRun(JSON.parse(stringifyRun(written)));
+
+        expect(read).to.eql(JSON.parse(JSON.stringify(written)));
+        expect(read.results[0].samples).to.eql([{ iterations: 100, elapsedMicroseconds: 50 }, { iterations: 100, elapsedMicroseconds: 70 }]);
+        expect(read.device).to.include({ key: '4850x', modelNumber: '4850X' });
+        expect(read.firmware).to.include({ version: '16.1.4', build: '1216' });
+        expect(read.errors).to.eql([{ suite: 'a', test: 't', message: 'boom' }]);
+    });
+
     it('keeps the first attempt\'s plan when a retry only runs what was left', () => {
         const runner = createRunner();
         event(runner, 'start', { suites: ['a', 'b', 'c'] });

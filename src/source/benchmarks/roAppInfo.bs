@@ -1,4 +1,4 @@
-@suite({ category: "platform", title: "Reusing roAppInfo", description: "Creating roAppInfo once and reusing it vs. creating it every time you need it." })
+@suite({ category: "Roku APIs", title: "Reusing roAppInfo", description: "Creating roAppInfo once and reusing it vs. creating it every time you need it." })
 namespace roAppInfo
     sub setup()
         result = invalid

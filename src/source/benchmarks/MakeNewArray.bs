@@ -1,4 +1,4 @@
-@suite({ category: "arrays", title: "Creating an empty array", description: "`[]` vs. `CreateObject(""roArray"", ...)` with different sizes and resize settings." })
+@suite({ category: "Arrays", title: "Creating an empty array", description: "`[]` vs. `CreateObject(""roArray"", ...)` with different sizes and resize settings." })
 namespace MakeNewArray
     @test("empty = []")
     sub _()

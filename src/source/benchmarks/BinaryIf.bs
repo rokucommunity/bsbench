@@ -1,4 +1,4 @@
-@suite({ category: "functions", title: "Flat vs. nested if", description: "A chain of `else if` checks vs. nested `if` blocks, when the match is the first, middle or last option." })
+@suite({ category: "Functions & control flow", title: "Flat vs. nested if", description: "A chain of `else if` checks vs. nested `if` blocks, when the match is the first, middle or last option." })
 namespace BinaryIf
     sub setup()
         result = invalid

@@ -1,4 +1,4 @@
-@suite({ question: "Check for a non-empty string", category: "types", title: "Is it a non-empty string?", description: "Combinations of `invalid` checks, `GetInterface()`, `isEmpty()` and comparisons to tell a non-empty string apart from everything else." })
+@suite({ question: "Check for a non-empty string", category: "Type checks", title: "Is it a non-empty string?", description: "Combinations of `invalid` checks, `GetInterface()`, `isEmpty()` and comparisons to tell a non-empty string apart from everything else." })
 namespace IsNonEmptyString
     sub setup()
         text = "full"

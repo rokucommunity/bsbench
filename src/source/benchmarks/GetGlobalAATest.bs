@@ -1,4 +1,4 @@
-@suite({ category: "objects", title: "getGlobalAA() vs. m", description: "Is `getGlobalAA()` any slower than just using `m`?" })
+@suite({ category: "Associative arrays", title: "getGlobalAA() vs. m", description: "Is `getGlobalAA()` any slower than just using `m`?" })
 namespace GetGlobalAATest
 
     @test("getGlobalAA()")

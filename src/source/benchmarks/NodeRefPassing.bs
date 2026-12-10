@@ -1,5 +1,5 @@
 @suite({
-    category: "scenegraph"
+    category: "SceneGraph"
     title: "Passing lists of nodes"
     description: "Getting a list of nodes from an array field vs. child nodes, and looping over them, for lists of different sizes."
     variants: {
