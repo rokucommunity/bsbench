@@ -107,23 +107,24 @@ export function formatNumber(value) {
 }
 
 /**
- * The viewer's preferred speed metric, site-wide: 'us' (time per op, the default) or 'ops' (ops/sec). Set from the
+ * The viewer's preferred speed metric, site-wide: 'ops' (ops/sec, the default) or 'us' (time per op). Set from the
  * navbar switch and kept in localStorage, so it sticks across pages and visits (and syncs across open tabs)
  */
 const METRIC_STORAGE_KEY = 'bsbench.metric';
+const DEFAULT_METRIC = 'ops';
 const metricListeners = new Set();
 
 function readMetricPreference() {
     try {
-        return window.localStorage.getItem(METRIC_STORAGE_KEY) === 'ops' ? 'ops' : 'us';
+        return window.localStorage.getItem(METRIC_STORAGE_KEY) === 'us' ? 'us' : DEFAULT_METRIC;
     } catch {
-        return 'us';
+        return DEFAULT_METRIC;
     }
 }
 
 export function setMetricPreference(metric) {
     try {
-        window.localStorage.setItem(METRIC_STORAGE_KEY, metric === 'ops' ? 'ops' : 'us');
+        window.localStorage.setItem(METRIC_STORAGE_KEY, metric === 'us' ? 'us' : 'ops');
     } catch {
         //storage blocked (private mode etc.): the choice just won't persist
     }
@@ -143,10 +144,10 @@ function subscribeToMetric(listener) {
 }
 
 /**
- * `[metric, setMetric]`. Server rendering always uses 'us'; the stored choice applies right after hydration
+ * `[metric, setMetric]`. Server rendering always uses the default; the stored choice applies right after hydration
  */
 export function useMetricPreference() {
-    const metric = useSyncExternalStore(subscribeToMetric, readMetricPreference, () => 'us');
+    const metric = useSyncExternalStore(subscribeToMetric, readMetricPreference, () => DEFAULT_METRIC);
     return [metric, setMetricPreference];
 }
 
