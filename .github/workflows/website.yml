@@ -15,7 +15,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: site
+  group: website
   cancel-in-progress: true
 
 jobs:
@@ -42,11 +42,17 @@ jobs:
           filter: blob:none
           sparse-checkout: |
             catalog
-            rollups
-      - run: bash scripts/ci/sparse-results.sh results-repo
+      # finished years' rolled-up data, which the nightly workflow keeps in the Actions cache. Read-only here: a year
+      # missing from the cache is rebuilt from raw runs for this build
+      - uses: actions/cache/restore@v6
+        with:
+          path: .rollup-cache
+          key: rollups-${{ github.run_id }}
+          restore-keys: rollups-
+      - run: bash scripts/ci/sparse-results.sh results-repo .rollup-cache
       - name: Build the website
         run: |
-          npm run site:data -- --data-dir results-repo
+          npm run site:data -- --data-dir results-repo --cache-dir .rollup-cache
           npm run build-docs
       - uses: actions/upload-pages-artifact@v5
         with:

@@ -139,23 +139,6 @@ describe('DataStore', () => {
             expect(second.skipped[0]).to.include('already exists');
         });
 
-        it('with policy "changed", skips runs where nothing changed, but keeps a weekly heartbeat', () => {
-            const catalog = makeCatalog([{ key: 's', tests: [{ key: 't' }] }]);
-            write(dataDir, `catalog/${catalog.hash}.json`, catalog);
-            writeRun(dataDir, makeRun(catalog, '2026-01-01T00:00:00.000Z', [['s', 't']]));
-
-            //same everything, next day -> skipped
-            writeRun(incomingDir, makeRun(catalog, '2026-01-02T00:00:00.000Z', [['s', 't']]));
-            //new firmware -> stored
-            writeRun(incomingDir, makeRun(catalog, '2026-01-03T00:00:00.000Z', [['s', 't']], { firmware: { version: '16.2.0', build: '1' } }));
-            //same as the first run, but 10 days later -> stored as a heartbeat
-            writeRun(incomingDir, makeRun(catalog, '2026-01-11T00:00:00.000Z', [['s', 't']]));
-
-            const summary = ingest({ dataDir, from: [incomingDir], policy: 'changed', heartbeatDays: 7, log: () => { } });
-            expect(summary.added.map(x => x.substring(5, 15))).to.eql(['2026/01/03', '2026/01/11']);
-            expect(summary.skipped).to.have.length(1);
-        });
-
         it('keeps one run per model, Roku OS build and day: complete first, then the first to finish', () => {
             const catalog = makeCatalog([{ key: 's', tests: [{ key: 't' }] }]);
             write(dataDir, `catalog/${catalog.hash}.json`, catalog);
@@ -182,8 +165,6 @@ describe('DataStore', () => {
             fs.rmSync(incomingDir, { recursive: true, force: true });
             writeRun(incomingDir, ultra('bronley-a4', '2026-03-01T15:00:00.000Z'));
             expect(ingest({ dataDir, from: [incomingDir], log: () => { } }).added).to.eql([]);
-            //unless asked to keep everything
-            expect(ingest({ dataDir, from: [incomingDir], keepDuplicates: true, log: () => { } }).added).to.have.length(1);
         });
 
         it('skips a truncated incoming file instead of losing the rest of the night', () => {

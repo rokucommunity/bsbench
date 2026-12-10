@@ -8,7 +8,7 @@ From the repo root (the extra `--` is intentional, it passes the rest to bsbench
 npm run benchmark -- --host 192.168.1.2 --password rokudev
 ```
 
-This builds the app, sideloads it to the Roku, and streams its output. Each test warms up, picks an iteration count that takes about 500 ms, runs 5 samples, and prints a table per suite when it's done. The full suite takes a few hours, so you'll usually want to filter it.
+This builds the app, sideloads it to the Roku, and streams its output. Each test warms up, picks an iteration count that fills a fixed sample time, runs several samples, and prints a table per suite when it's done. The full suite takes hours, so you'll usually want to filter it.
 
 `--host` and `--password` can also come from the `ROKU_HOST` and `ROKU_PASSWORD` environment variables (or a `.env` file you export yourself).
 
@@ -66,6 +66,8 @@ results/
 | `--trigger <name>` | `manual` | Recorded in the results file (`nightly` in CI) |
 | `--idle-timeout <minutes>` | `10` | If the Roku prints nothing for this long, treat it as hung (see below) |
 | `--retries <count>` | `2` | How many times to relaunch the app after it hangs |
+| `--relaunch-minutes <minutes>` | `15` | Relaunch the app between suites once it has run this long, so each chunk of a long run gets a fresh app. `0` turns it off |
+| `--app-check-interval <seconds>` | `60` | How often to ask the Roku whether the app is still running, to move on right away if it crashed. `0` turns it off |
 | `--timeout <minutes>` | `600` | Stop and save partial results after this long |
 
 If the Roku stops responding partway through (a suite that crashes or deadlocks the app), bsbench skips the rest of that suite, relaunches the app, and continues with the suites that haven't run yet. Everything goes into the same results file. The suite that hung is listed in the file's `errors`, and the run is marked `partial`.

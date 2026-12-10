@@ -47,9 +47,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        device: ${{ fromJSON(inputs.devices || vars.BSBENCH_DEVICES || '["roku-latest"]') }}
+        device: ${{ fromJSON(inputs.devices || vars.BSBENCH_DEVICES) }}
     runs-on: [self-hosted, '${{ matrix.device }}', enabled]
-    # the full suite takes roughly 3 hours per device
     timeout-minutes: 600
     steps:
       - uses: actions/checkout@v7

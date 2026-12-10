@@ -34,7 +34,7 @@ function writeRun(catalog: Catalog, startedAt: string, unit: string, model: stri
         device: { key: unit, modelNumber: model, modelName: 'Ultra' },
         firmware: { version, build: '100' },
         runtimes: {}, catalogHash: catalog.hash,
-        benchmarks: [{ suite: 'math', name: 'Math', tests: [{ key: testKey, name: testKey, codeHash: 'aaaaaaaaaaaa' }], variants: [{ key: '', name: '' }] }],
+        benchmarks: [{ suite: 'math', name: 'Math', runtime: 'brightscript', tests: [{ key: testKey, name: testKey, codeHash: 'aaaaaaaaaaaa' }], variants: [{ key: '', name: '' }] }],
         results: [{ suite: 'math', test: testKey, variant: '', thread: 'main', runtime: 'brightscript', usPerOp, samples: [{ iterations: 100, elapsedMicroseconds: usPerOp * 100 }, { iterations: 100, elapsedMicroseconds: usPerOp * 100 }] }],
         errors: []
     };
@@ -128,7 +128,7 @@ describe('rollup', () => {
 
         const index = readJson('index.json');
         expect(index.models.map(m => [m.modelNumber, m.units])).to.eql([['4900X', ['roku-4900x-os15', 'roku-4900x-os16']]]);
-        expect(index.suites[0]).to.include({ key: 'math', testCount: 1 });
+        expect(index.suites[0]).to.include({ key: 'math', name: 'Math' });
     });
 
     it('publishes older years at weekly resolution', () => {
@@ -153,14 +153,10 @@ describe('rollup', () => {
         publishSiteData({ dataDir, outDir, currentYear: 2026, log: () => { } });
         const overview = readJson('overview.json');
 
-        expect(Object.keys(overview).sort()).to.eql(['osLatestChanges', 'osTrend', 'schemaVersion']);
+        expect(Object.keys(overview).sort()).to.eql(['osLatestChanges', 'schemaVersion']);
         expect(overview.osLatestChanges).to.include({ from: '15.1.2.100', to: '16.1.4.100' });
         expect(overview.osLatestChanges.changes).to.have.length(1);
         expect(overview.osLatestChanges.changes[0]).to.include({ suite: 'math', testName: 'add', change: 2, models: 1, fromUs: 2, toUs: 1 });
-        expect(overview.osTrend.versions).to.eql([
-            { fw: '15.1.2.100', index: 1, models: 1, tests: 0 },
-            { fw: '16.1.4.100', previous: '15.1.2.100', change: 2, index: 2, models: 1, tests: 1 }
-        ]);
     });
 
     it('averages each test against itself, and skips versions with no model on both sides', () => {

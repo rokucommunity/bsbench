@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
- * Merge freshly produced results (from `npm run benchmark` / CI artifacts) into a data folder (the `data` branch checkout).
+ * Merge freshly produced results (from `npm run benchmark` / CI artifacts) into a checkout of bsbench-results.
  *
- *   npm run data:ingest -- --data-dir ../data-branch --from ./results-artifacts [--policy always|changed]
+ *   npm run data:ingest -- --data-dir ../bsbench-results --from ./results-artifacts
  *
  * - Validates every incoming run and catalog with the same readers the website uses.
  * - Never overwrites an existing file.
@@ -19,15 +19,6 @@ import { getRunFilePath, readCatalog, readRun, RunFile } from '../results/schema
 export interface IngestOptions {
     dataDir: string;
     from: string[];
-    /**
-     * always: store every run.
-     * changed: skip a run when the same device already has a run with the same firmware, catalog, and harness
-     * commit within the last `heartbeatDays` days.
-     */
-    policy?: 'always' | 'changed';
-    heartbeatDays?: number;
-    /** Store every run, even when one for the same model, Roku OS build and day is already stored */
-    keepDuplicates?: boolean;
     log?: (...args: any[]) => void;
 }
 
@@ -73,25 +64,15 @@ export function ingest(options: IngestOptions) {
     });
     const storedByKey = new Map(store.runs.map(x => [getDuplicateKey(x.run), x.file]));
     for (const { run, source } of incoming) {
-        //made-up preview data (scripts/dev/make-synthetic-data.js) must never reach the real results
-        if (run.trigger === 'synthetic' || (run.harness as any).synthetic) {
-            summary.skipped.push(`${path.basename(source)} (synthetic preview data, never stored)`);
-            continue;
-        }
         const relative = getRunFilePath(run);
         const dest = path.join(options.dataDir, relative);
         if (fs.existsSync(dest)) {
             summary.skipped.push(`${relative} (already exists)`);
             continue;
         }
-        const sameAs = options.keepDuplicates ? undefined : storedByKey.get(getDuplicateKey(run));
+        const sameAs = storedByKey.get(getDuplicateKey(run));
         if (sameAs) {
             summary.skipped.push(`${relative} (same model, Roku OS build and day as ${sameAs})`);
-            continue;
-        }
-        const duplicateOf = options.policy === 'changed' ? findEquivalentRun(store, run, options.heartbeatDays ?? 7) : undefined;
-        if (duplicateOf) {
-            summary.skipped.push(`${relative} (nothing changed since ${duplicateOf})`);
             continue;
         }
         writeFile(dest, fs.readFileSync(source).toString());
@@ -122,7 +103,7 @@ export function ingest(options: IngestOptions) {
  */
 export function getDuplicateKey(run: RunFile) {
     return [
-        run.device.modelNumber ?? run.device.key,
+        run.device.modelNumber,
         run.firmware.version,
         run.firmware.build,
         run.startedAt.substring(0, 10),
@@ -130,19 +111,6 @@ export function getDuplicateKey(run: RunFile) {
         run.catalogHash,
         JSON.stringify(run.harness.options ?? {})
     ].join('\u0000');
-}
-
-function findEquivalentRun(store: DataStore, run: RunFile, heartbeatDays: number) {
-    const cutoff = new Date(run.startedAt).getTime() - heartbeatDays * 86_400_000;
-    return store.runs.find(({ run: other }) => {
-        return other.device.key === run.device.key &&
-            other.status === 'complete' &&
-            other.firmware.version === run.firmware.version &&
-            other.firmware.build === run.firmware.build &&
-            other.catalogHash === run.catalogHash &&
-            other.harness.commit === run.harness.commit &&
-            new Date(other.startedAt).getTime() >= cutoff;
-    })?.file;
 }
 
 /**
@@ -205,15 +173,9 @@ if (require.main === module) {
     const argv = yargs
         .option('data-dir', { type: 'string', demandOption: true, description: 'The data folder to merge into (a checkout of bsbench-results)' })
         .option('from', { type: 'array', string: true, demandOption: true, description: 'Folder(s) or file(s) containing new results' })
-        .option('policy', { choices: ['always', 'changed'] as const, default: 'always' as const, description: 'Whether to store runs where nothing changed' })
-        .option('heartbeat-days', { type: 'number', default: 7, description: 'With --policy changed, still store an unchanged run if the last one is older than this' })
-        .option('keep-duplicates', { type: 'boolean', default: false, description: 'Store every run, even when one for the same model, Roku OS build and day is already stored' })
         .argv;
     ingest({
         dataDir: path.resolve(argv['data-dir']),
-        from: (argv.from as string[]).map(x => path.resolve(x)),
-        policy: argv.policy,
-        heartbeatDays: argv['heartbeat-days'],
-        keepDuplicates: argv['keep-duplicates']
+        from: (argv.from as string[]).map(x => path.resolve(x))
     });
 }

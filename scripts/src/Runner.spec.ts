@@ -66,12 +66,6 @@ describe('Runner', () => {
         expect(runner.handleEventLine('  multi type check (value: 1)')).to.equal(false);
     });
 
-    it('reads the runtime from the result line, defaulting to brightscript', () => {
-        const runner = createRunner();
-        event(runner, 'result', { suite: 'a', test: 't', thread: 'main', runtime: 'hermes', samples: [{ iterations: 1, elapsedMicroseconds: 1 }] });
-        event(runner, 'result', { suite: 'a', test: 'u', thread: 'main', samples: [{ iterations: 1, elapsedMicroseconds: 1 }] });
-        expect(runner.results.map((r: any) => r.runtime)).to.eql(['hermes', 'brightscript']);
-    });
     it('relaunches between suites once the app has run long enough, ignoring the old app from then on', () => {
         const runner = new Runner({ host: '127.0.0.1', password: 'x', noSave: true, relaunchMinutes: 15 }) as any;
         runner.attemptRunId = 'attempt-1';

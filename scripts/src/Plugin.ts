@@ -1,4 +1,4 @@
-import { AALiteralExpression, AAMemberExpression, AfterFileAddEvent, AfterProgramCreateEvent, AfterProgramValidateEvent, AnnotationExpression, ArrayLiteralExpression, AssignmentStatement, BeforeBuildProgramEvent, BeforeFileValidateEvent, BrsFile, BrsTranspileState, BscFile, CompilerPlugin, ConstStatement, DiagnosticSeverity, Editor, Expression, ForStatement, FunctionParameterExpression, FunctionStatement, NamespaceStatement, ParseMode, Parser, Program, ReturnStatement, TokenKind, TypeExpression, WalkMode, XmlFile, createIdentifier, createSGScript, createToken, createVariableExpression, createVisitor, isAALiteralExpression, isArrayLiteralExpression, isBrsFile, isConstStatement, isFunctionStatement, isNamespaceStatement, isTemplateStringExpression, isVariableExpression, isXmlFile } from "brighterscript";
+import { AALiteralExpression, AAMemberExpression, AfterFileAddEvent, AfterProgramValidateEvent, AnnotationExpression, ArrayLiteralExpression, AssignmentStatement, BeforeBuildProgramEvent, BeforeFileValidateEvent, BrsFile, BrsTranspileState, BscFile, CompilerPlugin, ConstStatement, DiagnosticSeverity, Editor, Expression, ForStatement, FunctionParameterExpression, FunctionStatement, NamespaceStatement, ParseMode, Parser, Program, ReturnStatement, TokenKind, TypeExpression, WalkMode, XmlFile, createIdentifier, createSGScript, createToken, createVariableExpression, createVisitor, isAALiteralExpression, isArrayLiteralExpression, isBrsFile, isConstStatement, isFunctionStatement, isNamespaceStatement, isTemplateStringExpression, isVariableExpression, isXmlFile } from "brighterscript";
 import { SourceNode } from 'source-map';
 import * as fs from 'fs';
 import * as path from 'path';
@@ -24,10 +24,6 @@ class BsBenchPlugin implements CompilerPlugin {
     private generatedComponentNames = new Map<string, string>();
     // XML dest paths of all generated d1 (root) components, for injectSuiteImports
     private generatedRootXmlPaths: string[] = [];
-
-    afterProgramCreate(event: AfterProgramCreateEvent) {
-    }
-
 
     afterFileAdd(event: AfterFileAddEvent<BscFile>) {
         if (isBrsFile(event.file)) {
@@ -153,7 +149,7 @@ class BsBenchPlugin implements CompilerPlugin {
             const setupFunction = this.findFunction(suite, 'setup');
             //if there's no setup method, skip this suite
             if (!setupFunction) {
-                return;
+                continue;
             }
 
             for (const test of this.findTests(suite)) {
@@ -591,11 +587,6 @@ class BsBenchPlugin implements CompilerPlugin {
             // Replace the current combinations with the newly expanded list
             currentCombinations = newCombinations;
         }
-
-        //return a single empty object if we have no variants
-        if (currentCombinations === undefined) {
-            return [{}];
-        }
         return currentCombinations;
     }
 
@@ -612,14 +603,9 @@ class BsBenchPlugin implements CompilerPlugin {
             return isNamespaceStatement(node) && !!node.annotations?.find(x => x.name.toLowerCase() === 'suite');
         }).map(x => {
             try {
-                let config = {} as any;
                 const suiteAnnotation = x.annotations?.find(x => x.name.toLowerCase() === 'suite');
                 const arg0 = suiteAnnotation.getArguments()[0];
-                if (typeof arg0 === 'string') {
-                    config.name = arg0;
-                } else if (typeof arg0 === 'object') {
-                    config = arg0;
-                }
+                const config = (typeof arg0 === 'object' && arg0 ? arg0 : {}) as any;
 
                 const name = this.getNameFromAnnotation(x);
                 const suite: Suite = {
@@ -886,8 +872,8 @@ interface Suite {
         componentExtends?: string;
         /**
          * How many levels deep the generated component inheritance chain should be.
-         * Requires `componentExtends`. A depth of 4 produces Alpha->Beta->Charlie->Delta,
-         * where the suite runs inside Delta (created via CreateObject("roSGNode", "Delta")).
+         * Requires `componentExtends`. A depth of 4 generates `__bsbench_<suite>_d1` through `_d4`, each extending the
+         * one before, and the suite runs inside `_d4`.
          */
         depth?: number;
         /**

@@ -40,11 +40,11 @@ doesn't matter which unit ran on a given night.
 ### One run per model, Roku OS build and day
 
 Every device in the pool runs every night, but `npm run data:ingest` stores only one run per hardware model, Roku OS
-build and day (`getDuplicateKey` in `scripts/src/data/ingest.ts`). Four Ultras on the same build measure the same
-thing, so one is kept: a complete run over a partial one, then the first to finish. A different Roku OS build is a
-different key, so when Roku updates some units before others, a run on each build is kept. Runs started differently
-(nightly vs. manual), with different benchmark code, or with a suite filter are never merged with each other.
-`--keep-duplicates` stores everything.
+build and day (`getDuplicateKey` in `scripts/src/data/ingest.ts`). Several units of one model on the same build
+measure the same thing, so one is kept: a complete run over a partial one, then the first to finish. A different Roku
+OS build is a different key, so when Roku updates some units before others, a run on each build is kept. Runs started
+differently (nightly vs. manual), with different benchmark code, or with a suite filter are never merged with each
+other.
 
 Serial numbers, device ids, MAC addresses and network names are never stored. `device.fingerprint` is a one-way hash
 of the UDN, so two physical units of the same model can be told apart.
@@ -112,6 +112,7 @@ The website never loads raw run files. `npm run site:data` (`scripts/src/site/ro
 |---|---|
 | `index.json` | hardware models, device units, Roku OS versions, categories, and each suite's title, description and headline finding |
 | `overview.json` | the dashboard: the tests that clearly got faster or slower on the latest Roku OS update, each compared only with its own earlier results |
+| `os-compare.json` | per-version medians, for comparing any two Roku OS versions on the Roku OS page |
 | `suites/<key>/summary.json` | names, code, and medians per test, variant, thread, runtime, model and Roku OS build |
 | `suites/<key>/trend-<yyyy>.json` | one point per run for that year (weekly medians for years before last year) |
 | `runs-<yyyy>.json` | every run that year, with a link to its raw file |
@@ -129,17 +130,12 @@ the cache goes in `<data-dir>/rollups/` unless you pass `--cache-dir`.
 
 Yes, one run per model and Roku OS build (see above). Every night is a different measurement (noise, thermal state,
 firmware updates that land silently). What *is* duplicated night to night is the metadata, which is why benchmark
-source code lives in content-addressed `catalog/` files instead of in each run.
-
-A full run is ~2,300 results at ~480 bytes each, so a run file is roughly 1.1 MB, or about 125 KB once git compresses
-it. With about 5 distinct model and Roku OS builds that's roughly 230 MB a year in the repo. The website doesn't
-grow with it: rolled-up data is about 25 MB a year, and older years are published as weekly medians. If the results repo
-grows too large, `npm run data:ingest -- --policy changed` skips storing a run when the same device already has a run
-with the same firmware, benchmark code and harness commit in the last 7 days (`--heartbeat-days`).
+source code lives in content-addressed `catalog/` files instead of in each run. Run files are JSON, which git
+compresses well. The website doesn't grow with the stored history: older years are published as weekly medians.
 
 ## Long runs
 
-A full run takes about 2.5 hours. The runner relaunches the app between suites every 15 minutes (`--relaunch-minutes`,
+A full run takes hours. The runner relaunches the app between suites every 15 minutes (`--relaunch-minutes`,
 `0` turns it off), continuing with the suites that haven't run, so each chunk gets a fresh app. The app also tells
 Roku OS a key was pressed between tests, so the screensaver never starts (it kills or freezes a sideloaded app). A test sample that returns
 `invalid` is recorded in the run's `errors`, since it means the test itself is broken.

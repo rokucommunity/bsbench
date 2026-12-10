@@ -20,7 +20,7 @@ let argv = yargs
     .option('idle-timeout', { type: 'number', description: 'Abort (saving partial results) if the device prints nothing for this many minutes', default: 10 })
     .option('timeout', { type: 'number', description: 'Abort (saving partial results) after this many minutes', default: 600 })
     .option('retries', { type: 'number', description: 'If the device stops responding, relaunch and continue with the remaining suites up to this many times', default: 2 })
-    .option('relaunch-minutes', { type: 'number', description: 'Relaunch the app between suites after it has run this many minutes (keeps the screensaver off on long runs). 0 = never', default: 15 })
+    .option('relaunch-minutes', { type: 'number', description: 'Relaunch the app between suites after it has run this many minutes, so each chunk of a long run gets a fresh app. 0 = never', default: 15 })
     .option('app-check-interval', { type: 'number', description: 'Every this many seconds, ask the device whether the app is still running, and move on right away if it crashed. 0 = never', default: 60 })
     .option('save', { type: 'boolean', description: 'Write a results file. Use --no-save to skip', default: true })
     .check((args) => {

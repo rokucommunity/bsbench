@@ -71,7 +71,6 @@ export interface RunSummary {
     commit?: string;
     dirty?: boolean;
     filtered: boolean;
-    synthetic?: boolean;
     measurementVersion: number;
     resultCount: number;
     errorCount: number;
@@ -181,7 +180,7 @@ export function buildYear(store: DataStore, year: number): YearRollup {
         const run = store.readFull(loaded);
         const file = loaded.file;
         const firmwareFull = parseFirmware(run.firmware).full;
-        const model = run.device.modelNumber ?? run.device.key;
+        const model = run.device.modelNumber;
         const epoch = Math.round(Date.parse(run.startedAt) / 1000);
         rollup.runs.push({
             id: run.runId,
@@ -204,8 +203,6 @@ export function buildYear(store: DataStore, year: number): YearRollup {
             dirty: run.harness.dirty,
             filtered: !!(run.harness.options?.only?.length || run.harness.options?.threads?.length),
             measurementVersion: run.harness.measurementVersion,
-            //made-up preview data (see the synthetic data generator); counted as syntheticRunCount in index.json
-            synthetic: run.trigger === 'synthetic' || (run.harness as any).synthetic === true || undefined,
             resultCount: run.results.length,
             errorCount: run.errors.length
         });
@@ -337,8 +334,6 @@ export interface PublishOptions {
     /** where finished years' caches are. Defaults to `<dataDir>/rollups` */
     cacheDir?: string;
     currentYear?: number;
-    /** years older than this many years before the current one are published at weekly resolution. Default 1 */
-    dailyYears?: number;
     log?: (...args: any[]) => void;
 }
 
@@ -352,7 +347,6 @@ export interface PublishOptions {
 export function publishSiteData(options: PublishOptions) {
     const log = options.log ?? console.log;
     const currentYear = options.currentYear ?? new Date().getUTCFullYear();
-    const dailyYears = options.dailyYears ?? 1;
     const store = new DataStore(options.dataDir).load({ headersOnly: true });
 
     //each year from raw runs if we have them and it's current (or uncached), otherwise from the cache
@@ -440,7 +434,8 @@ export function publishSiteData(options: PublishOptions) {
                     groups.set(id, group);
                 }
             }
-            const resolution = rollup.year < currentYear - dailyYears ? 'weekly' : 'daily';
+            //last year and this year are published day by day, older years as weekly medians
+            const resolution = rollup.year < currentYear - 1 ? 'weekly' : 'daily';
             write(`suites/${fileKey}/trend-${rollup.year}.json`, {
                 schemaVersion: SITE_DATA_SCHEMA_VERSION,
                 year: rollup.year,
@@ -489,7 +484,6 @@ export function publishSiteData(options: PublishOptions) {
             groups: summaryGroups,
             errors: errors.slice(-50)
         });
-        const lastAt = Math.max(0, ...summaryGroups.map(g => g[11] as number));
         const ranking = computeRanking(summaryGroups, tests, variants);
         allGroups[allGroups.length - 1].ranking = ranking;
         suiteIndex.push({
@@ -500,17 +494,9 @@ export function publishSiteData(options: PublishOptions) {
             question: suite?.question,
             category: category,
             description: suite?.description,
-            hasArticle: !!suite?.article,
             ranking: ranking,
             quickWin: computeQuickWin(ranking),
-            runtime: suite?.runtime ?? 'brightscript',
-            retired: definition ? definition.retired : true,
-            testCount: suite?.tests.length ?? 0,
-            variantCount: (suite?.variants ?? []).filter(v => v.key).length,
-            threads: suite?.threads ?? [],
-            models: [...new Set(summaryGroups.map(g => g[4] as string))].sort(),
-            years: yearsWithData.map(r => r.year),
-            lastRunAt: lastAt ? new Date(lastAt * 1000).toISOString() : undefined
+            retired: definition ? definition.retired : true
         });
     }
     suiteIndex.sort((a, b) => a.title.localeCompare(b.title));
@@ -521,7 +507,6 @@ export function publishSiteData(options: PublishOptions) {
     const osTrend = computeOsTrend(allGroups);
     write('overview.json', {
         schemaVersion: SITE_DATA_SCHEMA_VERSION,
-        osTrend: osTrend,
         osLatestChanges: computeLatestOsChanges(allGroups, osTrend)
     });
     //for the Roku OS compare page (any version against any other)
@@ -530,18 +515,14 @@ export function publishSiteData(options: PublishOptions) {
     const allRuns = rollups.flatMap(r => r.runs);
     write('index.json', {
         schemaVersion: SITE_DATA_SCHEMA_VERSION,
-        generatedAt: new Date().toISOString(),
         years: years,
         runCount: allRuns.length,
-        syntheticRunCount: allRuns.filter(r => r.synthetic).length,
-        lastRunAt: allRuns.length ? allRuns[allRuns.length - 1].startedAt : undefined,
         models: modelList,
         units: unitList,
         categories: [...categoryLabels.entries()]
             .map(([key, label]) => ({ key: key, label: label, suiteCount: suiteIndex.filter(x => x.category === key && !x.retired).length }))
             .sort((a, b) => a.label.localeCompare(b.label)),
-        suites: suiteIndex,
-        problems: store.problems
+        suites: suiteIndex
     });
     log(`Published site data for ${years.length} year(s), ${allRuns.length} run(s), ${suiteIndex.length} suite(s), ${unitList.length} unit(s) -> ${options.outDir}`);
     for (const problem of store.problems) {
@@ -1073,7 +1054,7 @@ if (require.main === module) {
     } else if (command === 'publish') {
         publishSiteData({ dataDir: dataDir, outDir: path.resolve(argv['out-dir']), cacheDir: cacheDir });
     } else {
-        console.error('Usage: rollup.ts <cache|publish> [options]');
+        console.error('Usage: rollup.ts <cache|publish|years-needed> [options]');
         process.exit(1);
     }
 }

@@ -14,8 +14,8 @@ export const CURRENT_CATALOG_SCHEMA_VERSION = 1;
 
 /**
  * Bump this whenever a harness change makes new numbers incomparable with old ones
- * (e.g. a different timer, a different loop wrapper, a different calibration target).
- * The website draws a discontinuity marker wherever this changes.
+ * (e.g. a different timer, a different loop wrapper, a different calibration target). Stored in every run as
+ * `harness.measurementVersion`. The website doesn't read it: it marks benchmark code changes (`codeHash`), not these.
  */
 export const MEASUREMENT_VERSION = 1;
 
@@ -67,7 +67,7 @@ export interface RunFile {
     benchmarks: Array<{
         suite: string;
         name: string;
-        runtime?: Runtime;
+        runtime: Runtime;
         tests: Array<{ key: string; name: string; codeHash: string }>;
         variants: Array<{ key: string; name: string }>;
     }>;
@@ -84,8 +84,8 @@ export interface RunResult {
     variant: string;
     /** `main`, `render`, `task`, ... */
     thread: string;
-    /** defaults to `brightscript` when absent */
-    runtime?: Runtime;
+    /** the engine that ran the timed code, sent by the device with each result */
+    runtime: Runtime;
     /** Mean of the per-sample µs/op. Derivable from `samples`, stored for convenience */
     usPerOp: number;
     /** Raw samples. This is the source of truth */
@@ -271,8 +271,7 @@ export function compareFirmware(a: Pick<FirmwareInfo, 'version' | 'build'>, b: P
 }
 
 /**
- * Read a run file, filling defaults for missing optional fields.
- * Throws for files that are not bsbench runs, or are in any format other than the current one.
+ * Read a run file. Throws for files that are not bsbench runs, or are in any format other than the current one
  */
 export function readRun(json: any): RunFile {
     if (json?.kind !== 'bsbench-run') {
@@ -281,22 +280,7 @@ export function readRun(json: any): RunFile {
     if (json.schemaVersion !== CURRENT_RUN_SCHEMA_VERSION) {
         throw new Error(`Run file uses schemaVersion ${json.schemaVersion}, but this reader only reads ${CURRENT_RUN_SCHEMA_VERSION}. Update bsbench, or migrate the file.`);
     }
-    const run = json;
-    //fill defaults for optional fields so consumers don't need to null-check
-    return {
-        ...run,
-        status: run.status ?? 'complete',
-        trigger: run.trigger ?? 'manual',
-        harness: { measurementVersion: 1, ...run.harness },
-        runtimes: run.runtimes ?? {},
-        benchmarks: run.benchmarks ?? [],
-        errors: run.errors ?? [],
-        results: (run.results ?? []).map((r: RunResult) => ({
-            ...r,
-            variant: r.variant ?? '',
-            runtime: r.runtime ?? 'brightscript'
-        }))
-    };
+    return json as RunFile;
 }
 
 export function readCatalog(json: any): Catalog {
@@ -306,17 +290,7 @@ export function readCatalog(json: any): Catalog {
     if (json.schemaVersion !== CURRENT_CATALOG_SCHEMA_VERSION) {
         throw new Error(`Catalog uses schemaVersion ${json.schemaVersion}, but this reader only reads ${CURRENT_CATALOG_SCHEMA_VERSION}. Update bsbench, or migrate the file.`);
     }
-    const catalog = json;
-    return {
-        ...catalog,
-        suites: (catalog.suites ?? []).map((s: CatalogSuite) => ({
-            ...s,
-            aliases: s.aliases ?? [],
-            runtime: s.runtime ?? 'brightscript',
-            variants: s.variants ?? [],
-            tests: (s.tests ?? []).map(t => ({ ...t, aliases: t.aliases ?? [] }))
-        }))
-    };
+    return json as Catalog;
 }
 
 /**

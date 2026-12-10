@@ -50,14 +50,9 @@ describe('schema', () => {
     });
 
     describe('reading', () => {
-        it('fills defaults for optional fields', () => {
-            const run = readRun({ kind: 'bsbench-run', schemaVersion: 1, results: [{ suite: 's', test: 't', thread: 'main', usPerOp: 1, samples: [{ iterations: 1, elapsedMicroseconds: 1 }] }] });
-            expect(run.results[0].runtime).to.equal('brightscript');
-            expect(run.results[0].variant).to.equal('');
-            expect(run.errors).to.eql([]);
-        });
-        it('refuses files from a newer schema instead of misreading them', () => {
-            expect(() => readRun({ kind: 'bsbench-run', schemaVersion: CURRENT_RUN_SCHEMA_VERSION + 1 })).to.throw(/Update bsbench/);
+        it('refuses files in any format but the current one instead of misreading them', () => {
+            expect(() => readRun({ kind: 'bsbench-run', schemaVersion: CURRENT_RUN_SCHEMA_VERSION + 1 })).to.throw(/migrate the file/);
+            expect(() => readRun({ kind: 'bsbench-run', schemaVersion: CURRENT_RUN_SCHEMA_VERSION - 1 })).to.throw(/migrate the file/);
         });
 
         it('refuses files that are not runs', () => {

@@ -12,7 +12,6 @@ function timestamp() {
 }
 
 export const logger = {
-    logLevel: 'error' as 'error' | 'warn' | 'info' | 'log' | 'debug',
     log: (...args: any[]) => writeOut(`[${timestamp()}][bsbench] ${format(...args)}\n`),
     warn: (...args: any[]) => writeErr(`[${timestamp()}][bsbench] WARN ${format(...args)}\n`),
     error: (...args: any[]) => writeErr(`[${timestamp()}][bsbench] ERROR ${format(...args)}\n`)

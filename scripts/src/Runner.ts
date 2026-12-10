@@ -257,14 +257,13 @@ export class Runner {
             return true;
         }
         if (eventName === 'result') {
-            const samples: Sample[] = (data.samples ?? []).map((x: Sample) => ({ iterations: Number(x.iterations), elapsedMicroseconds: Number(x.elapsedMicroseconds) }));
+            const samples: Sample[] = data.samples.map((x: Sample) => ({ iterations: Number(x.iterations), elapsedMicroseconds: Number(x.elapsedMicroseconds) }));
             this.results.push({
                 suite: data.suite,
                 test: data.test,
-                variant: data.variant ?? '',
+                variant: data.variant,
                 thread: data.thread,
-                //older harness builds didn't send it, and they only ever ran BrightScript
-                runtime: data.runtime ?? 'brightscript',
+                runtime: data.runtime,
                 usPerOp: samplesToUsPerOp(samples),
                 samples: samples
             });
