@@ -1,4 +1,4 @@
-@suite()
+@suite({ category: "Error handling", title: "try/catch inside or outside a loop", description: "Is it cheaper to wrap the whole loop in a try, or each iteration?" })
 namespace TryCatchLoop
     sub setup()
         movies = []

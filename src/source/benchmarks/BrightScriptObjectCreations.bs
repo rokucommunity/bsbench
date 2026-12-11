@@ -1,4 +1,7 @@
-@suite()
+'Many objects can only be created on some threads. Each test lists the threads it works on, as checked on a 4850X
+'(Roku OS 16.1.4): creating one elsewhere fails with "creating MAIN|TASK-only component failed on RENDER thread",
+'and roScreen on the render thread crashes the whole app.
+@suite({ category: "Roku APIs", title: "Creating ro* objects", description: "How long `CreateObject()` takes for every built-in BrightScript object type." })
 namespace BrightScriptObjectCreations
 
     sub setup()
@@ -15,7 +18,7 @@ namespace BrightScriptObjectCreations
         result = createObject("roAppInfo")
     end sub
 
-    @test("roAppManager")
+    @test({ name: "roAppManager", threads: ["main", "task"] })
     sub _()
         result = createObject("roAppManager")
     end sub
@@ -40,19 +43,20 @@ namespace BrightScriptObjectCreations
         result = createObject("roAudioGuide")
     end sub
 
-    @test("roAudioMetadata")
+    @test({ name: "roAudioMetadata", threads: ["main", "task"] })
     sub _()
         result = createObject("roAudioMetadata")
     end sub
 
-    @test("roAudioPlayer")
+    @test({ name: "roAudioPlayer", threads: ["main", "task"] })
     sub _()
         result = createObject("roAudioPlayer")
     end sub
 
-    @test("roAudioResource")
+    @test({ name: "roAudioResource", threads: ["main"] })
     sub _()
-        result = createObject("roAudioResource", "pkg:/beep1.wav")
+        'a built-in system sound. The app has no audio files, and a missing file fails with "Invalid audio resource"
+        result = createObject("roAudioResource", "select")
     end sub
 
     @test("roBitmap")
@@ -75,7 +79,7 @@ namespace BrightScriptObjectCreations
         result = createObject("roCECStatus")
     end sub
 
-    @test("roChannelStore")
+    @test({ name: "roChannelStore", threads: ["main", "task"] })
     sub _()
         result = createObject("roChannelStore")
     end sub
@@ -85,7 +89,7 @@ namespace BrightScriptObjectCreations
         result = createObject("roCompositor")
     end sub
 
-    @test("roDataGramSocket")
+    @test({ name: "roDataGramSocket", threads: ["main", "task"] })
     sub _()
         result = createObject("roDataGramSocket")
     end sub
@@ -110,7 +114,7 @@ namespace BrightScriptObjectCreations
         result = createObject("roDeviceCrypto")
     end sub
 
-    @test("roDsa")
+    @test({ name: "roDsa", threads: ["main", "task"] })
     sub _()
         result = createObject("roDsa")
     end sub
@@ -125,7 +129,7 @@ namespace BrightScriptObjectCreations
         result = createObject("roEVPDigest")
     end sub
 
-    @test("roFileSystem")
+    @test({ name: "roFileSystem", threads: ["main", "task"] })
     sub _()
         result = createObject("roFileSystem")
     end sub
@@ -135,17 +139,19 @@ namespace BrightScriptObjectCreations
         result = createObject("roFloat")
     end sub
 
-    @test("roFont")
-    sub _()
-        result = createObject("roFont")
-    end sub
+    'Not valid: roFont can't be made with CreateObject ("invalid number of parameters" on every thread, Roku OS 16.1.4).
+    'Fonts come from roFontRegistry.GetFont() instead
+    '@test("roFont")
+    'sub _()
+    '    result = createObject("roFont")
+    'end sub
 
-    @test("roFontRegistry")
+    @test({ name: "roFontRegistry", threads: ["main", "task"] })
     sub _()
         result = createObject("roFontRegistry")
     end sub
 
-    @test("roFunction")
+    @test({ name: "roFunction", threads: ["main"] })
     sub _()
         result = createObject("roFunction")
     end sub
@@ -165,7 +171,7 @@ namespace BrightScriptObjectCreations
         result = createObject("roHttpAgent")
     end sub
 
-    @test("roImageMetaData")
+    @test({ name: "roImageMetaData", threads: ["main", "task"] })
     sub _()
         result = createObject("roImageMetaData")
     end sub
@@ -215,10 +221,11 @@ namespace BrightScriptObjectCreations
         result = createObject("roPath", "pkg:/source/appMain.brs")
     end sub
 
-    @test("roProgramGuide")
-    sub _()
-        result = createObject("roProgramGuide")
-    end sub
+    'Not valid: roProgramGuide no longer exists ("unknown classname" on Roku OS 16)
+    '@test("roProgramGuide")
+    'sub _()
+    '    result = createObject("roProgramGuide")
+    'end sub
 
     @test("roRegex")
     sub _()
@@ -227,7 +234,8 @@ namespace BrightScriptObjectCreations
 
     @test("roRegion")
     sub _()
-        result = createObject("roRegion", bitmap, 1, 1, 1, 1)
+        'the setup bitmap is 1x1, so the only valid region starts at 0,0 (1,1,1,1 is out of bounds and returns invalid)
+        result = createObject("roRegion", bitmap, 0, 0, 1, 1)
     end sub
 
     @test("roRegistry")
@@ -245,32 +253,35 @@ namespace BrightScriptObjectCreations
         result = createObject("roRemoteInfo")
     end sub
 
-    @test("roRSA")
+    @test({ name: "roRSA", threads: ["main", "task"] })
     sub _()
         result = createObject("roRSA")
     end sub
 
-    @test("roScreen")
+    'on the render thread this crashes the app
+    @test({ name: "roScreen", threads: ["main", "task"] })
     sub _()
         result = createObject("roScreen")
     end sub
 
-    @test("roSGScreen")
+    @test({ name: "roSGScreen", threads: ["main", "task"] })
     sub _()
         result = createObject("roSGScreen")
     end sub
 
-    @test("roSocketAddress")
+    @test({ name: "roSocketAddress", threads: ["main", "task"] })
     sub _()
         result = createObject("roSocketAddress")
     end sub
 
-    @test("roSprite")
-    sub _()
-        result = createObject("roSprite")
-    end sub
+    'Not valid: roSprite no longer exists ("unknown classname" on every thread, Roku OS 16.1.4). Sprites are made
+    'with roCompositor.NewSprite()
+    '@test("roSprite")
+    'sub _()
+    '    result = createObject("roSprite")
+    'end sub
 
-    @test("roStreamSocket")
+    @test({ name: "roStreamSocket", threads: ["main", "task"] })
     sub _()
         result = createObject("roStreamSocket")
     end sub
@@ -280,7 +291,7 @@ namespace BrightScriptObjectCreations
         result = createObject("roString")
     end sub
 
-    @test("roSystemlog")
+    @test({ name: "roSystemlog", threads: ["main"] })
     sub _()
         result = createObject("roSystemlog")
     end sub
@@ -290,12 +301,12 @@ namespace BrightScriptObjectCreations
         result = createObject("roTextToSpeech")
     end sub
 
-    @test("roTextureManager")
+    @test({ name: "roTextureManager", threads: ["main"] })
     sub _()
         result = createObject("roTextureManager")
     end sub
 
-    @test("roTextureRequest")
+    @test({ name: "roTextureRequest", threads: ["main"] })
     sub _()
         result = CreateObject("roTextureRequest", "pkg:/assets/comet.jpg")
     end sub
@@ -305,12 +316,12 @@ namespace BrightScriptObjectCreations
         result = createObject("roTimespan")
     end sub
 
-    @test("roUrlTransfer")
+    @test({ name: "roUrlTransfer", threads: ["main", "task"] })
     sub _()
         result = createObject("roUrlTransfer")
     end sub
 
-    @test("roVideoPlayer")
+    @test({ name: "roVideoPlayer", threads: ["main"] })
     sub _()
         result = createObject("roVideoPlayer")
     end sub

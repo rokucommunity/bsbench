@@ -12,7 +12,7 @@
                 "**/*"
             ],
             "bsConst": {
-                //hide the bsbenchStatus prints during a debug session
+                //hide the bsbench: event lines during a debug session
                 "PRINT_STATUS": false
             },
             // "debugServer": 4711,

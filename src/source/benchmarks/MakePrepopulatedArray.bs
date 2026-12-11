@@ -1,4 +1,4 @@
-@suite()
+@suite({ category: "Arrays", title: "Creating a pre-filled array", description: "An array literal vs. `CreateObject(""roArray"")` plus `.push()`, with and without a starting size." })
 namespace MakePrepopulatedArray
     @test("a = [ 1, 2, 3, 4, 5 ]")
     sub _()

@@ -5,7 +5,7 @@
 ' The crossover point (if any) sets SPREAD_APPEND_THRESHOLD in the compiler.
 ' Secondary factors: a no-spread baseline, `m.result` and deeper targets (and building in a local temp instead),
 ' value kinds, and non-identifier keys (which lower to `result["k-1"] = 1` instead of a dotted set).
-@suite()
+@suite({ category: "BrighterScript syntax", title: "Object spread", description: "How object spread (`{...a, b: 1}`) should be transpiled: one assignment per member, or `append` with a literal." })
 namespace SpreadTrailingMembers
     sub setup()
         defaults = { x: 1, y: 2 }
@@ -17,21 +17,21 @@ namespace SpreadTrailingMembers
         store = {}
     end sub
 
-    @test("1 member: sets")
+    @test({ case: "1 member", approach: "sets" })
     sub _()
         result = {}
         result.append(defaults)
         result.a = 1
     end sub
 
-    @test("1 member: append literal")
+    @test({ case: "1 member", approach: "append literal" })
     sub _()
         result = {}
         result.append(defaults)
         result.append({ a: 1 })
     end sub
 
-    @test("2 members: sets")
+    @test({ case: "2 members", approach: "sets" })
     sub _()
         result = {}
         result.append(defaults)
@@ -39,14 +39,14 @@ namespace SpreadTrailingMembers
         result.b = 2
     end sub
 
-    @test("2 members: append literal")
+    @test({ case: "2 members", approach: "append literal" })
     sub _()
         result = {}
         result.append(defaults)
         result.append({ a: 1, b: 2 })
     end sub
 
-    @test("3 members: sets")
+    @test({ case: "3 members", approach: "sets" })
     sub _()
         result = {}
         result.append(defaults)
@@ -55,14 +55,14 @@ namespace SpreadTrailingMembers
         result.c = 3
     end sub
 
-    @test("3 members: append literal")
+    @test({ case: "3 members", approach: "append literal" })
     sub _()
         result = {}
         result.append(defaults)
         result.append({ a: 1, b: 2, c: 3 })
     end sub
 
-    @test("4 members: sets")
+    @test({ case: "4 members", approach: "sets" })
     sub _()
         result = {}
         result.append(defaults)
@@ -72,14 +72,14 @@ namespace SpreadTrailingMembers
         result.d = 4
     end sub
 
-    @test("4 members: append literal")
+    @test({ case: "4 members", approach: "append literal" })
     sub _()
         result = {}
         result.append(defaults)
         result.append({ a: 1, b: 2, c: 3, d: 4 })
     end sub
 
-    @test("5 members: sets")
+    @test({ case: "5 members", approach: "sets" })
     sub _()
         result = {}
         result.append(defaults)
@@ -90,14 +90,14 @@ namespace SpreadTrailingMembers
         result.e = 5
     end sub
 
-    @test("5 members: append literal")
+    @test({ case: "5 members", approach: "append literal" })
     sub _()
         result = {}
         result.append(defaults)
         result.append({ a: 1, b: 2, c: 3, d: 4, e: 5 })
     end sub
 
-    @test("6 members: sets")
+    @test({ case: "6 members", approach: "sets" })
     sub _()
         result = {}
         result.append(defaults)
@@ -109,14 +109,14 @@ namespace SpreadTrailingMembers
         result.f = 6
     end sub
 
-    @test("6 members: append literal")
+    @test({ case: "6 members", approach: "append literal" })
     sub _()
         result = {}
         result.append(defaults)
         result.append({ a: 1, b: 2, c: 3, d: 4, e: 5, f: 6 })
     end sub
 
-    @test("7 members: sets")
+    @test({ case: "7 members", approach: "sets" })
     sub _()
         result = {}
         result.append(defaults)
@@ -129,14 +129,14 @@ namespace SpreadTrailingMembers
         result.g = 7
     end sub
 
-    @test("7 members: append literal")
+    @test({ case: "7 members", approach: "append literal" })
     sub _()
         result = {}
         result.append(defaults)
         result.append({ a: 1, b: 2, c: 3, d: 4, e: 5, f: 6, g: 7 })
     end sub
 
-    @test("8 members: sets")
+    @test({ case: "8 members", approach: "sets" })
     sub _()
         result = {}
         result.append(defaults)
@@ -150,14 +150,14 @@ namespace SpreadTrailingMembers
         result.h = 8
     end sub
 
-    @test("8 members: append literal")
+    @test({ case: "8 members", approach: "append literal" })
     sub _()
         result = {}
         result.append(defaults)
         result.append({ a: 1, b: 2, c: 3, d: 4, e: 5, f: 6, g: 7, h: 8 })
     end sub
 
-    @test("10 members: sets")
+    @test({ case: "10 members", approach: "sets" })
     sub _()
         result = {}
         result.append(defaults)
@@ -173,14 +173,14 @@ namespace SpreadTrailingMembers
         result.j = 10
     end sub
 
-    @test("10 members: append literal")
+    @test({ case: "10 members", approach: "append literal" })
     sub _()
         result = {}
         result.append(defaults)
         result.append({ a: 1, b: 2, c: 3, d: 4, e: 5, f: 6, g: 7, h: 8, i: 9, j: 10 })
     end sub
 
-    @test("12 members: sets")
+    @test({ case: "12 members", approach: "sets" })
     sub _()
         result = {}
         result.append(defaults)
@@ -198,14 +198,14 @@ namespace SpreadTrailingMembers
         result.l = 12
     end sub
 
-    @test("12 members: append literal")
+    @test({ case: "12 members", approach: "append literal" })
     sub _()
         result = {}
         result.append(defaults)
         result.append({ a: 1, b: 2, c: 3, d: 4, e: 5, f: 6, g: 7, h: 8, i: 9, j: 10, k: 11, l: 12 })
     end sub
 
-    @test("14 members: sets")
+    @test({ case: "14 members", approach: "sets" })
     sub _()
         result = {}
         result.append(defaults)
@@ -225,14 +225,14 @@ namespace SpreadTrailingMembers
         result.n = 14
     end sub
 
-    @test("14 members: append literal")
+    @test({ case: "14 members", approach: "append literal" })
     sub _()
         result = {}
         result.append(defaults)
         result.append({ a: 1, b: 2, c: 3, d: 4, e: 5, f: 6, g: 7, h: 8, i: 9, j: 10, k: 11, l: 12, m: 13, n: 14 })
     end sub
 
-    @test("16 members: sets")
+    @test({ case: "16 members", approach: "sets" })
     sub _()
         result = {}
         result.append(defaults)
@@ -254,14 +254,14 @@ namespace SpreadTrailingMembers
         result.p = 16
     end sub
 
-    @test("16 members: append literal")
+    @test({ case: "16 members", approach: "append literal" })
     sub _()
         result = {}
         result.append(defaults)
         result.append({ a: 1, b: 2, c: 3, d: 4, e: 5, f: 6, g: 7, h: 8, i: 9, j: 10, k: 11, l: 12, m: 13, n: 14, o: 15, p: 16 })
     end sub
 
-    @test("18 members: sets")
+    @test({ case: "18 members", approach: "sets" })
     sub _()
         result = {}
         result.append(defaults)
@@ -285,14 +285,14 @@ namespace SpreadTrailingMembers
         result.r = 18
     end sub
 
-    @test("18 members: append literal")
+    @test({ case: "18 members", approach: "append literal" })
     sub _()
         result = {}
         result.append(defaults)
         result.append({ a: 1, b: 2, c: 3, d: 4, e: 5, f: 6, g: 7, h: 8, i: 9, j: 10, k: 11, l: 12, m: 13, n: 14, o: 15, p: 16, q: 17, r: 18 })
     end sub
 
-    @test("20 members: sets")
+    @test({ case: "20 members", approach: "sets" })
     sub _()
         result = {}
         result.append(defaults)
@@ -318,14 +318,14 @@ namespace SpreadTrailingMembers
         result.t = 20
     end sub
 
-    @test("20 members: append literal")
+    @test({ case: "20 members", approach: "append literal" })
     sub _()
         result = {}
         result.append(defaults)
         result.append({ a: 1, b: 2, c: 3, d: 4, e: 5, f: 6, g: 7, h: 8, i: 9, j: 10, k: 11, l: 12, m: 13, n: 14, o: 15, p: 16, q: 17, r: 18, s: 19, t: 20 })
     end sub
 
-    @test("22 members: sets")
+    @test({ case: "22 members", approach: "sets" })
     sub _()
         result = {}
         result.append(defaults)
@@ -353,14 +353,14 @@ namespace SpreadTrailingMembers
         result.v = 22
     end sub
 
-    @test("22 members: append literal")
+    @test({ case: "22 members", approach: "append literal" })
     sub _()
         result = {}
         result.append(defaults)
         result.append({ a: 1, b: 2, c: 3, d: 4, e: 5, f: 6, g: 7, h: 8, i: 9, j: 10, k: 11, l: 12, m: 13, n: 14, o: 15, p: 16, q: 17, r: 18, s: 19, t: 20, u: 21, v: 22 })
     end sub
 
-    @test("24 members: sets")
+    @test({ case: "24 members", approach: "sets" })
     sub _()
         result = {}
         result.append(defaults)
@@ -390,14 +390,14 @@ namespace SpreadTrailingMembers
         result.x = 24
     end sub
 
-    @test("24 members: append literal")
+    @test({ case: "24 members", approach: "append literal" })
     sub _()
         result = {}
         result.append(defaults)
         result.append({ a: 1, b: 2, c: 3, d: 4, e: 5, f: 6, g: 7, h: 8, i: 9, j: 10, k: 11, l: 12, m: 13, n: 14, o: 15, p: 16, q: 17, r: 18, s: 19, t: 20, u: 21, v: 22, w: 23, x: 24 })
     end sub
 
-    @test("26 members: sets")
+    @test({ case: "26 members", approach: "sets" })
     sub _()
         result = {}
         result.append(defaults)
@@ -429,14 +429,14 @@ namespace SpreadTrailingMembers
         result.z = 26
     end sub
 
-    @test("26 members: append literal")
+    @test({ case: "26 members", approach: "append literal" })
     sub _()
         result = {}
         result.append(defaults)
         result.append({ a: 1, b: 2, c: 3, d: 4, e: 5, f: 6, g: 7, h: 8, i: 9, j: 10, k: 11, l: 12, m: 13, n: 14, o: 15, p: 16, q: 17, r: 18, s: 19, t: 20, u: 21, v: 22, w: 23, x: 24, y: 25, z: 26 })
     end sub
 
-    @test("28 members: sets")
+    @test({ case: "28 members", approach: "sets" })
     sub _()
         result = {}
         result.append(defaults)
@@ -470,14 +470,14 @@ namespace SpreadTrailingMembers
         result.ab = 28
     end sub
 
-    @test("28 members: append literal")
+    @test({ case: "28 members", approach: "append literal" })
     sub _()
         result = {}
         result.append(defaults)
         result.append({ a: 1, b: 2, c: 3, d: 4, e: 5, f: 6, g: 7, h: 8, i: 9, j: 10, k: 11, l: 12, m: 13, n: 14, o: 15, p: 16, q: 17, r: 18, s: 19, t: 20, u: 21, v: 22, w: 23, x: 24, y: 25, z: 26, aa: 27, ab: 28 })
     end sub
 
-    @test("30 members: sets")
+    @test({ case: "30 members", approach: "sets" })
     sub _()
         result = {}
         result.append(defaults)
@@ -513,14 +513,14 @@ namespace SpreadTrailingMembers
         result.ad = 30
     end sub
 
-    @test("30 members: append literal")
+    @test({ case: "30 members", approach: "append literal" })
     sub _()
         result = {}
         result.append(defaults)
         result.append({ a: 1, b: 2, c: 3, d: 4, e: 5, f: 6, g: 7, h: 8, i: 9, j: 10, k: 11, l: 12, m: 13, n: 14, o: 15, p: 16, q: 17, r: 18, s: 19, t: 20, u: 21, v: 22, w: 23, x: 24, y: 25, z: 26, aa: 27, ab: 28, ac: 29, ad: 30 })
     end sub
 
-    @test("32 members: sets")
+    @test({ case: "32 members", approach: "sets" })
     sub _()
         result = {}
         result.append(defaults)
@@ -558,43 +558,43 @@ namespace SpreadTrailingMembers
         result.af = 32
     end sub
 
-    @test("32 members: append literal")
+    @test({ case: "32 members", approach: "append literal" })
     sub _()
         result = {}
         result.append(defaults)
         result.append({ a: 1, b: 2, c: 3, d: 4, e: 5, f: 6, g: 7, h: 8, i: 9, j: 10, k: 11, l: 12, m: 13, n: 14, o: 15, p: 16, q: 17, r: 18, s: 19, t: 20, u: 21, v: 22, w: 23, x: 24, y: 25, z: 26, aa: 27, ab: 28, ac: 29, ad: 30, ae: 31, af: 32 })
     end sub
 
-    @test("no spread, 4 members: single literal")
+    @test({ case: "no spread, 4 members", approach: "single literal" })
     sub _()
         result = { x: 1, y: 2, a: 1, b: 2, c: 3, d: 4 }
     end sub
 
-    @test("no spread, 4 members: leading literal + append(defaults)")
+    @test({ case: "no spread, 4 members", approach: "leading literal + append(defaults)" })
     sub _()
         result = { a: 1, b: 2, c: 3, d: 4 }
         result.append(defaults)
     end sub
 
-    @test("no spread, 8 members: single literal")
+    @test({ case: "no spread, 8 members", approach: "single literal" })
     sub _()
         result = { x: 1, y: 2, a: 1, b: 2, c: 3, d: 4, e: 5, f: 6, g: 7, h: 8 }
     end sub
 
-    @test("no spread, 8 members: leading literal + append(defaults)")
+    @test({ case: "no spread, 8 members", approach: "leading literal + append(defaults)" })
     sub _()
         result = { a: 1, b: 2, c: 3, d: 4, e: 5, f: 6, g: 7, h: 8 }
         result.append(defaults)
     end sub
 
-    @test("m.result, 1 member: sets")
+    @test({ case: "m.result, 1 member", approach: "sets" })
     sub _()
         m.result = {}
         m.result.append(defaults)
         m.result.a = 1
     end sub
 
-    @test("m.result, 1 member: sets on local temp, then assign")
+    @test({ case: "m.result, 1 member", approach: "sets on local temp, then assign" })
     sub _()
         __bsc_tmp = {}
         __bsc_tmp.append(defaults)
@@ -602,14 +602,14 @@ namespace SpreadTrailingMembers
         m.result = __bsc_tmp
     end sub
 
-    @test("m.result, 1 member: append literal")
+    @test({ case: "m.result, 1 member", approach: "append literal" })
     sub _()
         m.result = {}
         m.result.append(defaults)
         m.result.append({ a: 1 })
     end sub
 
-    @test("m.result, 2 members: sets")
+    @test({ case: "m.result, 2 members", approach: "sets" })
     sub _()
         m.result = {}
         m.result.append(defaults)
@@ -617,7 +617,7 @@ namespace SpreadTrailingMembers
         m.result.b = 2
     end sub
 
-    @test("m.result, 2 members: sets on local temp, then assign")
+    @test({ case: "m.result, 2 members", approach: "sets on local temp, then assign" })
     sub _()
         __bsc_tmp = {}
         __bsc_tmp.append(defaults)
@@ -626,14 +626,14 @@ namespace SpreadTrailingMembers
         m.result = __bsc_tmp
     end sub
 
-    @test("m.result, 2 members: append literal")
+    @test({ case: "m.result, 2 members", approach: "append literal" })
     sub _()
         m.result = {}
         m.result.append(defaults)
         m.result.append({ a: 1, b: 2 })
     end sub
 
-    @test("m.result, 4 members: sets")
+    @test({ case: "m.result, 4 members", approach: "sets" })
     sub _()
         m.result = {}
         m.result.append(defaults)
@@ -643,7 +643,7 @@ namespace SpreadTrailingMembers
         m.result.d = 4
     end sub
 
-    @test("m.result, 4 members: sets on local temp, then assign")
+    @test({ case: "m.result, 4 members", approach: "sets on local temp, then assign" })
     sub _()
         __bsc_tmp = {}
         __bsc_tmp.append(defaults)
@@ -654,14 +654,14 @@ namespace SpreadTrailingMembers
         m.result = __bsc_tmp
     end sub
 
-    @test("m.result, 4 members: append literal")
+    @test({ case: "m.result, 4 members", approach: "append literal" })
     sub _()
         m.result = {}
         m.result.append(defaults)
         m.result.append({ a: 1, b: 2, c: 3, d: 4 })
     end sub
 
-    @test("m.result, 8 members: sets")
+    @test({ case: "m.result, 8 members", approach: "sets" })
     sub _()
         m.result = {}
         m.result.append(defaults)
@@ -675,7 +675,7 @@ namespace SpreadTrailingMembers
         m.result.h = 8
     end sub
 
-    @test("m.result, 8 members: sets on local temp, then assign")
+    @test({ case: "m.result, 8 members", approach: "sets on local temp, then assign" })
     sub _()
         __bsc_tmp = {}
         __bsc_tmp.append(defaults)
@@ -690,14 +690,14 @@ namespace SpreadTrailingMembers
         m.result = __bsc_tmp
     end sub
 
-    @test("m.result, 8 members: append literal")
+    @test({ case: "m.result, 8 members", approach: "append literal" })
     sub _()
         m.result = {}
         m.result.append(defaults)
         m.result.append({ a: 1, b: 2, c: 3, d: 4, e: 5, f: 6, g: 7, h: 8 })
     end sub
 
-    @test("m.result, 16 members: sets")
+    @test({ case: "m.result, 16 members", approach: "sets" })
     sub _()
         m.result = {}
         m.result.append(defaults)
@@ -719,7 +719,7 @@ namespace SpreadTrailingMembers
         m.result.p = 16
     end sub
 
-    @test("m.result, 16 members: sets on local temp, then assign")
+    @test({ case: "m.result, 16 members", approach: "sets on local temp, then assign" })
     sub _()
         __bsc_tmp = {}
         __bsc_tmp.append(defaults)
@@ -742,14 +742,14 @@ namespace SpreadTrailingMembers
         m.result = __bsc_tmp
     end sub
 
-    @test("m.result, 16 members: append literal")
+    @test({ case: "m.result, 16 members", approach: "append literal" })
     sub _()
         m.result = {}
         m.result.append(defaults)
         m.result.append({ a: 1, b: 2, c: 3, d: 4, e: 5, f: 6, g: 7, h: 8, i: 9, j: 10, k: 11, l: 12, m: 13, n: 14, o: 15, p: 16 })
     end sub
 
-    @test("m.store.result, 2 members: sets")
+    @test({ case: "m.store.result, 2 members", approach: "sets" })
     sub _()
         m.store.result = {}
         m.store.result.append(defaults)
@@ -757,14 +757,14 @@ namespace SpreadTrailingMembers
         m.store.result.b = 2
     end sub
 
-    @test("m.store.result, 2 members: append literal")
+    @test({ case: "m.store.result, 2 members", approach: "append literal" })
     sub _()
         m.store.result = {}
         m.store.result.append(defaults)
         m.store.result.append({ a: 1, b: 2 })
     end sub
 
-    @test("store[result], 2 members: sets")
+    @test({ case: "store[result], 2 members", approach: "sets" })
     sub _()
         store["result"] = {}
         store["result"].append(defaults)
@@ -772,14 +772,14 @@ namespace SpreadTrailingMembers
         store["result"].b = 2
     end sub
 
-    @test("store[result], 2 members: append literal")
+    @test({ case: "store[result], 2 members", approach: "append literal" })
     sub _()
         store["result"] = {}
         store["result"].append(defaults)
         store["result"].append({ a: 1, b: 2 })
     end sub
 
-    @test("m.store.result, 4 members: sets")
+    @test({ case: "m.store.result, 4 members", approach: "sets" })
     sub _()
         m.store.result = {}
         m.store.result.append(defaults)
@@ -789,14 +789,14 @@ namespace SpreadTrailingMembers
         m.store.result.d = 4
     end sub
 
-    @test("m.store.result, 4 members: append literal")
+    @test({ case: "m.store.result, 4 members", approach: "append literal" })
     sub _()
         m.store.result = {}
         m.store.result.append(defaults)
         m.store.result.append({ a: 1, b: 2, c: 3, d: 4 })
     end sub
 
-    @test("store[result], 4 members: sets")
+    @test({ case: "store[result], 4 members", approach: "sets" })
     sub _()
         store["result"] = {}
         store["result"].append(defaults)
@@ -806,14 +806,14 @@ namespace SpreadTrailingMembers
         store["result"].d = 4
     end sub
 
-    @test("store[result], 4 members: append literal")
+    @test({ case: "store[result], 4 members", approach: "append literal" })
     sub _()
         store["result"] = {}
         store["result"].append(defaults)
         store["result"].append({ a: 1, b: 2, c: 3, d: 4 })
     end sub
 
-    @test("m.store.result, 8 members: sets")
+    @test({ case: "m.store.result, 8 members", approach: "sets" })
     sub _()
         m.store.result = {}
         m.store.result.append(defaults)
@@ -827,14 +827,14 @@ namespace SpreadTrailingMembers
         m.store.result.h = 8
     end sub
 
-    @test("m.store.result, 8 members: append literal")
+    @test({ case: "m.store.result, 8 members", approach: "append literal" })
     sub _()
         m.store.result = {}
         m.store.result.append(defaults)
         m.store.result.append({ a: 1, b: 2, c: 3, d: 4, e: 5, f: 6, g: 7, h: 8 })
     end sub
 
-    @test("store[result], 8 members: sets")
+    @test({ case: "store[result], 8 members", approach: "sets" })
     sub _()
         store["result"] = {}
         store["result"].append(defaults)
@@ -848,14 +848,14 @@ namespace SpreadTrailingMembers
         store["result"].h = 8
     end sub
 
-    @test("store[result], 8 members: append literal")
+    @test({ case: "store[result], 8 members", approach: "append literal" })
     sub _()
         store["result"] = {}
         store["result"].append(defaults)
         store["result"].append({ a: 1, b: 2, c: 3, d: 4, e: 5, f: 6, g: 7, h: 8 })
     end sub
 
-    @test("4 string values: sets")
+    @test({ case: "4 string values", approach: "sets" })
     sub _()
         result = {}
         result.append(defaults)
@@ -865,14 +865,14 @@ namespace SpreadTrailingMembers
         result.d = "value4"
     end sub
 
-    @test("4 string values: append literal")
+    @test({ case: "4 string values", approach: "append literal" })
     sub _()
         result = {}
         result.append(defaults)
         result.append({ a: "value1", b: "value2", c: "value3", d: "value4" })
     end sub
 
-    @test("4 variable values: sets")
+    @test({ case: "4 variable values", approach: "sets" })
     sub _()
         result = {}
         result.append(defaults)
@@ -882,14 +882,14 @@ namespace SpreadTrailingMembers
         result.d = v4
     end sub
 
-    @test("4 variable values: append literal")
+    @test({ case: "4 variable values", approach: "append literal" })
     sub _()
         result = {}
         result.append(defaults)
         result.append({ a: v1, b: v2, c: v3, d: v4 })
     end sub
 
-    @test("4 nested AA values: sets")
+    @test({ case: "4 nested AA values", approach: "sets" })
     sub _()
         result = {}
         result.append(defaults)
@@ -899,14 +899,14 @@ namespace SpreadTrailingMembers
         result.d = { id: 4 }
     end sub
 
-    @test("4 nested AA values: append literal")
+    @test({ case: "4 nested AA values", approach: "append literal" })
     sub _()
         result = {}
         result.append(defaults)
         result.append({ a: { id: 1 }, b: { id: 2 }, c: { id: 3 }, d: { id: 4 } })
     end sub
 
-    @test("2 string keys: indexed sets")
+    @test({ case: "2 string keys", approach: "indexed sets" })
     sub _()
         result = {}
         result.append(defaults)
@@ -914,14 +914,14 @@ namespace SpreadTrailingMembers
         result["k-2"] = 2
     end sub
 
-    @test("2 string keys: append literal")
+    @test({ case: "2 string keys", approach: "append literal" })
     sub _()
         result = {}
         result.append(defaults)
         result.append({ "k-1": 1, "k-2": 2 })
     end sub
 
-    @test("4 string keys: indexed sets")
+    @test({ case: "4 string keys", approach: "indexed sets" })
     sub _()
         result = {}
         result.append(defaults)
@@ -931,14 +931,14 @@ namespace SpreadTrailingMembers
         result["k-4"] = 4
     end sub
 
-    @test("4 string keys: append literal")
+    @test({ case: "4 string keys", approach: "append literal" })
     sub _()
         result = {}
         result.append(defaults)
         result.append({ "k-1": 1, "k-2": 2, "k-3": 3, "k-4": 4 })
     end sub
 
-    @test("8 string keys: indexed sets")
+    @test({ case: "8 string keys", approach: "indexed sets" })
     sub _()
         result = {}
         result.append(defaults)
@@ -952,7 +952,7 @@ namespace SpreadTrailingMembers
         result["k-8"] = 8
     end sub
 
-    @test("8 string keys: append literal")
+    @test({ case: "8 string keys", approach: "append literal" })
     sub _()
         result = {}
         result.append(defaults)

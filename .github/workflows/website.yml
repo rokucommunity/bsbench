@@ -1,0 +1,69 @@
+name: website
+
+# Redeploy the website (docs + results) when the docs or site code change on master. Results data comes from
+# rokucommunity/bsbench-results (read-only here, it's public). The nightly workflow also deploys after every run.
+on:
+  push:
+    branches:
+      - master
+    paths:
+      - 'docs/**'
+      - 'scripts/src/site/**'
+      - 'scripts/src/data/**'
+      - 'scripts/src/results/**'
+      - 'scripts/ci/**'
+      - '.github/workflows/website.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: website
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts
+      - name: Check out bsbench-results (partial, read-only)
+        uses: actions/checkout@v7
+        with:
+          repository: rokucommunity/bsbench-results
+          path: results-repo
+          filter: blob:none
+          sparse-checkout: |
+            catalog
+      # finished years' rolled-up data, which the nightly workflow keeps in the Actions cache. Read-only here: a year
+      # missing from the cache is rebuilt from raw runs for this build
+      - uses: actions/cache/restore@v6
+        with:
+          path: .rollup-cache
+          key: rollups-${{ github.run_id }}
+          restore-keys: rollups-
+      - run: bash scripts/ci/sparse-results.sh results-repo .rollup-cache
+      - name: Build the website
+        run: |
+          npm run site:data -- --data-dir results-repo --cache-dir .rollup-cache
+          npm run build-docs
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: docs/build
+
+  # a job of its own: deploy-pages can't see an artifact uploaded earlier in the same job
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v5

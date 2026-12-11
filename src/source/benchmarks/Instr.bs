@@ -1,4 +1,4 @@
-@suite()
+@suite({ category: "Strings", title: "instr with 2 vs. 3 arguments", description: "Does passing the start position to `instr` make it faster or slower?" })
 namespace InstrFunc
     @test("2 arg start hit")
     sub _()

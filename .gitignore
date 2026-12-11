@@ -5,3 +5,10 @@ dist
 coverage
 .nyc_output
 .env
+/results
+/.rollup-cache
+/.tmp
+/docs/build
+/docs/.docusaurus
+/docs/static/data
+/docs/.grammars

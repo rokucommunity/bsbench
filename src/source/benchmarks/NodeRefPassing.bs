@@ -1,4 +1,7 @@
 @suite({
+    category: "SceneGraph"
+    title: "Passing lists of nodes"
+    description: "Getting a list of nodes from an array field vs. child nodes, and looping over them, for lists of different sizes."
     variants: {
         nodeCount: [5, 10, 25, 50, 100]
     }
@@ -38,7 +41,6 @@ namespace NodeRefPassing5
     sub _()
         for i = 0 to nodeArray.count() - 1
             result = nodeArray[i]
-            print
         end for
     end sub
 

@@ -1,4 +1,4 @@
-@suite()
+@suite({ category: "Numbers & operators", title: "Comparing values", description: "The cost of `=` for small, medium and large strings, 32-bit integers and 64-bit integers, when they match and when they don't." })
 namespace DataTypeComparisons
     sub setup()
         result = invalid

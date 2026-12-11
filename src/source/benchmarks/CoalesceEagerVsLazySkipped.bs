@@ -3,7 +3,7 @@
 '   - lazy: scope-capturing IIFE (alternate is only evaluated when `value` is invalid)
 ' In this suite `value` is set, so the alternate is skipped by the lazy form.
 ' See CoalesceEagerVsLazyUsed for the suite where the alternate is actually needed.
-@suite()
+@suite({ category: "BrighterScript syntax", title: "Null-coalescing when the value is present", description: "Two ways to compile `a ?? b` when `a` is valid and the fallback is never needed: evaluate the fallback up front, or only when needed." })
 namespace CoalesceEagerVsLazySkipped
     sub setup()
         value = "hit"
