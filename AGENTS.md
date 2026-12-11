@@ -26,6 +26,7 @@ The system has four layers that work together at build-time and runtime:
 Each file declares one suite via BrighterScript annotations:
 - `@suite()` on a `namespace` — declares a suite; accepts optional config with `variants` map for parameterized runs
 - `@test("name")` on a `sub`/`function` — declares a benchmark case
+- `@test({ name: "name", requires: ["roUtils.isNumber"] })` — skips the test at runtime (prints `skipped: ...`) on devices missing a listed component (`"roUtils"`) or component member function (`"roUtils.isNumber"`). Use it for APIs newer than the oldest firmware we run on.
 - `setup()` / `teardown()` inside the namespace — bodies get injected into every test by the plugin
 
 ### 2. BrighterScript Compiler Plugin (`scripts/src/Plugin.ts`)

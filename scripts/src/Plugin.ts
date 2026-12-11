@@ -271,6 +271,7 @@ class BsBenchPlugin implements CompilerPlugin {
                             ${this.findTests(suite).map((test) => `{
                                 name: ${this.toBrsString(test.name)}
                                 func: ${test.functionName}
+                                ${test.requires.length > 0 ? `requires: [${test.requires.map(x => this.toBrsString(x)).join(', ')}]` : ''}
                             }`).join(', ')}
                         ]
                     }
@@ -439,6 +440,23 @@ class BsBenchPlugin implements CompilerPlugin {
         return result;
     }
 
+    /**
+     * Get the `requires` list from a `@test({ requires: [...] })` annotation. Each entry is a component name
+     * (`"roUtils"`) or a component member function (`"roUtils.isNumber"`) that must exist on the device for the test to run.
+     */
+    private getRequiresFromAnnotation(annotation: AnnotationExpression | undefined): string[] {
+        const arg0 = annotation?.getArguments()[0] as Record<string, any> | undefined;
+        const requires = arg0?.requires;
+        if (requires === undefined) {
+            return [];
+        }
+        const list = Array.isArray(requires) ? requires : [requires];
+        if (!list.every(x => typeof x === 'string')) {
+            throw new Error(`@test "requires" must be a string or an array of strings`);
+        }
+        return list;
+    }
+
     private findTests(suite: Suite) {
         return suite.namespaceStatement.body
             .findChildren<FunctionStatement>(isFunctionStatement)
@@ -449,7 +467,8 @@ class BsBenchPlugin implements CompilerPlugin {
                     functionStatement: func,
                     annotation: annotation,
                     name: this.getNameFromAnnotation(func),
-                    functionName: func.getName(ParseMode.BrightScript)
+                    functionName: func.getName(ParseMode.BrightScript),
+                    requires: this.getRequiresFromAnnotation(annotation)
                 }
             })
             //discard any functions that don't have a `@test` annotation

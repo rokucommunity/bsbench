@@ -167,6 +167,12 @@ namespace bsbench
             displayName += variant.__name
         end if
         print `  ${displayName}`
+        'skip tests that depend on components/functions this device's firmware doesn't have
+        missingRequirement = bsbench.findMissingRequirement(test.requires)
+        if missingRequirement <> invalid
+            print `    skipped: ${missingRequirement} is not supported on this device`
+            return promises.resolve(invalid)
+        end if
         print `    warming up...`
         p = promises.onThen(bsbench.calibrate(test.func, 500, variant), function(iterationsForDuration, ctx) as object
             samples = 5
@@ -213,6 +219,26 @@ namespace bsbench
             bsbench.printError(`test "${ctx.displayName}"`, error)
             return promises.resolve(invalid)
         end function, { displayName: displayName })
+    end function
+
+    ' Returns the first entry of `requirements` that this device doesn't support, or invalid if all are supported.
+    ' Each entry is a component name ("roUtils") or a component member function ("roUtils.isNumber").
+    function findMissingRequirement(requirements as dynamic) as dynamic
+        if requirements = invalid
+            return invalid
+        end if
+        for each requirement in requirements
+            parts = requirement.split(".")
+            componentName = parts[0]
+            obj = CreateObject(componentName)
+            if obj = invalid
+                return requirement
+            end if
+            if parts.count() > 1 and FindMemberFunction(obj, parts[1]) = invalid
+                return requirement
+            end if
+        end for
+        return invalid
     end function
 
     '
@@ -750,6 +776,9 @@ end interface
 interface BenchmarkTest
     name as string
     func as function
+    ' Components ("roUtils") or member functions ("roUtils.isNumber") the device must support, or invalid.
+    ' The test is skipped when any of them is missing.
+    requires as string[]
 end interface
 
 ' Options passed to the top-level run functions. Reserved for future use.

@@ -9,12 +9,13 @@ namespace IsNumber
         utils as dynamic = CreateObject("roUtils") 'bs:disable-line
     end sub
 
-    @test("roUtils.isNumber")
+    ' roUtils requires Roku OS 15.0, and isNumber requires Roku OS 15.3
+    @test({ name: "roUtils.isNumber", requires: ["roUtils.isNumber"] })
     sub _()
         result = utils.isNumber(value) 'bs:disable-line
     end sub
 
-    @test("roUtils.isNumber (lazy m.roUtils)")
+    @test({ name: "roUtils.isNumber (lazy m.roUtils)", requires: ["roUtils.isNumber"] })
     sub _()
         if m.roUtils = invalid
             m.roUtils = CreateObject("roUtils") 'bs:disable-line
@@ -22,7 +23,7 @@ namespace IsNumber
         result = m.roUtils.isNumber(value) 'bs:disable-line
     end sub
 
-    @test("roUtils.isNumber (create each time)")
+    @test({ name: "roUtils.isNumber (create each time)", requires: ["roUtils.isNumber"] })
     sub _()
         result = (CreateObject("roUtils") as dynamic).isNumber(value) 'bs:disable-line
     end sub
