@@ -57,6 +57,9 @@ jobs:
           app-id: ${{ secrets.BOT_APP_ID }}
           private-key: ${{ secrets.BOT_PRIVATE_KEY }}
           owner: rokucommunity
+          # listing runners is an org permission, so no repo access is needed. Scope the token to one repo (one the bot
+          # is installed on anyway) instead of all of them
+          repositories: bsbench-results
           permission-organization-self-hosted-runners: read
       - name: Find the device runners
         id: list
