@@ -301,8 +301,6 @@ namespace bsbench
             return bsbench.calibrateCorrect(runResult, ctx, invalid, 0)
         end function).then(function(runResult, ctx) as object
             return promises.resolve(runResult.iterations)
-        end function).catch(function(error, ctx)
-            print error, ctx
         end function).toPromise()
     end function
 
@@ -723,7 +721,11 @@ namespace bsbench
     sub reportResult(test as BenchmarkTest, variant as object, thread as string, samples as SampleResult[])
         packedSamples = []
         for each sample in samples
-            packedSamples.push({ iterations: sample.iterations, elapsedMicroseconds: sample.elapsedMicroseconds })
+            'bracket syntax keeps the key's casing (an AA literal would send "elapsedmicroseconds")
+            packed = {}
+            packed["iterations"] = sample.iterations
+            packed["elapsedMicroseconds"] = sample.elapsedMicroseconds
+            packedSamples.push(packed)
         end for
         bsbench.reportEvent("result", {
             suite: test.suiteKey,

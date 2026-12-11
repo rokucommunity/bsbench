@@ -117,7 +117,7 @@ function compare(data, from, to) {
                 after.set(cells[i], cells[i + 2]);
             }
         }
-        const pairs = [...after.keys()].filter(m => before.has(m)).map(m => ({ model: m, from: before.get(m), to: after.get(m) }));
+        const pairs = Array.from(after.keys()).filter(m => before.has(m)).map(m => ({ model: m, from: before.get(m), to: after.get(m) }));
         if (!pairs.length) {
             continue;
         }
@@ -127,7 +127,7 @@ function compare(data, from, to) {
         byTest.set(id, entry);
     }
     const geomean = (values) => Math.exp(values.reduce((a, v) => a + Math.log(v), 0) / values.length);
-    const changes = [...byTest.entries()].map(([id, { suiteIndex, testIndex, pairs }]) => {
+    const changes = Array.from(byTest.entries()).map(([id, { suiteIndex, testIndex, pairs }]) => {
         pairs.forEach(p => modelsUsed.add(p.model));
         const each = pairs.map(p => p.from / p.to);
         const change = geomean(each);

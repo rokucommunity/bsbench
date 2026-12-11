@@ -66,6 +66,23 @@ describe('Runner', () => {
         expect(runner.handleEventLine('  multi type check (value: 1)')).to.equal(false);
     });
 
+    it('reads a result line exactly as the device prints it', () => {
+        const runner = createRunner();
+        //(FormatJson output from reportResult in bsbench.bs: keys set with bracket syntax keep their casing)
+        runner.handleEventLine('bsbench:result {"runId":"attempt-1","samples":[{"elapsedMicroseconds":523,"iterations":1000}],"suite":"a","test":"t","thread":"main","variant":"","runtime":"brightscript"}');
+        expect(runner.results[0].samples).to.eql([{ iterations: 1000, elapsedMicroseconds: 523 }]);
+        expect(runner.errors).to.eql([]);
+    });
+
+    it('records an error instead of a result when samples are missing or not numbers', () => {
+        const runner = createRunner();
+        //an AA literal on the device lowercases the key, so elapsedMicroseconds goes missing
+        runner.handleEventLine('bsbench:result {"runId":"attempt-1","samples":[{"elapsedmicroseconds":523,"iterations":1000}],"suite":"a","test":"t","thread":"main","variant":""}');
+        event(runner, 'result', { suite: 'a', test: 'u', thread: 'main', variant: '' });
+        expect(runner.results).to.eql([]);
+        expect(runner.errors.map((x: any) => [x.suite, x.test, x.thread])).to.eql([['a', 't', 'main'], ['a', 'u', 'main']]);
+    });
+
     it('relaunches between suites once the app has run long enough, ignoring the old app from then on', () => {
         const runner = new Runner({ host: '127.0.0.1', password: 'x', noSave: true, relaunchMinutes: 15 }) as any;
         runner.attemptRunId = 'attempt-1';

@@ -257,7 +257,13 @@ export class Runner {
             return true;
         }
         if (eventName === 'result') {
-            const samples: Sample[] = data.samples.map((x: Sample) => ({ iterations: Number(x.iterations), elapsedMicroseconds: Number(x.elapsedMicroseconds) }));
+            const samples: Sample[] = (Array.isArray(data.samples) ? data.samples : []).map((x: Sample) => ({ iterations: Number(x?.iterations), elapsedMicroseconds: Number(x?.elapsedMicroseconds) }));
+            //a result without real numbers is a harness bug (e.g. a misnamed key). Record it instead of storing nulls
+            if (samples.length === 0 || samples.some(x => !Number.isFinite(x.iterations) || !Number.isFinite(x.elapsedMicroseconds))) {
+                logger.error(`Result for ${data.suite}/${data.test} has missing or non-numeric samples:`, JSON.stringify(data.samples));
+                this.errors.push({ suite: data.suite, test: data.test, variant: data.variant, thread: data.thread, message: `result had missing or non-numeric samples: ${JSON.stringify(data.samples)}` });
+                return true;
+            }
             this.results.push({
                 suite: data.suite,
                 test: data.test,
