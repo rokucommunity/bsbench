@@ -1,4 +1,4 @@
-import { AALiteralExpression, AAMemberExpression, AfterFileAddEvent, AfterProgramValidateEvent, AnnotationExpression, ArrayLiteralExpression, AssignmentStatement, BeforeBuildProgramEvent, BeforeFileValidateEvent, BrsFile, BrsTranspileState, BscFile, CompilerPlugin, ConstStatement, DiagnosticSeverity, Editor, Expression, ForStatement, FunctionParameterExpression, FunctionStatement, NamespaceStatement, ParseMode, Parser, Program, ReturnStatement, TokenKind, TypeExpression, WalkMode, XmlFile, createIdentifier, createSGScript, createToken, createVariableExpression, createVisitor, isAALiteralExpression, isArrayLiteralExpression, isBrsFile, isConstStatement, isFunctionStatement, isNamespaceStatement, isTemplateStringExpression, isVariableExpression, isXmlFile } from "brighterscript";
+import { AALiteralExpression, AAMemberExpression, AfterAddFileEvent, AfterValidateProgramEvent, AnnotationExpression, ArrayLiteralExpression, AssignmentStatement, BeforeBuildProgramEvent, BeforeValidateFileEvent, BrsFile, BrsTranspileState, BscFile, CompilerPlugin, ConstStatement, DiagnosticSeverity, Editor, Expression, ForStatement, FunctionParameterExpression, FunctionStatement, NamespaceStatement, ParseMode, Parser, Program, ReturnStatement, TokenKind, TypeExpression, WalkMode, XmlFile, createIdentifier, createSGScript, createToken, createVariableExpression, createVisitor, isAALiteralExpression, isAAMemberExpression, isArrayLiteralExpression, isBrsFile, isConstStatement, isFunctionStatement, isNamespaceStatement, isTemplateStringExpression, isVariableExpression, isXmlFile } from "brighterscript";
 import { SourceNode } from 'source-map';
 import * as fs from 'fs';
 import * as path from 'path';
@@ -20,12 +20,12 @@ export interface BsBenchOptions {
 class BsBenchPlugin implements CompilerPlugin {
     name = 'bsbench';
 
-    // Maps suiteName -> generated leaf component name, populated in afterProgramValidate
+    // Maps suiteName -> generated leaf component name, populated in afterValidateProgram
     private generatedComponentNames = new Map<string, string>();
     // XML dest paths of all generated d1 (root) components, for injectSuiteImports
     private generatedRootXmlPaths: string[] = [];
 
-    afterFileAdd(event: AfterFileAddEvent<BscFile>) {
+    afterAddFile(event: AfterAddFileEvent<BscFile>) {
         if (isBrsFile(event.file)) {
             for (const suite of this.findSuites(event.file)) {
                 //inject a `variant` parameter
@@ -53,7 +53,7 @@ class BsBenchPlugin implements CompilerPlugin {
         }
     }
 
-    beforeFileValidate(event: BeforeFileValidateEvent) {
+    beforeValidateFile(event: BeforeValidateFileEvent) {
         for (const suite of this.findSuites(event.file)) {
             //test keys are the stable identity of a test in stored results, so they must be unique within the suite
             const seenKeys = new Map<string, string>();
@@ -165,10 +165,10 @@ class BsBenchPlugin implements CompilerPlugin {
         }
     }
 
-    afterProgramValidate(event: AfterProgramValidateEvent) {
+    afterValidateProgram(event: AfterValidateProgramEvent) {
         this.generatedComponentNames.clear();
         this.generatedRootXmlPaths = [];
-        for (const file of Object.values(event.program.files)) {
+        for (const file of Object.values(event.program.files) as BscFile[]) {
             for (const suite of this.findSuites(file)) {
                 const setupFunction = this.findFunction(suite, 'setup');
                 if (setupFunction) {
@@ -519,8 +519,7 @@ class BsBenchPlugin implements CompilerPlugin {
                 }
                 // replace the empty variants array with the real variant expressions
                 const suiteAA = parser.ast.findChild<AALiteralExpression>(isAALiteralExpression);
-                const variantsElement = suiteAA.elements.find(e => e.tokens?.key?.text === 'variants');
-                event.editor.arrayPush((variantsElement.value as ArrayLiteralExpression).elements, ...variantEntries);
+                event.editor.arrayPush((this.getAAValue(suiteAA, 'variants') as ArrayLiteralExpression).elements, ...variantEntries);
 
                 return (parser.ast.statements[0] as AssignmentStatement).value;
             });
@@ -619,10 +618,11 @@ class BsBenchPlugin implements CompilerPlugin {
                 };
 
                 //transform the variants object to contain the original expressions for each variant
-                const variants = (suiteAnnotation.call.args[0] as AALiteralExpression)?.elements?.find(x => x?.tokens?.key?.text === 'variants')?.value;
+                const annotationAA = suiteAnnotation.call.args[0] as AALiteralExpression;
+                const variants = this.getAAValue(annotationAA, 'variants');
                 if (isAALiteralExpression(variants)) {
                     suite.config.variants = {};
-                    for (const element of variants.elements) {
+                    for (const element of variants.elements.filter(isAAMemberExpression)) {
                         const key = element.tokens.key.text;
                         const value = element.value;
 
@@ -641,7 +641,7 @@ class BsBenchPlugin implements CompilerPlugin {
                 suite.config.variants ??= {};
 
                 //parse supportedThreads from annotation, default to all three
-                const supportedThreadsArg = (suiteAnnotation.call.args[0] as AALiteralExpression)?.elements?.find(x => x?.tokens?.key?.text === 'supportedThreads')?.value;
+                const supportedThreadsArg = this.getAAValue(annotationAA, 'supportedThreads');
                 if (isArrayLiteralExpression(supportedThreadsArg)) {
                     suite.config.supportedThreads = supportedThreadsArg.elements.map(e => {
                         return new SourceNode(null, null, suite.file.srcPath, e.transpile(new BrsTranspileState(suite.file)) as any).toString().replace(/^["']|["']$/g, '');
@@ -651,12 +651,11 @@ class BsBenchPlugin implements CompilerPlugin {
                 }
 
                 //parse componentExtends and depth from annotation
-                const annotationAA = suiteAnnotation.call.args[0] as AALiteralExpression;
-                const componentExtendsArg = annotationAA?.elements?.find(x => x?.tokens?.key?.text === 'componentExtends')?.value;
+                const componentExtendsArg = this.getAAValue(annotationAA, 'componentExtends');
                 if (componentExtendsArg) {
                     suite.config.componentExtends = new SourceNode(null, null, suite.file.srcPath, componentExtendsArg.transpile(new BrsTranspileState(suite.file)) as any).toString().replace(/^["']|["']$/g, '');
                 }
-                const depthArg = annotationAA?.elements?.find(x => x?.tokens?.key?.text === 'depth')?.value;
+                const depthArg = this.getAAValue(annotationAA, 'depth');
                 if (depthArg) {
                     suite.config.depth = parseInt(new SourceNode(null, null, suite.file.srcPath, depthArg.transpile(new BrsTranspileState(suite.file)) as any).toString(), 10);
                 }
@@ -673,6 +672,13 @@ class BsBenchPlugin implements CompilerPlugin {
             value = [value];
         }
         return Array.isArray(value) ? value.filter(x => typeof x === 'string').map(x => toKey(x)).filter(x => !!x) : [];
+    }
+
+    /**
+     * The value of a plain `key: value` member of an AA literal (spreads and `[computed]: keys` are skipped)
+     */
+    private getAAValue(aa: AALiteralExpression | undefined, key: string) {
+        return aa?.elements?.filter(isAAMemberExpression).find(x => x.tokens.key.text === key)?.value;
     }
 
     //find the `setup` method in the suite (if there is one)
@@ -759,11 +765,11 @@ class BsBenchPlugin implements CompilerPlugin {
                 }),
             );
 
-            //ensure we have `as dynamic` as the return type for this function
+            //tests return their timing, so a `sub` test must become a `function` (Roku won't compile `return x` in a sub)
+            editor.setProperty(test.functionStatement.func.tokens, 'functionType', createToken(TokenKind.Function, 'function'));
+            editor.setProperty(test.functionStatement.func.tokens, 'endFunctionType', createToken(TokenKind.EndFunction, 'end function'));
             editor.setProperty(test.functionStatement.func, 'returnTypeExpression', new TypeExpression({
-                expression: new TypeExpression({
-                    expression: createVariableExpression('dynamic')
-                })
+                expression: createVariableExpression('dynamic')
             }));
 
             //wrap the entire body of the function in a for loop

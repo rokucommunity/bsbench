@@ -24,7 +24,7 @@
   "license": "ISC",
   "dependencies": {
     "eventemitter3": "^5.0.1",
-    "promises": "https://github.com/rokucommunity/promises/releases/download/v0.0.0-packages/rokucommunity-promises-0.6.7-65-support-observing-promises-in-tasks.20260421155928.tgz",
+    "promises": "npm:@rokucommunity/promises@^0.7.4",
     "prompts": "^2.4.2",
     "yargs": "^16.2.0"
   },
@@ -34,7 +34,7 @@
     "@types/node": "^20.17.10",
     "@types/prompts": "^2.4.9",
     "@types/yargs": "^15.0.5",
-    "brighterscript": "https://github.com/rokucommunity/brighterscript/releases/download/v0.0.0-packages/brighterscript-1.0.0-alpha.44-merge-master-into-v1-dbfd744.20250403143759.tgz",
+    "brighterscript": "^1.0.0-alpha.59",
     "chai": "^4.5.0",
     "mocha": "^10.8.2",
     "roku-deploy": "^4.0.0-alpha.10",
