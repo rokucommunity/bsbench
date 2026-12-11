@@ -53,10 +53,10 @@ npm run docs                              # http://localhost:3000/bsbench/
 ```
 
 ## Nightly runs
-[`.github/workflows/nightly.yml`](.github/workflows/nightly.yml) runs the full suite every night on each device listed in the `BSBENCH_DEVICES` repo variable, stores the raw results in [bsbench-results](https://github.com/rokucommunity/bsbench-results), and deploys the website. See [Results format](docs/results-format.md) for the storage layout, how renames are handled, and how the format changes.
+[`.github/workflows/nightly.yml`](.github/workflows/nightly.yml) runs the full suite every night on every Roku device runner that's online (see the comment at the top of the workflow), stores the raw results in [bsbench-results](https://github.com/rokucommunity/bsbench-results), and deploys the website. See [Results format](docs/results-format.md) for the storage layout, how renames are handled, and how the format changes.
 
 ### Renaming a benchmark
-Results are keyed by suite/test name, so add the old name as an alias when renaming, or the old history is orphaned:
+Results are keyed by suite/test name, so add the old name as an alias when renaming, or the old history shows up as a separate, retired benchmark. Forgetting isn't permanent: renames are applied when results are read, so adding the alias later reconnects the history.
 ```brighterscript
 @suite({ aliases: ["OldSuiteName"] })
 namespace NewSuiteName

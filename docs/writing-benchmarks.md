@@ -107,7 +107,7 @@ A test that's only there for reference, like doing the work inline to show what 
 
 Stored results are identified by a key derived from the suite and test names (`IsNumber` becomes `is-number`, `"multi type check"` becomes `multi-type-check`). Changing only capitalization, spacing or punctuation keeps the same key, so history carries over. The build fails if two tests in a suite end up with the same key.
 
-When you rename for real, add the old name as an alias, or the old results are orphaned:
+When you rename for real, add the old name as an alias, or the old results show up as a separate, retired benchmark until you do (renames are applied when results are read, so an alias added later reconnects the history):
 
 ```brighterscript
 @suite({ aliases: ["OldSuiteName"] })

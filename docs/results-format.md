@@ -73,7 +73,8 @@ can't express (a suite that was deleted and re-added, fixing history after the f
 ```
 
 `npm run data:ingest` warns when a key that has stored results disappears without an alias, which is what an
-accidental rename looks like.
+accidental rename looks like. It's never too late: an alias added months later reconnects the old results, since
+nothing stored is changed. The current year picks it up on the next build; older years at the next monthly rebuild.
 
 Changing a test's *code* without renaming it is also tracked: every run records a `codeHash` per test (setup + body +
 teardown + variant values + the suite's other functions, whitespace-insensitive). Code outside the suite's namespace
