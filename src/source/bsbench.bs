@@ -167,10 +167,10 @@ namespace bsbench
             displayName += variant.__name
         end if
         print `  ${displayName}`
-        'skip tests that depend on components/functions this device's firmware doesn't have
-        missingRequirement = bsbench.findMissingRequirement(test.requires)
-        if missingRequirement <> invalid
-            print `    skipped: ${missingRequirement} is not supported on this device`
+        'skip tests whose firmware range doesn't include this device's Roku OS version
+        if not bsbench.isFirmwareSupported(test.firmware)
+            deviceVersion = bsbench.getOSVersion()
+            print `    skipped: requires Roku OS ${test.firmware.range} (device is ${deviceVersion[0]}.${deviceVersion[1]}.${deviceVersion[2]})`
             return promises.resolve(invalid)
         end if
         print `    warming up...`
@@ -221,24 +221,49 @@ namespace bsbench
         end function, { displayName: displayName })
     end function
 
-    ' Returns the first entry of `requirements` that this device doesn't support, or invalid if all are supported.
-    ' Each entry is a component name ("roUtils") or a component member function ("roUtils.isNumber").
-    function findMissingRequirement(requirements as dynamic) as dynamic
-        if requirements = invalid
-            return invalid
+    ' The device's Roku OS version as [major, minor, revision]
+    function getOSVersion() as integer[]
+        if m.__bsbenchOSVersion = invalid
+            osVersion = CreateObject("roDeviceInfo").GetOSVersion()
+            m.__bsbenchOSVersion = [osVersion.major.toInt(), osVersion.minor.toInt(), osVersion.revision.toInt()]
         end if
-        for each requirement in requirements
-            parts = requirement.split(".")
-            componentName = parts[0]
-            obj = CreateObject(componentName)
-            if obj = invalid
-                return requirement
-            end if
-            if parts.count() > 1 and FindMemberFunction(obj, parts[1]) = invalid
-                return requirement
+        return m.__bsbenchOSVersion
+    end function
+
+    ' Compare two [major, minor, revision] versions. Returns -1 if a < b, 0 if equal, 1 if a > b
+    function compareVersions(a as integer[], b as integer[]) as integer
+        for i = 0 to 2
+            if a[i] < b[i]
+                return -1
+            else if a[i] > b[i]
+                return 1
             end if
         end for
-        return invalid
+        return 0
+    end function
+
+    ' True when the device's Roku OS version matches every comparator in the test's firmware range (or the test has no range)
+    function isFirmwareSupported(firmware as dynamic) as boolean
+        if firmware = invalid
+            return true
+        end if
+        deviceVersion = bsbench.getOSVersion()
+        for each comparator in firmware.comparators
+            result = bsbench.compareVersions(deviceVersion, comparator.version)
+            op = comparator.op
+            if op = ">=" and result < 0
+                return false
+            else if op = "<=" and result > 0
+                return false
+            else if op = ">" and result <= 0
+                return false
+            else if op = "<" and result >= 0
+                return false
+            else if op = "=" and result <> 0
+                return false
+            end if
+        end for
+        return true
     end function
 
     '
@@ -776,9 +801,22 @@ end interface
 interface BenchmarkTest
     name as string
     func as function
-    ' Components ("roUtils") or member functions ("roUtils.isNumber") the device must support, or invalid.
-    ' The test is skipped when any of them is missing.
-    requires as string[]
+    ' The Roku OS range this test runs on, or invalid for all versions. Skipped on devices outside the range.
+    firmware as FirmwareRange
+end interface
+
+' A Roku OS version range from `@test({ firmware: ">=15.3" })`, pre-parsed by the plugin.
+' The device version must match every comparator.
+interface FirmwareRange
+    range as string
+    comparators as FirmwareComparator[]
+end interface
+
+interface FirmwareComparator
+    ' One of ">=", "<=", ">", "<", "="
+    op as string
+    ' [major, minor, revision]
+    version as integer[]
 end interface
 
 ' Options passed to the top-level run functions. Reserved for future use.

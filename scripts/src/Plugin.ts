@@ -271,7 +271,10 @@ class BsBenchPlugin implements CompilerPlugin {
                             ${this.findTests(suite).map((test) => `{
                                 name: ${this.toBrsString(test.name)}
                                 func: ${test.functionName}
-                                ${test.requires.length > 0 ? `requires: [${test.requires.map(x => this.toBrsString(x)).join(', ')}]` : ''}
+                                ${test.firmware ? `firmware: {
+                                    range: ${this.toBrsString(test.firmware.range)}
+                                    comparators: [${test.firmware.comparators.map(c => `{ op: "${c.op}", version: [${c.version.join(', ')}] }`).join(', ')}]
+                                }` : ''}
                             }`).join(', ')}
                         ]
                     }
@@ -441,20 +444,31 @@ class BsBenchPlugin implements CompilerPlugin {
     }
 
     /**
-     * Get the `requires` list from a `@test({ requires: [...] })` annotation. Each entry is a component name
-     * (`"roUtils"`) or a component member function (`"roUtils.isNumber"`) that must exist on the device for the test to run.
+     * Parse the Roku OS range from a `@test({ firmware: ">=15.3" })` annotation. The range is one or more
+     * space-separated comparators that must all match, e.g. `">=12.0 <15.3"`. Supported operators: `>=`, `<=`, `>`, `<`, `=`
+     * (no operator means `=`). Versions are `major[.minor[.revision]]`; missing parts count as 0.
      */
-    private getRequiresFromAnnotation(annotation: AnnotationExpression | undefined): string[] {
+    private getFirmwareFromAnnotation(annotation: AnnotationExpression | undefined): FirmwareRange | undefined {
         const arg0 = annotation?.getArguments()[0] as Record<string, any> | undefined;
-        const requires = arg0?.requires;
-        if (requires === undefined) {
-            return [];
+        const range = arg0?.firmware;
+        if (range === undefined) {
+            return undefined;
         }
-        const list = Array.isArray(requires) ? requires : [requires];
-        if (!list.every(x => typeof x === 'string')) {
-            throw new Error(`@test "requires" must be a string or an array of strings`);
+        if (typeof range !== 'string' || range.trim() === '') {
+            throw new Error(`@test "firmware" must be a non-empty version range string like ">=15.3"`);
         }
-        return list;
+        const tokens = range.trim().replace(/(>=|<=|>|<|=)\s+/g, '$1').split(/\s+/);
+        const comparators = tokens.map(token => {
+            const match = /^(>=|<=|>|<|=)?(\d+)(?:\.(\d+))?(?:\.(\d+))?$/.exec(token);
+            if (!match) {
+                throw new Error(`@test firmware range "${range}" has an invalid comparator "${token}". Expected something like ">=15.3"`);
+            }
+            return {
+                op: match[1] ?? '=',
+                version: [match[2], match[3], match[4]].map(x => parseInt(x ?? '0'))
+            };
+        });
+        return { range: range.trim(), comparators: comparators };
     }
 
     private findTests(suite: Suite) {
@@ -468,7 +482,7 @@ class BsBenchPlugin implements CompilerPlugin {
                     annotation: annotation,
                     name: this.getNameFromAnnotation(func),
                     functionName: func.getName(ParseMode.BrightScript),
-                    requires: this.getRequiresFromAnnotation(annotation)
+                    firmware: this.getFirmwareFromAnnotation(annotation)
                 }
             })
             //discard any functions that don't have a `@test` annotation
@@ -586,6 +600,17 @@ class BsBenchPlugin implements CompilerPlugin {
             if (idx >= 0) { editor.arraySplice(stmts, idx, 1); }
         }
     }
+}
+
+interface FirmwareRange {
+    /**
+     * The range as written in the annotation, used in the skip message
+     */
+    range: string;
+    /**
+     * Every comparator must match the device's Roku OS version for the test to run
+     */
+    comparators: Array<{ op: string; version: number[] }>;
 }
 
 interface Suite {
