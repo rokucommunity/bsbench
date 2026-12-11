@@ -27,6 +27,7 @@ The system has these parts, working together at build time and on the device:
 Each file declares one suite via BrighterScript annotations:
 - `@suite()` on a `namespace` — declares a suite; accepts optional config with `variants` map for parameterized runs
 - `@test("name")` on a `sub`/`function` — declares a benchmark case
+- `@test({ name: "name", firmware: ">=15.3" })` — runs the test only on devices whose Roku OS version is in the range; others print `skipped: ...`. Space-separated comparators are ANDed (`">=12.0 <15.3"`); operators are `>=`, `<=`, `>`, `<`, `=`. Use it for APIs newer (or older) than some of the firmware we run on.
 - `setup()` / `teardown()` inside the namespace — bodies get injected into every test by the plugin
 
 ### 2. BrighterScript Compiler Plugin (`scripts/src/Plugin.ts`)

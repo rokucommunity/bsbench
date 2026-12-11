@@ -509,6 +509,10 @@ class BsBenchPlugin implements CompilerPlugin {
                                 suiteKey: "${suite.key}"
                                 ${test.threads ? `threads: [${test.threads.map(t => `"${t}"`).join(', ')}]` : ''}
                                 func: ${test.functionName}
+                                ${test.firmware ? `firmware: {
+                                    range: ${this.toBrsString(test.firmware.range)}
+                                    comparators: [${test.firmware.comparators.map(c => `{ op: "${c.op}", version: [${c.version.join(', ')}] }`).join(', ')}]
+                                }` : ''}
                             }`).join(', ')}
                         ]
                     }
@@ -705,6 +709,34 @@ class BsBenchPlugin implements CompilerPlugin {
         return result;
     }
 
+    /**
+     * Parse the Roku OS range from a `@test({ firmware: ">=15.3" })` annotation. The range is one or more
+     * space-separated comparators that must all match, e.g. `">=12.0 <15.3"`. Supported operators: `>=`, `<=`, `>`, `<`, `=`
+     * (no operator means `=`). Versions are `major[.minor[.revision]]`; missing parts count as 0.
+     */
+    private getFirmwareFromAnnotation(annotation: AnnotationExpression | undefined): FirmwareRange | undefined {
+        const arg0 = annotation?.getArguments()[0] as Record<string, any> | undefined;
+        const range = arg0?.firmware;
+        if (range === undefined) {
+            return undefined;
+        }
+        if (typeof range !== 'string' || range.trim() === '') {
+            throw new Error(`@test "firmware" must be a non-empty version range string like ">=15.3"`);
+        }
+        const tokens = range.trim().replace(/(>=|<=|>|<|=)\s+/g, '$1').split(/\s+/);
+        const comparators = tokens.map(token => {
+            const match = /^(>=|<=|>|<|=)?(\d+)(?:\.(\d+))?(?:\.(\d+))?$/.exec(token);
+            if (!match) {
+                throw new Error(`@test firmware range "${range}" has an invalid comparator "${token}". Expected something like ">=15.3"`);
+            }
+            return {
+                op: match[1] ?? '=',
+                version: [match[2], match[3], match[4]].map(x => parseInt(x ?? '0'))
+            };
+        });
+        return { range: range.trim(), comparators: comparators };
+    }
+
     private findTests(suite: Suite) {
         return suite.namespaceStatement.body
             .findChildren<FunctionStatement>(isFunctionStatement)
@@ -730,6 +762,8 @@ class BsBenchPlugin implements CompilerPlugin {
                     threads: Array.isArray(config.threads)
                         ? (config.threads as unknown[]).filter((t): t is string => typeof t === 'string').map(t => t.toLowerCase())
                         : undefined,
+                    //@test({ firmware: ">=15.3" }): only run this test on devices whose Roku OS version is in the range
+                    firmware: this.getFirmwareFromAnnotation(annotation),
                     functionName: func.getName(ParseMode.BrightScript)
                 }
             })
@@ -848,6 +882,17 @@ class BsBenchPlugin implements CompilerPlugin {
             if (idx >= 0) { editor.arraySplice(stmts, idx, 1); }
         }
     }
+}
+
+interface FirmwareRange {
+    /**
+     * The range as written in the annotation, used in the skip message
+     */
+    range: string;
+    /**
+     * Every comparator must match the device's Roku OS version for the test to run
+     */
+    comparators: Array<{ op: string; version: number[] }>;
 }
 
 interface Suite {

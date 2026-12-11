@@ -100,6 +100,7 @@ A test that's only there for reference, like doing the work inline to show what 
 | Option | Example | What it does |
 |---|---|---|
 | `supportedThreads` | `["main", "render"]` | Threads to run on. Default: `main`, `render` and `task`. A single test can narrow this further with `@test({ name: "...", threads: ["main", "task"] })`, for things that only work on some threads (many `ro*` objects can't be created on the render thread) |
+| `firmware` (on `@test`) | `@test({ name: "...", firmware: ">=15.3" })` | Run the test only on devices whose Roku OS version is in the range; others print `skipped: ...` and move on. Space-separated comparators must all match (`">=12.0 <15.3"`), and the operators are `>=`, `<=`, `>`, `<` and `=`. Use it for APIs that only exist on some Roku OS versions, like `roUtils.isNumber` (15.3+) |
 | `componentExtends` + `depth` | `"Group"`, `4` | Run the suite inside a generated chain of components that many levels deep (for `m.top` and inheritance costs) |
 | `key`, `aliases` | see below | Keep results history across renames |
 

@@ -15,6 +15,26 @@
 namespace IsNumber
     sub setup()
         value = variant.value
+        utils as dynamic = CreateObject("roUtils") 'bs:disable-line
+    end sub
+
+    ' roUtils requires Roku OS 15.0, and isNumber requires Roku OS 15.3
+    @test({ name: "roUtils.isNumber", firmware: ">=15.3" })
+    sub _()
+        result = utils.isNumber(value) 'bs:disable-line
+    end sub
+
+    @test({ name: "roUtils.isNumber (lazy m.roUtils)", firmware: ">=15.3" })
+    sub _()
+        if m.roUtils = invalid
+            m.roUtils = CreateObject("roUtils") 'bs:disable-line
+        end if
+        result = m.roUtils.isNumber(value) 'bs:disable-line
+    end sub
+
+    @test({ name: "roUtils.isNumber (create each time)", firmware: ">=15.3" })
+    sub _()
+        result = (CreateObject("roUtils") as dynamic).isNumber(value) 'bs:disable-line
     end sub
 
     @test({ name: "multi type check", common: true })
