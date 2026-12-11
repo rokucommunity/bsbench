@@ -5,7 +5,7 @@
  * Raw runs (cold storage, the bsbench-results repo) are big and permanent. The website only needs one number per result
  * per night, so this turns them into:
  *
- *   <cacheDir>/v<N>/<year>/...          per-year cache for finished years (CI keeps it in the Actions cache)
+ *   <cacheDir>/v<hash>/<year>/...       per-year cache for finished years (CI keeps it in the Actions cache)
  *   docs/static/data/...                what the website loads (see `publishSiteData`)
  *
  * The current year is always rebuilt from raw runs. Finished years come from the cache, so a nightly build only has to
@@ -20,10 +20,18 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as yargs from 'yargs';
 import { DataStore } from '../data/DataStore';
-import { compareFirmware, parseFirmware, toKey } from '../results/schema';
+import { compareFirmware, hashFiles, parseFirmware, toKey } from '../results/schema';
 
-/** Bump when the shape of a year cache changes. Caches live under `v<version>/`, so an old cache is never read */
-export const ROLLUP_SCHEMA_VERSION = 2;
+/**
+ * The code that decides what a year cache contains. Paths are relative to the repo root
+ */
+const ROLLUP_CACHE_FILES = ['scripts/src/site/rollup.ts', 'scripts/src/data/DataStore.ts', 'scripts/src/results/schema.ts'];
+
+/**
+ * A hash of that code. Caches live under `v<hash>/`, so any change to it starts a fresh cache (rebuilt from raw runs)
+ * and a cache written by other code is never read. Nobody has to remember to bump a version
+ */
+export const ROLLUP_CACHE_VERSION = hashFiles(path.resolve(__dirname, '../../..'), ROLLUP_CACHE_FILES);
 export const SITE_DATA_SCHEMA_VERSION = 1;
 
 /**
@@ -71,13 +79,12 @@ export interface RunSummary {
     commit?: string;
     dirty?: boolean;
     filtered: boolean;
-    measurementVersion: number;
     resultCount: number;
     errorCount: number;
 }
 
 export interface YearRollup {
-    schemaVersion: number;
+    cacheVersion: string;
     year: number;
     runs: RunSummary[];
     suites: Map<string, SuiteYear>;
@@ -148,14 +155,14 @@ export function defaultCacheDir(dataDir: string) {
 }
 
 /**
- * Caches are kept per rollup schema version, so a cache written by older code is never read (that year is rebuilt)
+ * Caches are kept per `ROLLUP_CACHE_VERSION`, so a cache written by other code is never read (that year is rebuilt)
  */
 function versionDir(cacheDir: string) {
-    return path.join(cacheDir, `v${ROLLUP_SCHEMA_VERSION}`);
+    return path.join(cacheDir, `v${ROLLUP_CACHE_VERSION}`);
 }
 
 /**
- * Years that have a rollup cache (for this rollup schema version) in the cache dir
+ * Years that have a rollup cache (for this version of the rollup code) in the cache dir
  */
 export function getCachedYears(cacheDir: string) {
     const dir = versionDir(cacheDir);
@@ -169,7 +176,7 @@ export function getCachedYears(cacheDir: string) {
  * Build one year's rollup from raw runs, with renames applied
  */
 export function buildYear(store: DataStore, year: number): YearRollup {
-    const rollup: YearRollup = { schemaVersion: ROLLUP_SCHEMA_VERSION, year: year, runs: [], suites: new Map() };
+    const rollup: YearRollup = { cacheVersion: ROLLUP_CACHE_VERSION, year: year, runs: [], suites: new Map() };
     const seriesIndex = new Map<string, TrendSeries>();
 
     for (const loaded of store.runs) {
@@ -202,7 +209,6 @@ export function buildYear(store: DataStore, year: number): YearRollup {
             commit: run.harness.commit,
             dirty: run.harness.dirty,
             filtered: !!(run.harness.options?.only?.length || run.harness.options?.threads?.length),
-            measurementVersion: run.harness.measurementVersion,
             resultCount: run.results.length,
             errorCount: run.errors.length
         });
@@ -267,6 +273,12 @@ export function buildYear(store: DataStore, year: number): YearRollup {
 }
 
 export function writeYearCache(cacheDir: string, rollup: YearRollup) {
+    //caches written by other versions of the rollup code are never read again, so don't keep carrying them around
+    for (const entry of fs.existsSync(cacheDir) ? fs.readdirSync(cacheDir) : []) {
+        if (/^v/.test(entry) && entry !== path.basename(versionDir(cacheDir))) {
+            fs.rmSync(path.join(cacheDir, entry), { recursive: true, force: true });
+        }
+    }
     const dir = path.join(versionDir(cacheDir), String(rollup.year));
     fs.rmSync(dir, { recursive: true, force: true });
     fs.mkdirSync(path.join(dir, 'suites'), { recursive: true });
@@ -274,7 +286,7 @@ export function writeYearCache(cacheDir: string, rollup: YearRollup) {
         fs.writeFileSync(path.join(dir, 'suites', `${toKey(suite.key)}.json`), JSON.stringify(suite));
     }
     //written last: its presence marks the cache as complete
-    fs.writeFileSync(path.join(dir, 'runs.json'), JSON.stringify({ schemaVersion: rollup.schemaVersion, year: rollup.year, runs: rollup.runs }, null, 1));
+    fs.writeFileSync(path.join(dir, 'runs.json'), JSON.stringify({ cacheVersion: rollup.cacheVersion, year: rollup.year, runs: rollup.runs }, null, 1));
 }
 
 export function readYearCache(cacheDir: string, year: number): YearRollup {
@@ -286,7 +298,7 @@ export function readYearCache(cacheDir: string, year: number): YearRollup {
         const suite = JSON.parse(fs.readFileSync(path.join(suitesDir, file)).toString()) as SuiteYear;
         suites.set(suite.key, suite);
     }
-    return { schemaVersion: runsFile.schemaVersion, year: year, runs: runsFile.runs, suites: suites };
+    return { cacheVersion: runsFile.cacheVersion, year: year, runs: runsFile.runs, suites: suites };
 }
 
 /**

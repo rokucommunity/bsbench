@@ -78,8 +78,10 @@ accidental rename looks like.
 Changing a test's *code* without renaming it is also tracked: every run records a `codeHash` per test (setup + body +
 teardown + variant values + the suite's other functions, whitespace-insensitive). Code outside the suite's namespace
 isn't included, so a benchmark should keep the code it times inside its own namespace. The trend chart marks the point where the hash changed, so a jump
-caused by editing the benchmark isn't mistaken for a Roku OS regression. Harness changes that make all numbers
-incomparable (a new timer, a new calibration target) should bump `MEASUREMENT_VERSION` in `schema.ts`.
+caused by editing the benchmark isn't mistaken for a Roku OS regression. The harness is tracked the same way: every run
+records `harness.measurementHash`, a hash of the code that does the timing (`src/source/bsbench.bs` and the compiler
+plugin). Any edit to those files changes it, so a change means "the numbers may not be comparable, check", not that
+they aren't.
 
 ## Changing the format
 
@@ -93,7 +95,8 @@ incomparable (a new timer, a new calibration target) should bump `MEASUREMENT_VE
 - A file in any other format is refused (and the site build skips it with a warning) instead of being misread.
 - `npm test` writes a run file and a catalog the way the runner and compiler do, and reads them back.
 - The website only reads rolled-up files (see below), which are rebuilt from raw runs, so their shape can change freely.
-  Cached rollups live under a folder named for `ROLLUP_SCHEMA_VERSION`, so a cache in an older shape is never read.
+  Cached rollups live under a folder named for a hash of the rollup code, so any change to that code starts a fresh
+  cache, and a cache in an older shape is never read.
 
 ## JavaScript (Hermes)
 

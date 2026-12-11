@@ -8,16 +8,33 @@
  *    instead of teaching the readers old formats.
  */
 import * as crypto from 'crypto';
+import * as fs from 'fs';
+import * as path from 'path';
 
 export const CURRENT_RUN_SCHEMA_VERSION = 1;
 export const CURRENT_CATALOG_SCHEMA_VERSION = 1;
 
 /**
- * Bump this whenever a harness change makes new numbers incomparable with old ones
- * (e.g. a different timer, a different loop wrapper, a different calibration target). Stored in every run as
- * `harness.measurementVersion`. The website doesn't read it: it marks benchmark code changes (`codeHash`), not these.
+ * The code that does the measuring: the device-side timing loop and the compiler plugin that wraps each test in it.
+ * Paths are relative to the repo root
  */
-export const MEASUREMENT_VERSION = 1;
+export const MEASUREMENT_FILES = ['src/source/bsbench.bs', 'scripts/src/Plugin.ts'];
+
+/**
+ * A short hash of some files' contents, so a change to them is noticed without anyone having to bump a version.
+ * Line endings are normalized, so a Windows and a Linux checkout of the same commit hash the same
+ */
+export function hashFiles(rootDir: string, files: string[]) {
+    return hash(files.map(file => `${file}\n${fs.readFileSync(path.join(rootDir, file)).toString().replace(/\r\n/g, '\n')}`).join('\n'));
+}
+
+/**
+ * Stored in every run as `harness.measurementHash`. When it changes between two runs, the harness changed, so their
+ * numbers may not be comparable (it changes on any edit to those files, so a change means "check", not "different")
+ */
+export function computeMeasurementHash(repoDir: string) {
+    return hashFiles(repoDir, MEASUREMENT_FILES);
+}
 
 export type Runtime = 'brightscript' | 'hermes' | (string & {});
 
@@ -39,7 +56,8 @@ export interface RunFile {
         commit?: string;
         /** true if the working tree had uncommitted changes */
         dirty?: boolean;
-        measurementVersion: number;
+        /** see `computeMeasurementHash` */
+        measurementHash: string;
         bsbenchVersion?: string;
         brighterscriptVersion?: string;
         nodeVersion?: string;

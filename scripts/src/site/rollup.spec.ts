@@ -3,7 +3,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { DataStore } from '../data/DataStore';
 import { Catalog, computeCatalogHash, getRunFilePath, RunFile } from '../results/schema';
-import { buildYear, computeLatestOsChanges, computeOsCompareData, computeOsTrend, computeQuickWin, computeRanking, toSnippet, downsampleWeekly, getCachedYears, publishSiteData, ROLLUP_SCHEMA_VERSION, TrendPoint, updateYearCaches } from './rollup';
+import { buildYear, computeLatestOsChanges, computeOsCompareData, computeOsTrend, computeQuickWin, computeRanking, toSnippet, downsampleWeekly, getCachedYears, publishSiteData, ROLLUP_CACHE_VERSION, TrendPoint, writeYearCache, updateYearCaches } from './rollup';
 
 const tempDir = path.join(__dirname, '../../../.tmp/rollup-spec');
 const dataDir = path.join(tempDir, 'data');
@@ -30,7 +30,7 @@ function writeRun(catalog: Catalog, startedAt: string, unit: string, model: stri
     const run: RunFile = {
         kind: 'bsbench-run', schemaVersion: 1, runId: `${String(counter).padStart(8, '0')}-x`, status: 'complete',
         startedAt, finishedAt: startedAt, trigger: 'nightly',
-        harness: { commit: 'abc', measurementVersion: 1 },
+        harness: { commit: 'abc', measurementHash: 'aaaaaaaaaaaa' },
         device: { key: unit, modelNumber: model, modelName: 'Ultra' },
         firmware: { version, build: '100' },
         runtimes: {}, catalogHash: catalog.hash,
@@ -97,10 +97,11 @@ describe('rollup', () => {
         expect(getCachedYears(cacheDir)).to.eql([2025]);
         //already cached
         expect(updateYearCaches(new DataStore(dataDir).load(), 'missing', 2026, cacheDir)).to.eql([]);
-        //a cache written by another rollup format version is never read
-        fs.renameSync(path.join(cacheDir, `v${ROLLUP_SCHEMA_VERSION}`), path.join(cacheDir, 'v0'));
+        //a cache written by other rollup code is never read, so that year is rebuilt, and the old cache is dropped
+        fs.renameSync(path.join(cacheDir, `v${ROLLUP_CACHE_VERSION}`), path.join(cacheDir, 'v0'));
         expect(getCachedYears(cacheDir)).to.eql([]);
-        fs.renameSync(path.join(cacheDir, 'v0'), path.join(cacheDir, `v${ROLLUP_SCHEMA_VERSION}`));
+        expect(updateYearCaches(new DataStore(dataDir).load(), 'missing', 2026, cacheDir)).to.eql([2025]);
+        expect(fs.readdirSync(cacheDir)).to.eql([`v${ROLLUP_CACHE_VERSION}`]);
 
         //simulate the nightly job's sparse checkout: 2025's raw runs aren't there, only its cache
         fs.rmSync(path.join(dataDir, 'runs', '2025'), { recursive: true });

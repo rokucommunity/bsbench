@@ -40,7 +40,7 @@ function makeRun(catalog: Catalog, startedAt: string, results: Array<[suite: str
         startedAt: startedAt,
         finishedAt: startedAt,
         trigger: 'nightly',
-        harness: { commit: 'abc', measurementVersion: 1 },
+        harness: { commit: 'abc', measurementHash: 'aaaaaaaaaaaa' },
         device: { key: 'ultra', modelNumber: '4850X' },
         firmware: { version: '16.1.4', build: '1210' },
         runtimes: {},
@@ -155,7 +155,7 @@ describe('DataStore', () => {
             //another model: kept
             writeRun(incomingDir, makeRun(catalog, night, [['s', 't']], { device: { key: 'bronley-a2', modelNumber: '3960X' } }));
             //a manual run with a suite filter measures something else: kept
-            writeRun(incomingDir, ultra('bronley-a5', '2026-03-01T12:00:00.000Z', { trigger: 'manual', harness: { commit: 'abc', measurementVersion: 1, options: { only: ['s'] } } }));
+            writeRun(incomingDir, ultra('bronley-a5', '2026-03-01T12:00:00.000Z', { trigger: 'manual', harness: { commit: 'abc', measurementHash: 'aaaaaaaaaaaa', options: { only: ['s'] } } }));
 
             const summary = ingest({ dataDir, from: [incomingDir], log: () => { } });
             expect(summary.added.map(x => x.split('/')[4].split('_')[0]).sort()).to.eql(['bronley-a2', 'bronley-a5', 'bronley-a6', 'bronley-a7']);

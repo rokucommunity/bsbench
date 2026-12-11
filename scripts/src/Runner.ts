@@ -8,7 +8,7 @@ import { writeOut } from './output';
 import { rokuDeploy } from 'roku-deploy';
 import { ProgramBuilder, standardizePath as s } from 'brighterscript';
 import type { BsBenchOptions } from './Plugin';
-import { Catalog, CURRENT_RUN_SCHEMA_VERSION, getRunFilePath, hash, MEASUREMENT_VERSION, readCatalog, RunError, RunFile, RunResult, Sample, samplesToUsPerOp, toKey } from './results/schema';
+import { Catalog, computeMeasurementHash, CURRENT_RUN_SCHEMA_VERSION, getRunFilePath, hash, readCatalog, RunError, RunFile, RunResult, Sample, samplesToUsPerOp, toKey } from './results/schema';
 
 export interface RunnerOptions {
     host: string;
@@ -489,7 +489,7 @@ export class Runner {
             trigger: this.options.trigger ?? 'manual',
             harness: {
                 ...this.getGitInfo(),
-                measurementVersion: MEASUREMENT_VERSION,
+                measurementHash: computeMeasurementHash(this.cwd),
                 attempts: this.attempts,
                 bsbenchVersion: JSON.parse(fs.readFileSync(s`${this.cwd}/package.json`).toString()).version,
                 brighterscriptVersion: this.getPackageVersion('brighterscript'),
