@@ -1,4 +1,4 @@
-@suite()
+@suite({ category: "SceneGraph", title: "Reading a node tree: local vs. m vs. node field", description: "Reading a structure of nodes from a local, from `m`, and from a node field." })
 namespace FieldNodeStructureAccess
     sub setup()
         theVar = { alpha: { beta: { charlie: { name: "Delta" } } } }

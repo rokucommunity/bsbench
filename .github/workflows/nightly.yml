@@ -1,0 +1,242 @@
+name: nightly-benchmarks
+
+# Runs the full benchmark suite on every device in the pool, stores the raw results in rokucommunity/bsbench-results,
+# and publishes the website (docs + results) to GitHub Pages.
+#
+# The devices: every org self-hosted runner that is online, has the `enabled` label, and has a label equal to its own
+# name (runner "bronley-a4" with label "bronley-a4"). Each one exposes ROKU_HOST and ROKU_PASSWORD for its Roku. There's
+# no list to keep in sync: register a runner and it's in; take it offline or remove `enabled` and it's skipped, rather
+# than leaving a job queued for a day. Several units may share a model. They all run, but only one run per model +
+# Roku OS build per day is stored, so when Roku updates some units before others, both builds are kept.
+#
+# Setup (one time):
+#  - Org secrets BOT_APP_ID / BOT_PRIVATE_KEY: the RokuCommunity bot (GitHub App). It needs the organization permission
+#    "Self-hosted runners: Read" (to find the devices), and its installation must include bsbench-results, which each
+#    run gets a short-lived token to write to.
+#  - Settings > Pages > Source: "GitHub Actions"
+
+on:
+  schedule:
+    # 07:00 UTC = 2-3am US Eastern, when the shared device runners are idle
+    - cron: '0 7 * * *'
+  workflow_dispatch:
+    inputs:
+      devices:
+        description: 'JSON array of runner labels (defaults to every online, enabled device runner)'
+        required: false
+      only:
+        description: 'Only run suites matching this regex (filtered runs are stored but flagged)'
+        required: false
+      store:
+        description: 'Store the results in bsbench-results'
+        type: boolean
+        default: true
+      rebuild:
+        description: 'Rebuild every year of rolled-up data from raw runs (normally done on the 1st of each month)'
+        type: boolean
+        default: false
+
+env:
+  NODE_VERSION: '22'
+
+concurrency:
+  group: nightly-benchmarks
+  cancel-in-progress: false
+
+jobs:
+  devices:
+    runs-on: ubuntu-latest
+    outputs:
+      list: ${{ steps.list.outputs.devices }}
+    steps:
+      - name: Get a token that can list the org's runners
+        if: ${{ !inputs.devices }}
+        id: token
+        uses: actions/create-github-app-token@v3
+        with:
+          # the numeric app ID works here: it's the JWT issuer, which accepts the app ID or the client ID
+          client-id: ${{ secrets.BOT_APP_ID }}
+          private-key: ${{ secrets.BOT_PRIVATE_KEY }}
+          owner: rokucommunity
+          # listing runners is an org permission, so no repo access is needed. Scope the token to one repo (one the bot
+          # is installed on anyway) instead of all of them
+          repositories: bsbench-results
+          permission-organization-self-hosted-runners: read
+      - name: Find the device runners
+        id: list
+        # (explicit, for pipefail: a failed API call must fail the step, not look like "no devices")
+        shell: bash
+        env:
+          GH_TOKEN: ${{ steps.token.outputs.token }}
+          REQUESTED: ${{ inputs.devices }}
+        run: |
+          if [ -n "$REQUESTED" ]; then
+            devices="$(echo "$REQUESTED" | jq -c .)"
+          else
+            devices="$(gh api --paginate orgs/rokucommunity/actions/runners \
+              --jq '.runners[] | select(.status == "online" and any(.labels[]; .name == "enabled")) | .name as $name | select(any(.labels[]; .name == $name)) | $name' \
+              | jq -R . | jq -sc 'sort')"
+          fi
+          echo "devices=$devices" >> "$GITHUB_OUTPUT"
+          echo "Devices: $devices"
+          if [ "$devices" = "[]" ]; then
+            echo "::error::No device runners are online and enabled"
+            exit 1
+          fi
+
+  benchmark:
+    name: benchmark (${{ matrix.device }})
+    needs: devices
+    strategy:
+      fail-fast: false
+      matrix:
+        device: ${{ fromJSON(needs.devices.outputs.list) }}
+    runs-on: [self-hosted, '${{ matrix.device }}', enabled]
+    timeout-minutes: 600
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - run: npm ci
+      - name: Run benchmarks
+        # Two layers of retries:
+        #  - if the device hangs partway through, the runner itself relaunches the app and continues with the suites
+        #    that haven't finished (--retries, default 2), all in the same results file. Exit code 2 = it saved a
+        #    partial run, which still gets stored.
+        #  - exit code 1 means it couldn't run at all (device unreachable, sideload failed, console busy...), so try
+        #    the whole thing again a few times, a few minutes apart.
+        shell: bash
+        run: |
+          for attempt in 1 2 3; do
+            set +e
+            npm run benchmark -- \
+              --host "$ROKU_HOST" --password "$ROKU_PASSWORD" \
+              --device-key "${{ matrix.device }}" \
+              --trigger "${{ github.event_name == 'schedule' && 'nightly' || 'manual' }}" \
+              --out-dir results \
+              ${{ inputs.only && format('--only "{0}"', inputs.only) || '' }}
+            code=$?
+            set -e
+            if [ "$code" -eq 2 ]; then
+              echo "::warning::Partial run on ${{ matrix.device }}: some suites were skipped after the device stopped responding. See the run file's errors."
+            fi
+            if [ "$code" -ne 1 ]; then
+              exit 0
+            fi
+            echo "::warning::Benchmark attempt $attempt failed (exit code $code)"
+            if [ "$attempt" -lt 3 ]; then
+              sleep 300
+            fi
+          done
+          echo "::error::Benchmarks failed 3 times on ${{ matrix.device }}"
+          exit 1
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: results-${{ matrix.device }}
+          path: results/
+          if-no-files-found: warn
+          retention-days: 30
+
+  publish:
+    needs: benchmark
+    # publish whatever devices succeeded, even if one failed
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - run: npm ci --ignore-scripts
+
+      # a short-lived token from the RokuCommunity bot (GitHub App), able to write to bsbench-results only
+      - name: Get a bsbench-results token
+        id: results-token
+        uses: actions/create-github-app-token@v3
+        with:
+          # the numeric app ID works here: it's the JWT issuer, which accepts the app ID or the client ID
+          client-id: ${{ secrets.BOT_APP_ID }}
+          private-key: ${{ secrets.BOT_PRIVATE_KEY }}
+          owner: rokucommunity
+          repositories: bsbench-results
+          permission-contents: write
+      - name: Check out bsbench-results (partial)
+        uses: actions/checkout@v7
+        with:
+          repository: rokucommunity/bsbench-results
+          path: results-repo
+          # kept in the checkout's git config, so the commit step below can push with it
+          token: ${{ steps.results-token.outputs.token }}
+          # history without file contents; only the folders below are downloaded
+          filter: blob:none
+          sparse-checkout: |
+            catalog
+      # rolled-up data for finished years. It's derived from raw runs, so it lives in the Actions cache rather than in
+      # bsbench-results. If the cache is ever evicted, this build rebuilds those years from raw runs (slower, same result)
+      - uses: actions/cache@v6
+        with:
+          path: .rollup-cache
+          key: rollups-${{ github.run_id }}
+          restore-keys: rollups-
+      - id: rebuild
+        # a full rebuild of every year's rolled-up data on the 1st of each month (or on request), so renames added
+        # later also apply to old years and any cache mistake heals itself
+        run: |
+          if [ "${{ inputs.rebuild }}" = "true" ] || { [ "${{ github.event_name }}" = "schedule" ] && [ "$(date -u +%d)" = "01" ]; }; then
+            echo "all=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "all=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Widen the checkout to the years this build needs
+        run: bash scripts/ci/sparse-results.sh results-repo .rollup-cache ${{ steps.rebuild.outputs.all == 'true' && '--all' || '' }}
+
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: results-*
+          path: incoming
+      - name: Ingest results
+        if: ${{ github.event_name == 'schedule' || inputs.store }}
+        # every device runs, but only one run per hardware model + Roku OS build per day is stored (see ingest.ts)
+        run: npm run data:ingest -- --data-dir results-repo --from incoming
+      - name: Update rolled-up data for finished years
+        run: npm run data:rollup -- --data-dir results-repo --cache-dir .rollup-cache ${{ steps.rebuild.outputs.all == 'true' && '--all' || '--closed-years' }}
+      - name: Commit to bsbench-results
+        if: ${{ github.event_name == 'schedule' || inputs.store }}
+        working-directory: results-repo
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add --sparse -A
+          if git diff --cached --quiet; then
+            echo "Nothing new to store"
+          else
+            git commit -m "Benchmark results $(date -u +%Y-%m-%d)"
+            git push origin HEAD
+          fi
+
+      - name: Build the website
+        run: |
+          npm run site:data -- --data-dir results-repo --cache-dir .rollup-cache
+          npm run build-docs
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: docs/build
+
+  deploy:
+    needs: publish
+    # only master publishes the website; a run from another branch stops after building it
+    if: ${{ !cancelled() && needs.publish.result == 'success' && github.ref == 'refs/heads/master' }}
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v5

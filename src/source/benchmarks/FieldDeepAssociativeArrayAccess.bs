@@ -1,4 +1,4 @@
-@suite()
+@suite({ category: "SceneGraph", title: "Reading a nested AA: local vs. m vs. node field", description: "Like the AA field test, but with a deeply nested associative array, where node fields have more to copy." })
 namespace FieldDeepAssociativeArrayAccess
     sub setup()
         theVar = { alpha: { beta: { charlie: { name: "Delta" } } } }

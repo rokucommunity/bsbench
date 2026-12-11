@@ -1,4 +1,4 @@
-@suite()
+@suite({ category: "Roku APIs", title: "roTimeSpan vs. roDateTime", description: "Creating roTimeSpan vs. roDateTime." })
 namespace TimeSpanVsDateTime
     sub setup()
         result = 1

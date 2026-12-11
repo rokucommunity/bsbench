@@ -2,35 +2,54 @@
   "name": "bsbench",
   "version": "1.0.0",
   "description": "",
-  "main": "index.js",
   "scripts": {
     "postinstall": "ropm copy",
     "benchmark": "ts-node scripts/src/cli.ts",
     "build": "bsc",
-    "package": "roku-deploy zip --stagingDir ./dist --outDir ./out --outFile bsbench.zip",
-    "build-complib": "roku-deploy zip --stagingDir ./complib --outDir ./dist/componentLibraries --outFile complib.zip"
+    "package": "roku-deploy zip --dir ./dist --out ./out/bsbench.zip",
+    "test": "mocha",
+    "data:ingest": "ts-node scripts/src/data/ingest.ts",
+    "data:rollup": "ts-node scripts/src/site/rollup.ts cache",
+    "site:data": "ts-node scripts/src/site/rollup.ts publish",
+    "docs": "cd docs && npm install && npm run start",
+    "build-docs": "cd docs && npm install && npm run build"
+  },
+  "mocha": {
+    "spec": "scripts/src/**/*.spec.ts",
+    "require": "ts-node/register",
+    "timeout": 60000
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "dependencies": {
-    "@rokucommunity/logger": "^0.3.9",
     "eventemitter3": "^5.0.1",
-    "promises": "https://github.com/rokucommunity/promises/releases/download/v0.0.0-packages/rokucommunity-promises-0.6.7-65-support-observing-promises-in-tasks.20260421155928.tgz",
+    "promises": "npm:@rokucommunity/promises@^0.7.4",
     "prompts": "^2.4.2",
-    "sourcemap": "^0.1.0",
     "yargs": "^16.2.0"
   },
   "devDependencies": {
+    "@types/chai": "^4.3.20",
+    "@types/mocha": "^10.0.10",
+    "@types/node": "^20.17.10",
     "@types/prompts": "^2.4.9",
     "@types/yargs": "^15.0.5",
-    "brighterscript": "https://github.com/rokucommunity/brighterscript/releases/download/v0.0.0-packages/brighterscript-1.0.0-alpha.44-merge-master-into-v1-dbfd744.20250403143759.tgz",
-    "roku-deploy": "^4.0.0-alpha.1",
+    "brighterscript": "^1.0.0-alpha.59",
+    "chai": "^4.5.0",
+    "mocha": "^10.8.2",
+    "roku-deploy": "^4.0.0-alpha.10",
     "ropm": "^0.11.5",
+    "source-map": "^0.7.4",
     "ts-node": "^10.9.2",
     "typescript": "^5.3.3"
   },
   "ropm": {
     "rootDir": "src"
+  },
+  "overrides": {
+    "form-data": "^4.0.7",
+    "js-yaml": "^4.3.3",
+    "serialize-javascript": "^7.1.5",
+    "uuid": "^11.1.1"
   }
 }

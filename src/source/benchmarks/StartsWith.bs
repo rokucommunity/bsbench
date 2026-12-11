@@ -1,4 +1,4 @@
-@suite()
+@suite({ question: "Check how a string starts", category: "Strings", title: "startsWith vs. instr", description: "Is the built-in `.startsWith()` faster than doing it with `instr`?" })
 namespace StartsWith
     sub setup()
         smallString = "Lorem ipsum dolor sit amet, consectetur adipiscing elit"
@@ -7,35 +7,42 @@ namespace StartsWith
         result = invalid
     end sub
 
-    @test("startsWith hit")
+    @test({ name: "startsWith hit", case: "match", approach: "startsWith" })
     sub _()
         result = smallString.startsWith("Lorem")
         result = mediumString.startsWith("Lorem")
         result = largeString.startsWith("Lorem")
     end sub
 
-    @test("startsWith miss")
+    @test({ name: "startsWith miss", case: "no match, text found early", approach: "startsWith" })
     sub _()
         result = smallString.startsWith("ipsum")
         result = mediumString.startsWith("ipsum")
         result = largeString.startsWith("ipsum")
     end sub
 
-    @test("instr hit")
+    @test({ name: "startsWith miss far", case: "no match, text found late", approach: "startsWith" })
+    sub _()
+        result = smallString.startsWith("massa")
+        result = mediumString.startsWith("massa")
+        result = largeString.startsWith("massa")
+    end sub
+
+    @test({ name: "instr hit", case: "match", approach: "instr" })
     sub _()
         result = instr(smallString, "Lorem") = 1 'bs:disable-line
         result = instr(mediumString, "Lorem") = 1 'bs:disable-line
         result = instr(largeString, "Lorem") = 1 'bs:disable-line
     end sub
 
-    @test("instr miss close")
+    @test({ name: "instr miss close", case: "no match, text found early", approach: "instr" })
     sub _()
         result = instr(smallString, "ipsum") = 1 'bs:disable-line
         result = instr(mediumString, "ipsum") = 1 'bs:disable-line
         result = instr(largeString, "ipsum") = 1 'bs:disable-line
     end sub
 
-    @test("instr miss far")
+    @test({ name: "instr miss far", case: "no match, text found late", approach: "instr" })
     sub _()
         result = instr(smallString, "massa") = 1 'bs:disable-line
         result = instr(mediumString, "massa") = 1 'bs:disable-line

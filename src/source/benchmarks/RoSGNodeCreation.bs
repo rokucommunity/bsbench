@@ -1,4 +1,4 @@
-@suite()
+@suite({ category: "SceneGraph", title: "Creating built-in nodes", description: "How long `CreateObject(""roSGNode"", ...)` takes for every built-in SceneGraph node type." })
 namespace RoSGNodeCreation
 
     @test("baseline: 1 + 1")
@@ -11,15 +11,17 @@ namespace RoSGNodeCreation
         result = createObject("roSGNode", "animation")
     end sub
 
-    @test("animationbase")
-    sub _()
-        result = createObject("roSGNode", "animationbase")
-    end sub
+    'Not valid: abstract base type, can't be created ("Failed to create roSGNode" on Roku OS 16, printed every time)
+    '@test("animationbase")
+    'sub _()
+    '    result = createObject("roSGNode", "animationbase")
+    'end sub
 
-    @test("arraygrid")
-    sub _()
-        result = createObject("roSGNode", "arraygrid")
-    end sub
+    'Not valid: abstract base type, can't be created ("Failed to create roSGNode" on Roku OS 16, printed every time)
+    '@test("arraygrid")
+    'sub _()
+    '    result = createObject("roSGNode", "arraygrid")
+    'end sub
 
     @test("audio")
     sub _()
@@ -141,10 +143,11 @@ namespace RoSGNodeCreation
         result = createObject("roSGNode", "label")
     end sub
 
-    @test("labelbase")
-    sub _()
-        result = createObject("roSGNode", "labelbase")
-    end sub
+    'Not valid: abstract base type, can't be created ("Failed to create roSGNode" on Roku OS 16, printed every time)
+    '@test("labelbase")
+    'sub _()
+    '    result = createObject("roSGNode", "labelbase")
+    'end sub
 
     @test("labellist")
     sub _()
@@ -326,10 +329,11 @@ namespace RoSGNodeCreation
         result = createObject("roSGNode", "stddlgactioncarditem")
     end sub
 
-    @test("stddlgareabase")
-    sub _()
-        result = createObject("roSGNode", "stddlgareabase")
-    end sub
+    'Not valid: abstract base type, can't be created ("Failed to create roSGNode" on Roku OS 16, printed every time)
+    '@test("stddlgareabase")
+    'sub _()
+    '    result = createObject("roSGNode", "stddlgareabase")
+    'end sub
 
     @test("stddlgbullettextitem")
     sub _()
@@ -366,10 +370,11 @@ namespace RoSGNodeCreation
         result = createObject("roSGNode", "stddlggraphicitem")
     end sub
 
-    @test("stddlgitembase")
-    sub _()
-        result = createObject("roSGNode", "stddlgitembase")
-    end sub
+    'Not valid: abstract base type, can't be created ("Failed to create roSGNode" on Roku OS 16, printed every time)
+    '@test("stddlgitembase")
+    'sub _()
+    '    result = createObject("roSGNode", "stddlgitembase")
+    'end sub
 
     @test("stddlgitemgroup")
     sub _()

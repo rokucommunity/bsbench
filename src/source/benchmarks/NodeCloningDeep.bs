@@ -1,4 +1,4 @@
-@suite()
+@suite({ category: "SceneGraph", title: "Cloning node trees", description: "Deep-cloning nodes vs. AAs, for trees 0 to 3 levels deep." })
 namespace NodeCloningDeep
     interface roSGNodeWithValue extends roSGNode
         value as roAssociativeArray

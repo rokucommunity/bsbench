@@ -1,4 +1,4 @@
-@suite()
+@suite({ question: "Join strings", category: "Strings", title: "Joining strings", description: "Ten ways to join 26 strings: `+`, literals, `join`, `.format()`, `.arg()`, a custom helper and more." })
 namespace StringConcatenation
     sub setup()
         value = 1
@@ -17,38 +17,6 @@ namespace StringConcatenation
     @test("literal join")
     sub _()
         array = ["Alpha", "Beta", "Charlie", "Delta", "Echo", "Foxtrot", "Golf", "Hotel", "India", "Juliet", "Kilo", "Lima", "Mike", "November", "Oscar", "Papa", "Quebec", "Romeo", "Sierra", "Tango", "Uniform", "Victor", "Whiskey", "Xray", "Yankee", "Zulu"]
-        result = array.Join("")
-    end sub
-
-    @test("push and join")
-    sub _()
-        array = []
-        array.push("Alpha")
-        array.push("Beta")
-        array.push("Charlie")
-        array.push("Delta")
-        array.push("Echo")
-        array.push("Foxtrot")
-        array.push("Golf")
-        array.push("Hotel")
-        array.push("India")
-        array.push("Juliet")
-        array.push("Kilo")
-        array.push("Lima")
-        array.push("Mike")
-        array.push("November")
-        array.push("Oscar")
-        array.push("Papa")
-        array.push("Quebec")
-        array.push("Romeo")
-        array.push("Sierra")
-        array.push("Tango")
-        array.push("Uniform")
-        array.push("Victor")
-        array.push("Whiskey")
-        array.push("Xray")
-        array.push("Yankee")
-        array.push("Zulu")
         result = array.Join("")
     end sub
 

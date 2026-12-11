@@ -35,16 +35,24 @@ export class TelnetMonitor {
      * Wait for the telnet output to stop sending new data
      */
     private settle() {
-        return new Promise<void>((resolve) => {
-            let timeoutHandle: NodeJS.Timeout;
-            this.socket.on('data', () => {
+        return new Promise<void>((resolve, reject) => {
+            let received = '';
+            const done = () => {
+                this.socket.removeAllListeners();
+                if (/Console connection is already in use/i.test(received)) {
+                    reject(new Error(`The debug console on ${this.options.host}:${this.options.port} is already in use by another program (another bsbench run, a VS Code debug session, or telnet). Close it and try again.`));
+                } else {
+                    resolve();
+                }
+            };
+            //if the device has nothing buffered, it never sends data, so don't wait forever
+            let timeoutHandle = setTimeout(done, 1500);
+            this.socket.on('data', (data) => {
+                received += data.toString();
                 clearTimeout(timeoutHandle);
 
                 //trash this data
-                timeoutHandle = setTimeout(() => {
-                    this.socket.removeAllListeners();
-                    resolve();
-                }, 400);
+                timeoutHandle = setTimeout(done, 400);
             });
         });
     }
@@ -91,7 +99,7 @@ export class TelnetMonitor {
     }
 
     public dispose() {
-        this.socket.removeAllListeners();
-        this.socket.destroy();
+        this.socket?.removeAllListeners();
+        this.socket?.destroy();
     }
 }

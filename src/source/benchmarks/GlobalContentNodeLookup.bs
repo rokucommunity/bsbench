@@ -1,4 +1,4 @@
-@suite()
+@suite({ category: "SceneGraph", title: "Reading from local, m and m.global", description: "Reading a value from a local AA or node, from `m`, and from `m.global`." })
 namespace GlobalContentNodeLookup
     sub setup()
         localAA = {

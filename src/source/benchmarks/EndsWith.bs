@@ -1,4 +1,4 @@
-@suite()
+@suite({ question: "Check how a string ends", category: "Strings", title: "endsWith vs. instr", description: "Is the built-in `.endsWith()` faster than doing it with `instr`?" })
 namespace EndsWith
     sub setup()
         smallString = "Lorem ipsum dolor sit amet, consectetur adipiscing elit. ALMOST_END THE_END"
@@ -13,35 +13,42 @@ namespace EndsWith
         result = invalid
     end sub
 
-    @test("endsWith hit")
+    @test({ name: "endsWith hit", case: "match", approach: "endsWith" })
     sub _()
         result = smallString.endsWith("THE_END")
         result = mediumString.endsWith("THE_END")
         result = largeString.endsWith("THE_END")
     end sub
 
-    @test("endsWith miss")
+    @test({ name: "endsWith miss", case: "no match, text near the end", approach: "endsWith" })
     sub _()
         result = smallString.endsWith("NOT_THE_END")
         result = mediumString.endsWith("NOT_THE_END")
         result = largeString.endsWith("NOT_THE_END")
     end sub
 
-    @test("instr hit")
+    @test({ name: "endsWith miss far", case: "no match, text at the start", approach: "endsWith" })
+    sub _()
+        result = smallString.endsWith("Lorem")
+        result = mediumString.endsWith("Lorem")
+        result = largeString.endsWith("Lorem")
+    end sub
+
+    @test({ name: "instr hit", case: "match", approach: "instr" })
     sub _()
         result = instr(smallString, "THE_END") = smallStringEndLocation 'bs:disable-line
         result = instr(mediumString, "THE_END") = mediumStringEndLocation 'bs:disable-line
         result = instr(largeString, "THE_END") = largeStringEndLocation 'bs:disable-line
     end sub
 
-    @test("instr miss close")
+    @test({ name: "instr miss close", case: "no match, text near the end", approach: "instr" })
     sub _()
         result = instr(smallString, "ALMOST_END") = smallStringEndLocation'bs:disable-line
         result = instr(mediumString, "ALMOST_END") = mediumStringEndLocation 'bs:disable-line
         result = instr(largeString, "ALMOST_END") = largeStringEndLocation'bs:disable-line
     end sub
 
-    @test("instr miss far")
+    @test({ name: "instr miss far", case: "no match, text at the start", approach: "instr" })
     sub _()
         result = instr(smallString, "Lorem") = smallStringEndLocation'bs:disable-line
         result = instr(mediumString, "Lorem") = mediumStringEndLocation 'bs:disable-line

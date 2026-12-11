@@ -8,6 +8,10 @@ namespace bsbench
     'This value is set during the build process based on the --microseconds CLI flag
     const usesMicroseconds = false
 
+    'Unique id for this run, set during the build process. Printed with every result line so the
+    'Node.js runner can ignore output from a previous (stale) run.
+    const runId = ""
+
     function getAllSuites()
         if m.allSuites = invalid
             m.allSuites = allSuites
@@ -56,11 +60,22 @@ namespace bsbench
     end function
 
     function runAsync() as object
-        return promises.onCatch(bsbench.promiseForEach(getAllSuites(), function(suite, ctx) as object
+        'the runner uses the planned suite keys to resume after a hang (see Runner.ts)
+        suiteKeys = []
+        for each suite in getAllSuites()
+            suiteKeys.push(suite.key)
+        end for
+        bsbench.reportEvent("start", { suites: suiteKeys })
+        p = promises.onCatch(bsbench.promiseForEach(getAllSuites(), function(suite, ctx) as object
             return bsbench.runSuite(suite)
         end function), function(error, ctx) as object
             bsbench.printError("runAsync", error)
+            bsbench.reportError(invalid, invalid, invalid, error)
             return promises.resolve(invalid)
+        end function, {})
+        return promises.onThen(p, function(result, ctx) as object
+            bsbench.reportEvent("done", {})
+            return promises.resolve(result)
         end function, {})
     end function
 
@@ -97,6 +112,7 @@ namespace bsbench
     end function
 
     function runSuite(suite as BenchmarkSuite) as object
+        bsbench.reportEvent("suiteStart", { suite: suite.key })
         return promises.chain(promises.ensurePromise(0), {
             suite: suite,
             'ensure the suiteNode is created beofre any tests run, this way memory is identical across all tests
@@ -112,10 +128,12 @@ namespace bsbench
             return promises.resolve(allThreadResults)
         end function).catch(function(error, ctx) as object
             bsbench.printError(`suite "${ctx.suite.name}"`, error)
+            bsbench.reportError(ctx.suite.key, invalid, invalid, error)
             return promises.resolve(invalid)
         end function).finally(function(ctx)
             'regardless of success or failure, free the suite node to clean up memory before the next suite runs
             freeSuiteNode(ctx.suite)
+            bsbench.reportEvent("suiteDone", { suite: ctx.suite.key })
         end function).toPromise()
     end function
 
@@ -147,6 +165,11 @@ namespace bsbench
 
     function runSuiteThreadVariant(suite, thread, variant)
         return bsbench.promiseForEach(suite.tests, function(test, ctx) as object
+            bsbench.keepAwake()
+            '@test({ threads: [...] }) limits a test to some of its suite's threads
+            if not bsbench.testRunsOn(test, ctx.thread)
+                return promises.resolve(invalid)
+            end if
             if ctx.thread = "render"
                 suiteNode = bsbench.getSuiteNode(ctx.suite)
                 return suiteNode@.runRenderThreadTest(ctx.suite.name, test.name, ctx.thread, ctx.variant)
@@ -158,6 +181,20 @@ namespace bsbench
             end if
         end function, { suite: suite, thread: thread, variant: variant })
     end function
+
+    'Nobody touches the remote during a run, so the screensaver starts after a few minutes, and when it does the
+    'device kills or freezes the app. Tell the device someone is still here, at most every 30 seconds.
+    'Runs on the main thread, between tests (roAppManager doesn't exist on the render thread)
+    sub keepAwake()
+        if m.keepAwakeTimer = invalid
+            m.keepAwakeTimer = createObject("roTimespan")
+            m.appManager = createObject("roAppManager")
+        else if m.keepAwakeTimer.totalSeconds() < 30
+            return
+        end if
+        m.appManager.updateLastKeyPressTime()
+        m.keepAwakeTimer.mark()
+    end sub
 
     function runTest(test as BenchmarkTest, variant as roAssociativeArray, thread as string, suiteName as string) as object
         'append the variant's __name (e.g. " (value: 1&)") so results from different
@@ -182,9 +219,14 @@ namespace bsbench
             estimatedUsPerOp# = 500000.0# / iterationsForDuration
             metricColWidth = bsbench.formatMetric(estimatedUsPerOp#).len() + 1
             return promises.onThen(bsbench.promiseForEach(sampleIndexes, function(i, ctx) as object
-                sample = ctx.test.func(ctx.iterationsForDuration, ctx.variant)
+                'call it as a plain function, the same way calibrate does. Calling ctx.test.func(...) makes `m` the
+                'test's AA, so any test that reads m (m.global, m.aa) fails or measures the wrong thing
+                testFunc = ctx.test.func
+                sample = testFunc(ctx.iterationsForDuration, ctx.variant)
                 if sample = invalid
                     print `    ERROR: test "${ctx.displayName}" returned invalid`
+                    'an invalid sample is a bug in the test, so record it rather than silently dropping it
+                    bsbench.reportError(ctx.test.suiteKey, ctx.test.key, ctx.variant, { message: `sample ${i + 1} of ${ctx.samples} returned invalid`, thread: ctx.thread })
                     return promises.resolve(invalid)
                 end if
                 sample = sample as SampleResult
@@ -202,7 +244,11 @@ namespace bsbench
                 for each s in sampleResults
                     if s <> invalid then validSamples.push(s)
                 end for
-                if validSamples.count() = 0 then return promises.resolve(invalid)
+                if validSamples.count() = 0
+                    bsbench.reportError(ctx.test.suiteKey, ctx.test.key, ctx.variant, { message: "test produced no valid samples", thread: ctx.thread })
+                    return promises.resolve(invalid)
+                end if
+                bsbench.reportResult(ctx.test, ctx.variant, ctx.thread, validSamples)
                 'average per-sample µs/op directly so the stored per-thread value is unit-canonical
                 'and reads identically in both ops/sec and µs/op final tables.
                 avgUsPerOp = bsbench.average(validSamples, "microsecondsPerOp")
@@ -213,12 +259,13 @@ namespace bsbench
                     microsecondsPerOp: avgUsPerOp,
                     samples: validSamples
                 })
-            end function, { displayName: ctx.displayName, suiteName: ctx.suiteName, thread: ctx.thread, metricColWidth: metricColWidth })
+            end function, { displayName: ctx.displayName, suiteName: ctx.suiteName, thread: ctx.thread, metricColWidth: metricColWidth, test: ctx.test, variant: ctx.variant })
         end function, { test: test, displayName: displayName, variant: variant, thread: thread, suiteName: suiteName })
         return promises.onCatch(p, function(error, ctx) as object
             bsbench.printError(`test "${ctx.displayName}"`, error)
+            bsbench.reportError(ctx.test.suiteKey, ctx.test.key, ctx.variant, error, ctx.thread)
             return promises.resolve(invalid)
-        end function, { displayName: displayName })
+        end function, { displayName: displayName, test: test, variant: variant, thread: thread })
     end function
 
     ' The device's Roku OS version as [major, minor, revision]
@@ -305,8 +352,6 @@ namespace bsbench
             return bsbench.calibrateCorrect(runResult, ctx, invalid, 0)
         end function).then(function(runResult, ctx) as object
             return promises.resolve(runResult.iterations)
-        end function).catch(function(error, ctx)
-            print error, ctx
         end function).toPromise()
     end function
 
@@ -382,10 +427,8 @@ namespace bsbench
         return sum / values.Count()
     end function
 
-    ' Internally everything is stored in microseconds-per-operation. Conversion
-    ' to the user-facing display unit (µs/op or ops/sec) happens at the display
-    ' boundary, and averaging is done in display-unit space so each averaged
-    ' cell is the arithmetic mean of the values shown around it.
+    ' Internally everything is stored in microseconds-per-operation. Conversion to the display unit (µs/op or ops/sec)
+    ' happens when printing (formatMetric).
     function getMicrosecondsPerOperation(elapsedMicroseconds as longinteger, iterations as longinteger) as double
         if iterations = 0 then return 0.0#
         return elapsedMicroseconds * 1.0# / iterations
@@ -394,41 +437,6 @@ namespace bsbench
     function getOperationsPerSecond(microsecondsPerOperation as double) as double
         if microsecondsPerOperation = 0 then return 0.0#
         return 1000000.0# / microsecondsPerOperation
-    end function
-
-    ' Project a µs/op value into the user-facing display unit (µs/op or ops/sec).
-    ' Pass useMicrosecondsOverride to force a specific unit regardless of the build-time const.
-    function toDisplayMetric(microsecondsPerOperation as double, useMicrosecondsOverride = invalid) as double
-        useUs = usesMicroseconds
-        if useMicrosecondsOverride <> invalid then useUs = useMicrosecondsOverride
-        if useUs then return microsecondsPerOperation
-        return bsbench.getOperationsPerSecond(microsecondsPerOperation)
-    end function
-
-    ' Inverse of toDisplayMetric — takes a value in the display unit and returns
-    ' the equivalent in µs/op (the canonical internal storage unit).
-    function fromDisplayMetric(displayValue as double, useMicrosecondsOverride = invalid) as double
-        useUs = usesMicroseconds
-        if useMicrosecondsOverride <> invalid then useUs = useMicrosecondsOverride
-        if useUs then return displayValue
-        if displayValue = 0 then return 0.0#
-        return 1000000.0# / displayValue
-    end function
-
-    ' Arithmetic mean of values in display-unit space, returned as µs/op so it
-    ' can be stored alongside other µs/op values and displayed via formatMetric.
-    ' Use this for every level of averaging so per-thread and cross-thread avgs
-    ' are consistent with what the user sees in the row.
-    function averageMicrosecondsPerOperation(values as object, key = invalid, useMicrosecondsOverride = invalid) as double
-        displayValues = []
-        for each item in values
-            if key <> invalid
-                displayValues.push(bsbench.toDisplayMetric(item[key], useMicrosecondsOverride))
-            else
-                displayValues.push(bsbench.toDisplayMetric(item, useMicrosecondsOverride))
-            end if
-        end for
-        return bsbench.fromDisplayMetric(bsbench.average(displayValues), useMicrosecondsOverride)
     end function
 
     '
@@ -526,30 +534,33 @@ namespace bsbench
         'collect thread labels in order (use suite's allowedThreads to preserve order even if results are empty)
         threads = suite.allowedThreads
 
-        'use the first non-empty thread's results to get test order
+        'every test, in the order first seen. A test limited to some threads (@test({ threads })) has no
+        'result on the others, so it may be missing from any thread's results, including the first
         testNames = [] as string[]
+        'testName -> { thread: µs/op }
+        byThread = {} as object
         for each threadResults in allThreadResults
-            if threadResults.count() > 0
-                for each r in threadResults
+            for each r in threadResults
+                if byThread[r.testName] = invalid
                     testNames.push(r.testName)
-                end for
-                exit for
-            end if
+                    byThread[r.testName] = {}
+                end if
+                byThread[r.testName][r.threadTarget] = r.microsecondsPerOp
+            end for
         end for
         if testNames.count() = 0 then return
 
-        'build a lookup: testName -> array of µs/op values (one per thread)
+        'testName -> the µs/op values it has, for averages and column widths
         usMap = {} as object
         for each testName in testNames
-            usMap[testName] = []
-        end for
-        for i = 0 to allThreadResults.count() - 1
-            for each r in allThreadResults[i]
-                usMap[r.testName].push(r.microsecondsPerOp)
+            values = []
+            for each thread in threads
+                if byThread[testName][thread] <> invalid then values.push(byThread[testName][thread])
             end for
+            usMap[testName] = values
         end for
 
-        'compute each test's average µs/op across threads, then a single
+        'compute each test's average µs/op across the threads it ran on, then a single
         'avg speed label per test (avg-vs-avg, not per-thread)
         threadCount = threads.count()
         testAvgs = {} as object
@@ -610,9 +621,14 @@ namespace bsbench
         for i = 0 to testNames.count() - 1
             testName = testNames[i]
             row = bsbench.padRight(testName + ":", nameColWidth, " ")
-            for threadIdx = 0 to threadCount - 1
-                us = usMap[testName][threadIdx]
-                row += bsbench.padRight(bsbench.formatMetric(us, useMicrosecondsOverride), colWidth, " ")
+            for each thread in threads
+                us = byThread[testName][thread]
+                if us = invalid
+                    'the test doesn't run on this thread
+                    row += bsbench.padRight("-", colWidth, " ")
+                else
+                    row += bsbench.padRight(bsbench.formatMetric(us, useMicrosecondsOverride), colWidth, " ")
+                end if
             end for
             row += bsbench.padRight(avgLabels[testName], avgColWidth, " ")
             print "  " + row
@@ -724,10 +740,6 @@ namespace bsbench
         return result
     end function
 
-    function microsecondsToMs(elapsedMicroseconds as longinteger) as longinteger
-        return elapsedMicroseconds \ 1000&
-    end function
-
     ' Returns the unit label for the current display mode.
     ' Pass useMicrosecondsOverride to force a specific unit regardless of the build-time const.
     function metricUnit(useMicrosecondsOverride = invalid) as string
@@ -746,16 +758,72 @@ namespace bsbench
         return bsbench.numberToString(bsbench.getOperationsPerSecond(usPerOp))
     end function
 
-    function reportStatus(suiteName as string, testName as string, sampleNumber as integer, iterations as integer, elapsedMicroseconds as longinteger)
+    ' Machine-readable output consumed by the Node.js runner (scripts/src/Runner.ts).
+    ' Every line is `bsbench:<event> <json>` and includes the runId so stale output can be ignored.
+    sub reportEvent(eventName as string, data as object)
         #if PRINT_STATUS
-            print "bsbenchStatus: " FormatJson({
-                suiteName: suiteName,
-                testName: testName,
-                sampleNumber: sampleNumber,
-                iterations: iterations,
-                elapsedMicroseconds: elapsedMicroseconds
-            })
+            'bracket syntax preserves key casing (dot assignment would lowercase it to "runid")
+            data["runId"] = runId
+            print "bsbench:" + eventName + " " + FormatJson(data)
         #end if
+    end sub
+
+    ' Report the raw samples for one test/variant/thread. Samples are `{ iterations, elapsedMicroseconds }`
+    sub reportResult(test as BenchmarkTest, variant as object, thread as string, samples as SampleResult[])
+        packedSamples = []
+        for each sample in samples
+            'bracket syntax keeps the key's casing (an AA literal would send "elapsedmicroseconds")
+            packed = {}
+            packed["iterations"] = sample.iterations
+            packed["elapsedMicroseconds"] = sample.elapsedMicroseconds
+            packedSamples.push(packed)
+        end for
+        bsbench.reportEvent("result", {
+            suite: test.suiteKey,
+            test: test.key,
+            variant: bsbench.getVariantKey(variant),
+            thread: thread,
+            'the engine that ran the timed code. A JavaScript (Hermes) harness would send "hermes" here
+            runtime: "brightscript",
+            samples: packedSamples
+        })
+    end sub
+
+    sub reportError(suiteKey as dynamic, testKey as dynamic, variant as dynamic, error as dynamic, thread = invalid as dynamic)
+        message = "unknown error"
+        if type(error) = "roAssociativeArray" and error.message <> invalid
+            message = error.message
+            if thread = invalid then thread = error.thread
+        else if error <> invalid
+            message = `${error}`
+        end if
+        data = { message: message }
+        if suiteKey <> invalid then data.suite = suiteKey
+        if testKey <> invalid then data.test = testKey
+        if variant <> invalid then data.variant = bsbench.getVariantKey(variant)
+        if thread <> invalid then data.thread = thread
+        bsbench.reportEvent("error", data)
+    end sub
+
+    ' True when the test has no thread list of its own (it runs everywhere its suite does), or the list includes this thread
+    function testRunsOn(test as object, thread as string) as boolean
+        threads = test["threads"]
+        if type(threads) <> "roArray"
+            return true
+        end if
+        for each t in threads
+            if t = thread
+                return true
+            end if
+        end for
+        return false
+    end function
+
+    function getVariantKey(variant as dynamic) as string
+        if type(variant) = "roAssociativeArray" and promises.internal.isNonEmptyString(variant.__key)
+            return variant.__key
+        end if
+        return ""
     end function
 
     function max(a as integer, b as integer) as integer
@@ -790,6 +858,8 @@ end interface
 ' A named group of benchmark tests sharing a common variant (input data).
 interface BenchmarkSuite
     name as string
+    ' Stable key used to identify this suite in stored results
+    key as string
     tests as BenchmarkTest[]
     allowedThreads as string[]
     variants as roAssociativeArray[]
@@ -800,6 +870,12 @@ end interface
 ' A single named test within a suite. func accepts (iterations, variant) and returns a SampleResult.
 interface BenchmarkTest
     name as string
+    ' Stable key used to identify this test in stored results
+    key as string
+    ' Key of the suite this test belongs to
+    suiteKey as string
+    ' From @test({ threads: [...] }). Absent means every thread the suite runs on
+    threads as string[]
     func as function
     ' The Roku OS range this test runs on, or invalid for all versions. Skipped on devices outside the range.
     firmware as FirmwareRange
@@ -817,10 +893,6 @@ interface FirmwareComparator
     op as string
     ' [major, minor, revision]
     version as integer[]
-end interface
-
-' Options passed to the top-level run functions. Reserved for future use.
-interface RunOptions
 end interface
 
 ' Internal to calibrate. Tracks the outcome of one calibration

@@ -1,4 +1,4 @@
-@suite()
+@suite({ category: "Arrays", title: "Adding the first items to an array", description: "A literal vs. `.append()` vs. `.push()`." })
 namespace MakeNonemptyArray
     sub setup()
         data = [1, 2, 3, 4, 5]

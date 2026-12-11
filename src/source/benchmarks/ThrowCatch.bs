@@ -1,4 +1,4 @@
-@suite()
+@suite({ category: "Error handling", title: "Throwing and catching", description: "Dividing normally, inside a try, and dividing by zero or throwing a custom error inside a try." })
 namespace ThrowCatch
     sub setup()
         result = 0

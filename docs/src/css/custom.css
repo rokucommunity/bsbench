@@ -1,0 +1,2405 @@
+/**
+ * bsbench theme, layered on top of Docusaurus' default (Infima) theme. Copied from the vscode-brightscript-language docs
+ * so the RokuCommunity sites look alike. Results page styles are at the bottom.
+ */
+/* code font, same as the TypeScript docs. The text font (Segoe UI) is proprietary, so we use it via the system font stack */
+@import '@fontsource/cascadia-mono/400.css';
+@import '@fontsource/cascadia-mono/600.css';
+/* navbar wordmark: Open Sans is by Segoe UI's designer and is a near match for the TypeScript wordmark */
+@import '@fontsource/open-sans/600.css';
+
+:root {
+    /* benchmark cards: their own raised surfaces, so they don't blend into the page */
+    --bsb-card: #ffffff;
+    --bsb-card-results: #f8f6fc;
+    --bsb-card-chin: #f1edf8;
+    --bsb-card-border: rgba(102, 45, 145, 0.14);
+    --bsb-card-shadow: 0 1px 2px rgba(40, 20, 70, 0.06), 0 4px 14px rgba(40, 20, 70, 0.06);
+    /* one color for ops/sec and one for time per op, everywhere on the site (see METRIC_COLORS in components/results/data.js) */
+    --bsb-ops: #0b7f91;
+    --bsb-ops-bg: rgba(11, 127, 145, 0.1);
+    --bsb-time: #a35f00;
+    --bsb-time-bg: rgba(163, 95, 0, 0.1);
+    /* RokuCommunity purple */
+    --brand: #662d91;
+    --brand-deep: #4a2069;
+    --brand-gradient: linear-gradient(90deg, #4a2069 0%, #662d91 50%, #9b5fd0 100%);
+
+    --ifm-color-primary: #662d91;
+    --ifm-color-primary-dark: #5c2983;
+    --ifm-color-primary-darker: #57267b;
+    --ifm-color-primary-darkest: #471f65;
+    --ifm-color-primary-light: #70319f;
+    --ifm-color-primary-lighter: #7533a6;
+    --ifm-color-primary-lightest: #8540bb;
+
+    --ifm-background-color: #fdfdfd;
+    --ifm-font-color-base: #292929;
+
+    /* modeled after https://www.typescriptlang.org/docs/ */
+    --ifm-font-family-base: 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, 'Helvetica Neue', sans-serif;
+    --ifm-heading-font-family: var(--ifm-font-family-base);
+    --ifm-font-family-monospace: 'Cascadia Mono', Menlo, Monaco, Consolas, monospace;
+    --ifm-heading-font-weight: 600;
+    --ifm-code-font-size: 88%;
+    --ifm-code-border-radius: 0.4rem;
+    --ifm-global-radius: 0.5rem;
+
+    --ifm-navbar-height: 3rem;
+    --ifm-navbar-link-hover-color: #fff;
+    --ifm-footer-background-color: #24123a;
+
+    --docusaurus-highlighted-code-line-bg: rgba(102, 45, 145, 0.1);
+}
+
+/* near-black page, so the cards stand out. (html[...] to outrank Infima's own html[data-theme='dark'] defaults) */
+html[data-theme='dark'] {
+    --ifm-background-color: #0c0c0f;
+    --ifm-background-surface-color: #08090b;
+}
+
+[data-theme='dark'] {
+    /* a neutral dark surface a few steps above the page */
+    --bsb-card: #17181c;
+    --bsb-card-results: #17181c;
+    --bsb-card-chin: #1d1e23;
+    --bsb-card-border: rgba(255, 255, 255, 0.1);
+    --bsb-card-shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 6px 18px rgba(0, 0, 0, 0.28);
+    --bsb-ops: #4fd1e0;
+    --bsb-ops-bg: rgba(79, 209, 224, 0.12);
+    --bsb-time: #f4b456;
+    --bsb-time-bg: rgba(244, 180, 86, 0.12);
+    --ifm-color-primary: #b48ae0;
+    --ifm-color-primary-dark: #a575da;
+    --ifm-color-primary-darker: #9d69d6;
+    --ifm-color-primary-darkest: #8446c9;
+    --ifm-color-primary-light: #c39fe6;
+    --ifm-color-primary-lighter: #cbabe9;
+    --ifm-color-primary-lightest: #dfc9f1;
+
+    --ifm-font-color-base: #e6e8eb;
+
+    --ifm-footer-background-color: #0f0c14;
+
+    --docusaurus-highlighted-code-line-bg: rgba(180, 138, 224, 0.15);
+}
+
+/* ---------- Navbar: solid brand bar ---------- */
+/* `.navbar--dark` sets its own background, so the brand color has to be applied here */
+.navbar--dark {
+    --ifm-navbar-background-color: var(--brand);
+    /* Infima's dark navbar uses an off-white (gray-100); use pure white against the purple */
+    --ifm-navbar-link-color: #fff;
+}
+
+[data-theme='dark'] .navbar--dark {
+    --ifm-navbar-background-color: var(--brand-deep);
+}
+
+/* a slim, solid bar like the TypeScript docs, so it doesn't eat vertical space */
+.navbar {
+    box-shadow: none;
+    --ifm-navbar-padding-vertical: 0.25rem;
+}
+
+/* like the TypeScript wordmark: semibold, caps a bit shorter than the logo square */
+.navbar__title {
+    font-family: 'Open Sans', var(--ifm-heading-font-family);
+    font-size: 1.6rem;
+    font-weight: 600;
+    line-height: normal;
+}
+
+.navbar__logo {
+    height: 1.6rem;
+    margin-right: 0.6rem;
+}
+
+/* the logo is purple on white, so round it off against the purple bar */
+.navbar__logo img {
+    border-radius: 0.25rem;
+}
+
+.navbar--dark .navbar__link--active {
+    color: #fff;
+    box-shadow: inset 0 -2px 0 rgba(255, 255, 255, 0.85);
+}
+
+/* ---------- Typography ---------- */
+h1 {
+    font-size: 2.4rem;
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+}
+
+h2,
+h3 {
+    letter-spacing: -0.01em;
+}
+
+.markdown h2 {
+    margin-top: 2.5rem;
+    padding-bottom: 0.3rem;
+    border-bottom: 1px solid var(--ifm-color-emphasis-200);
+}
+
+/* ---------- Code ---------- */
+code {
+    border: none;
+}
+
+.theme-code-block {
+    border: 1px solid var(--ifm-color-emphasis-200);
+    box-shadow: none;
+}
+
+/* code blocks highlighted by shiki (see code-highlighting.mjs and src/components/ShikiCodeBlock.js) */
+.shiki-code-block {
+    margin-bottom: var(--ifm-leading);
+}
+
+.shiki-code-block pre {
+    margin: 0;
+    padding: var(--ifm-pre-padding);
+    border: 1px solid var(--ifm-color-emphasis-200);
+    border-radius: var(--ifm-code-border-radius);
+    font-size: var(--ifm-code-font-size);
+    line-height: var(--ifm-pre-line-height);
+}
+
+.shiki-code-block pre code {
+    padding: 0;
+    background: none;
+    font-size: inherit;
+}
+
+.shiki-code-block__body {
+    position: relative;
+}
+
+/* title="..." */
+.shiki-code-block__title {
+    padding: 0.5rem var(--ifm-pre-padding);
+    border: 1px solid var(--ifm-color-emphasis-200);
+    border-bottom: none;
+    border-radius: var(--ifm-code-border-radius) var(--ifm-code-border-radius) 0 0;
+    background: var(--ifm-color-emphasis-100);
+    font-family: var(--ifm-font-family-monospace);
+    font-size: var(--ifm-code-font-size);
+    font-weight: 600;
+}
+
+.shiki-code-block--titled pre {
+    border-top-left-radius: 0;
+    border-top-right-radius: 0;
+}
+
+/* highlighted lines ({2,4-6} or a `[!code highlight]` comment) stretch the full width of the block */
+.shiki .line.highlighted {
+    display: inline-block;
+    width: calc(100% + 2 * var(--ifm-pre-padding));
+    margin: 0 calc(-1 * var(--ifm-pre-padding));
+    padding: 0 var(--ifm-pre-padding);
+    background-color: var(--docusaurus-highlighted-code-line-bg) !important;
+    box-shadow: inset 3px 0 0 var(--ifm-color-primary);
+}
+
+/* showLineNumbers */
+.shiki.line-numbers code {
+    counter-reset: line;
+}
+
+.shiki.line-numbers .line::before {
+    counter-increment: line;
+    content: counter(line);
+    display: inline-block;
+    width: 1.5rem;
+    margin-right: 1.25rem;
+    text-align: right;
+    color: var(--ifm-color-emphasis-500) !important;
+    user-select: none;
+}
+
+/* dark mode uses the `--shiki-dark*` colors shiki puts on every token */
+[data-theme='dark'] .shiki,
+[data-theme='dark'] .shiki span {
+    color: var(--shiki-dark) !important;
+    font-style: var(--shiki-dark-font-style) !important;
+    font-weight: var(--shiki-dark-font-weight) !important;
+}
+
+/* only the block itself gets the background. css variables inherit, so applying it to spans too would paint over line highlights */
+[data-theme='dark'] .shiki {
+    background-color: var(--shiki-dark-bg) !important;
+}
+
+.shiki-code-block__copy {
+    position: absolute;
+    top: 0.5rem;
+    right: 0.5rem;
+    display: flex;
+    padding: 0.4rem;
+    border: 1px solid var(--ifm-color-emphasis-300);
+    border-radius: var(--ifm-global-radius);
+    background: var(--ifm-background-color);
+    color: var(--ifm-color-emphasis-700);
+    opacity: 0;
+    transition: opacity 150ms;
+}
+
+.shiki-code-block:hover .shiki-code-block__copy,
+.shiki-code-block__copy:focus-visible {
+    opacity: 1;
+}
+
+.shiki-code-block__copy svg {
+    width: 1.1rem;
+    height: 1.1rem;
+}
+
+/* ---------- Sidebar ---------- */
+.theme-doc-sidebar-item-category-level-1 > .menu__list-item-collapsible > .menu__link {
+    font-family: var(--ifm-heading-font-family);
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--ifm-color-emphasis-600);
+}
+
+.menu__link--active:not(.menu__link--sublist) {
+    font-weight: 600;
+    box-shadow: inset 3px 0 0 var(--ifm-color-primary);
+    border-radius: 0 var(--ifm-global-radius) var(--ifm-global-radius) 0;
+}
+
+/* ---------- Heading anchors: a link icon in the margin to the left (on hover), instead of a "#" after the text ---------- */
+.markdown :is(h2, h3, h4, h5, h6).anchor {
+    position: relative;
+}
+
+.markdown .hash-link {
+    position: absolute;
+    left: -1.5rem;
+    top: 50%;
+    translate: 0 -50%;
+    width: 1.1rem;
+    height: 1.1rem;
+    padding: 0;
+    color: var(--ifm-color-emphasis-600);
+}
+
+.markdown .hash-link:hover {
+    color: var(--ifm-color-primary);
+}
+
+.markdown .hash-link::before {
+    content: '';
+    display: block;
+    width: 100%;
+    height: 100%;
+    background: currentColor;
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71'/%3E%3Cpath d='M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71'/%3E%3C/svg%3E") center / contain no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71'/%3E%3Cpath d='M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+/* phones don't have room in the margin, so the icon goes after the heading text */
+@media (max-width: 996px) {
+    .markdown .hash-link {
+        position: static;
+        display: inline-block;
+        translate: none;
+        margin-left: 0.4rem;
+        vertical-align: middle;
+    }
+}
+
+/* ---------- Headings that are links (i.e. the feature list on the introduction page): look like headings, not links ---------- */
+.markdown :is(h1, h2, h3, h4, h5, h6) > a:not(.hash-link) {
+    color: inherit;
+    text-decoration: none;
+    transition: color 150ms;
+}
+
+.markdown :is(h1, h2, h3, h4, h5, h6) > a:not(.hash-link)::after {
+    content: '→';
+    margin-left: 0.4em;
+    font-size: 0.8em;
+    color: var(--ifm-color-emphasis-500);
+    transition: color 150ms, margin-left 150ms;
+}
+
+.markdown :is(h1, h2, h3, h4, h5, h6) > a:not(.hash-link):hover {
+    color: var(--ifm-color-primary);
+}
+
+.markdown :is(h1, h2, h3, h4, h5, h6) > a:not(.hash-link):hover::after {
+    color: var(--ifm-color-primary);
+    margin-left: 0.6em;
+}
+
+/* ---------- <details> blocks: look like a code block's title bar, and the code attaches right under it ---------- */
+.markdown details.alert {
+    --docusaurus-details-decoration-color: var(--ifm-color-emphasis-600);
+    background: none;
+    border: none;
+    box-shadow: none;
+    padding: 0;
+    color: var(--ifm-font-color-base);
+}
+
+.markdown details.alert > summary {
+    padding: 0.5rem var(--ifm-pre-padding) 0.5rem calc(var(--ifm-pre-padding) + 1rem);
+    border: 1px solid var(--ifm-color-emphasis-200);
+    border-radius: var(--ifm-code-border-radius);
+    background: var(--ifm-color-emphasis-100);
+    font-size: 0.9rem;
+    color: var(--ifm-color-emphasis-800);
+    transition: color 150ms;
+}
+
+/* (docusaurus positions the arrow assuming no padding) */
+.markdown details.alert > summary::before {
+    left: var(--ifm-pre-padding);
+    top: 50%;
+    translate: 0 -50%;
+}
+
+.markdown details.alert > summary:hover {
+    color: var(--ifm-color-primary);
+}
+
+.markdown details.alert[open] > summary {
+    border-bottom: none;
+    border-radius: var(--ifm-code-border-radius) var(--ifm-code-border-radius) 0 0;
+}
+
+/* no divider or gap: the code block is the bottom half of the box */
+.markdown details.alert > div > div {
+    margin-top: 0;
+    padding-top: 0;
+    border-top: none;
+}
+
+/* ---------- "On this page": a small bar marks the hovered / current heading, instead of recoloring the text ---------- */
+.table-of-contents__link {
+    position: relative;
+    color: var(--ifm-color-emphasis-700);
+}
+
+.table-of-contents__link:hover,
+.table-of-contents__link--active {
+    color: var(--ifm-font-color-base);
+}
+
+.table-of-contents__link::before {
+    content: '';
+    position: absolute;
+    left: -0.6rem;
+    top: 0.15em;
+    bottom: 0.15em;
+    width: 2px;
+    border-radius: 1px;
+    background: transparent;
+    transition: background-color 150ms;
+}
+
+.table-of-contents__link:hover::before {
+    background: var(--ifm-color-emphasis-400);
+}
+
+.table-of-contents__link--active::before,
+.table-of-contents__link--active:hover::before {
+    background: var(--ifm-color-primary);
+}
+
+/* ---------- Prev / Next: big cards so the docs read like a book ---------- */
+.pagination-nav__link {
+    padding: 1.1rem 1.4rem;
+    border-width: 1px;
+    transition: border-color 150ms, transform 150ms;
+}
+
+.pagination-nav__link:hover {
+    border-color: var(--ifm-color-primary);
+    transform: translateY(-1px);
+}
+
+.pagination-nav__link--next {
+    position: relative;
+    overflow: hidden;
+}
+
+/* gradient stripe on the "Next" card nudges readers forward */
+.pagination-nav__link--next::before {
+    content: '';
+    position: absolute;
+    inset: 0 0 auto 0;
+    height: 3px;
+    background: var(--brand-gradient);
+}
+
+.pagination-nav__sublabel {
+    font-family: var(--ifm-heading-font-family);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    font-size: 0.7rem;
+}
+
+.pagination-nav__label {
+    font-family: var(--ifm-heading-font-family);
+    font-size: 1.15rem;
+}
+
+/* ---------- Footer ---------- */
+.footer {
+    border-top: 3px solid transparent;
+    border-image: var(--brand-gradient) 1;
+}
+
+.footer__title {
+    font-family: var(--ifm-heading-font-family);
+}
+
+img {
+    height: auto;
+}
+
+/* the sidebar category next to "Next" / "Previous" (src/theme/PaginatorNavLink) */
+.pagination-nav__category {
+    color: var(--ifm-color-emphasis-600);
+}
+
+/* ---------- Shared results styles (benchmarks, devices, runs pages) ---------- */
+.results h1 {
+    margin-bottom: 0.3rem;
+}
+
+.results-muted {
+    color: var(--ifm-color-emphasis-600);
+}
+
+.results-small {
+    font-size: 0.8rem;
+}
+
+.results-panel {
+    padding: 1rem 1.25rem;
+    margin-bottom: 1.25rem;
+    border: 1px solid var(--bsb-card-border);
+    border-radius: var(--ifm-global-radius);
+    background: var(--bsb-card);
+    box-shadow: var(--bsb-card-shadow);
+}
+
+.results-panel h2 {
+    font-size: 1.1rem;
+    margin: 0;
+}
+
+.results-panel__header {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 0.5rem 1rem;
+    margin-bottom: 0.75rem;
+}
+
+.results-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 0.75rem 1rem;
+    margin: 1rem 0 1.25rem;
+}
+
+.results-controls--tight {
+    margin: 0;
+}
+
+.results-controls--tight {
+    margin-bottom: 0.75rem;
+}
+
+.results-control {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+    font-size: 0.75rem;
+    color: var(--ifm-color-emphasis-600);
+}
+
+.results select,
+.results input[type='search'] {
+    font: inherit;
+    font-size: 0.9rem;
+    color: var(--ifm-font-color-base);
+    background: var(--ifm-background-color);
+    border: 1px solid var(--ifm-color-emphasis-300);
+    border-radius: 0.4rem;
+    padding: 0.35rem 0.5rem;
+    min-width: 140px;
+}
+
+.results input[type='search'] {
+    width: 280px;
+    max-width: 100%;
+}
+
+.results-checkbox {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: 0.85rem;
+}
+
+.results-segmented {
+    display: inline-flex;
+    border: 1px solid var(--ifm-color-emphasis-300);
+    border-radius: 0.4rem;
+    overflow: hidden;
+}
+
+.results-segmented button {
+    font: inherit;
+    font-size: 0.85rem;
+    border: 0;
+    background: var(--ifm-background-color);
+    color: var(--ifm-color-emphasis-700);
+    padding: 0.35rem 0.75rem;
+    cursor: pointer;
+}
+
+.results-segmented button.active {
+    background: var(--ifm-color-primary);
+    color: #fff;
+    font-weight: 600;
+}
+
+[data-theme='dark'] .results-segmented button.active {
+    color: #1a1720;
+}
+
+.results-table-wrap {
+    overflow-x: auto;
+}
+
+.results-table {
+    display: table;
+    width: 100%;
+    margin: 0;
+    border-collapse: collapse;
+    font-variant-numeric: tabular-nums;
+    font-size: 0.9rem;
+}
+
+.results-table th,
+.results-table td {
+    border: none;
+    border-bottom: 1px solid var(--ifm-color-emphasis-200);
+    padding: 0.45rem 0.6rem;
+    text-align: left;
+    vertical-align: top;
+}
+
+.results-table tr {
+    background: none;
+    border: none;
+}
+
+.results-table th {
+    font-size: 0.75rem;
+    color: var(--ifm-color-emphasis-600);
+    white-space: nowrap;
+    background: none;
+}
+
+.results-table .num {
+    text-align: right;
+    white-space: nowrap;
+}
+
+.results-table tr.fastest td:first-child {
+    font-weight: 600;
+}
+
+/* case suites: each case's winner */
+.cases-table__winner .results-small {
+    color: #1a7f4b;
+    font-weight: 650;
+}
+
+[data-theme='dark'] .cases-table__winner .results-small {
+    color: #4cc38a;
+}
+
+.cases-table .results-link-button {
+    padding: 0;
+}
+
+.results-table tr.results-baseline td {
+    color: var(--ifm-color-emphasis-700);
+}
+
+.results-bar-cell {
+    position: relative;
+}
+
+.results-bar {
+    position: absolute;
+    left: 0;
+    top: 0.35rem;
+    bottom: 0.35rem;
+    border-radius: 3px;
+    background: rgba(102, 45, 145, 0.12);
+}
+
+[data-theme='dark'] .results-bar {
+    background: rgba(180, 138, 224, 0.18);
+}
+
+.results-bar-cell span {
+    position: relative;
+}
+
+.results-badge {
+    display: inline-block;
+    padding: 0 0.5rem;
+    border-radius: 999px;
+    font-size: 0.7rem;
+    font-weight: 600;
+    background: var(--ifm-color-emphasis-200);
+    color: var(--ifm-color-emphasis-800);
+    white-space: nowrap;
+    vertical-align: middle;
+}
+
+.results-badge--good {
+    background: rgba(26, 127, 75, 0.14);
+    color: #1a7f4b;
+}
+
+.results-badge--warn {
+    background: rgba(163, 90, 0, 0.14);
+    color: #a35a00;
+}
+
+[data-theme='dark'] .results-badge--good {
+    color: #4cc38a;
+}
+
+[data-theme='dark'] .results-badge--warn {
+    color: #f0a648;
+}
+
+.results-empty {
+    padding: 1.5rem;
+    text-align: center;
+    color: var(--ifm-color-emphasis-600);
+}
+
+.results details summary {
+    cursor: pointer;
+    font-weight: 600;
+}
+
+.results pre {
+    font-size: 0.8rem;
+    margin: 0.25rem 0 0.75rem;
+}
+
+/* test names in the results table: click to show that test's code under its row */
+.results-test-toggle {
+    font: inherit;
+    color: inherit;
+    background: none;
+    border: 0;
+    padding: 0;
+    cursor: pointer;
+    text-align: left;
+}
+
+.results-test-toggle:hover {
+    color: var(--ifm-color-primary);
+}
+
+.results-test-toggle__chevron {
+    display: inline-block;
+    width: 1em;
+    color: var(--ifm-color-emphasis-500);
+}
+
+.results-link-button {
+    font: inherit;
+    font-weight: 400;
+    color: var(--ifm-color-primary);
+    background: none;
+    border: 0;
+    padding: 0;
+    cursor: pointer;
+}
+
+.results-table tr.results-code-row td {
+    padding-top: 0;
+}
+
+/* (wraps instead of scrolling, so a long line can't stretch the table and push the numbers off screen) */
+.results-table tr.results-code-row pre {
+    margin: 0 0 0.25rem 1em;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+/* width 0 + min-width 100% keeps the code cell from setting the table's width */
+.results-table tr.results-code-row td > pre,
+.results-table tr.results-code-row td > .shiki-code-block {
+    width: 0;
+    min-width: calc(100% - 1em);
+}
+
+/* benchmark code on the results pages: shiki html from the data files (see HighlightedCode in src/components/results/ui.js) */
+.results .shiki-code-block {
+    margin: 0.25rem 0 0.75rem;
+}
+
+.results .shiki-code-block pre {
+    font-size: 0.8rem;
+}
+
+.results-table tr.results-code-row .shiki-code-block {
+    margin: 0 0 0.25rem 1em;
+}
+
+.results-table tr.results-code-row .shiki-code-block pre {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+/* ---------- Dashboard (src/pages/index.js) ---------- */
+.dash-hero {
+    padding: 3.5rem 0 3rem;
+    background: var(--brand-gradient);
+    color: #fff;
+}
+
+.dash-hero__title {
+    font-family: 'Open Sans', var(--ifm-heading-font-family);
+    font-size: 2.8rem;
+    margin-bottom: 0.75rem;
+}
+
+.dash-hero__tagline {
+    max-width: 46rem;
+    font-size: 1.15rem;
+    opacity: 0.92;
+    margin-bottom: 1.5rem;
+}
+
+.dash-hero__outline {
+    --ifm-button-border-color: rgba(255, 255, 255, 0.85);
+    color: #fff;
+    border: var(--ifm-button-border-width, 2px) solid rgba(255, 255, 255, 0.85);
+}
+
+.dash-hero__outline:hover {
+    color: var(--brand-deep);
+    background: #fff;
+}
+
+.dash-section {
+    margin-bottom: 2.5rem;
+}
+
+/*
+ * Nothing may widen the page sideways: hidden hover popovers (ranking__popover) are still laid out, and a long line of
+ * code would otherwise push the page past the viewport. `clip`, not `hidden`, so the sticky navbar keeps working
+ */
+.main-wrapper {
+    overflow-x: clip;
+}
+
+/* home: one full-width band per section, alternating background (clearly different, not a shade off) */
+.dash-band {
+    padding: 3rem 0 0.5rem;
+}
+
+.dash-band:nth-child(even) {
+    background: #e9e4f2;
+    --osc-panel: #ffffff;
+}
+
+html[data-theme='dark'] .dash-band:nth-child(even) {
+    background: #1d1b26;
+    /* panels go darker than the band, so they still read as panels */
+    --osc-panel: #111116;
+    --osc-chip: #19191f;
+}
+
+.dash-section__header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.25rem 1rem;
+    margin-bottom: 0.75rem;
+}
+
+.dash-section__header h2 {
+    margin: 0;
+    font-size: 1.5rem;
+}
+
+.dash-section__lede {
+    margin: -0.4rem 0 0.9rem;
+}
+
+/* hero search */
+.dash-search {
+    position: relative;
+    max-width: 40rem;
+}
+
+.dash-search input {
+    width: 100%;
+    padding: 0.85rem 1.1rem;
+    font-size: 1.05rem;
+    border: 0;
+    border-radius: 999px;
+    color: #1c1e21;
+    background: #fff;
+    box-shadow: 0 4px 18px rgba(0, 0, 0, 0.18);
+}
+
+.dash-search input:focus {
+    outline: 3px solid rgba(255, 255, 255, 0.6);
+}
+
+.dash-search__results {
+    position: absolute;
+    z-index: 10;
+    left: 0;
+    right: 0;
+    top: calc(100% + 6px);
+    padding: 0.35rem;
+    border-radius: 12px;
+    background: var(--ifm-background-surface-color);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+}
+
+.dash-search__result {
+    display: flex;
+    flex-direction: column;
+    padding: 0.5rem 0.75rem;
+    border-radius: 8px;
+    color: var(--ifm-font-color-base);
+}
+
+.dash-search__result:hover {
+    text-decoration: none;
+    color: var(--ifm-font-color-base);
+    background: var(--ifm-color-emphasis-100);
+}
+
+.dash-search__title {
+    font-weight: 600;
+}
+
+.dash-search__answer,
+.dash-search__empty {
+    font-size: 0.85rem;
+    color: var(--ifm-color-emphasis-700);
+}
+
+.dash-search__empty {
+    padding: 0.5rem 0.75rem;
+}
+
+/* quick answers */
+.dash-answers {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+    gap: 1rem;
+}
+
+/*
+ * A benchmark card: a head (category, title and gain, then the code) and, set apart below it, the results on a
+ * slightly recessed background that runs edge to edge and fills the rest of the card
+ */
+.dash-answer {
+    display: flex;
+    flex-direction: column;
+    overflow: visible;
+    border: 1px solid var(--bsb-card-border);
+    border-radius: 1.25rem;
+    background: var(--bsb-card);
+    box-shadow: var(--bsb-card-shadow);
+    color: var(--ifm-font-color-base);
+    transition: border-color 150ms, transform 150ms;
+    /* card palette (light, then dark below) */
+    --card-code-bg: #f4f4f6;
+    --card-code-border: rgba(0, 0, 0, 0.06);
+    --card-win: #0f9f6e;
+    --card-win-soft: rgba(15, 159, 110, 0.1);
+    --card-win-border: rgba(15, 159, 110, 0.35);
+    --card-name: #1c1d21;
+    --card-name-muted: #6b6d76;
+    --card-num: #2a2b31;
+    --card-unit: #8b8d96;
+    --card-bar: #c4c5cc;
+    --card-track: #ebebef;
+}
+
+[data-theme='dark'] .dash-answer {
+    /* a faint top-down sheen, like light falling on the card */
+    background: linear-gradient(180deg, #1c1e23 0%, #17181c 45%);
+    --card-code-bg: #0d0e11;
+    --card-code-border: rgba(255, 255, 255, 0.07);
+    --card-win: #34d399;
+    --card-win-soft: rgba(52, 211, 153, 0.08);
+    --card-win-border: rgba(52, 211, 153, 0.35);
+    --card-win-text: #6ee7b7;
+    --card-name: #f4f4f5;
+    --card-name-muted: #a1a1aa;
+    --card-num: #e4e4e7;
+    --card-unit: #71717a;
+    --card-bar: #4a4b53;
+    --card-track: #26272c;
+}
+
+.dash-answer__head {
+    display: flex;
+    flex-direction: column;
+    gap: 0.9rem;
+    padding: 1.4rem 1.25rem 1.25rem;
+}
+
+/* the fastest approach's code: a rounded code box */
+.dash-answer__code {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    gap: 0.6rem;
+    min-width: 0;
+    padding: 0.7rem 0.9rem;
+    border: 1px solid var(--card-code-border);
+    border-radius: 0.9rem;
+    background: var(--card-code-bg);
+}
+
+.dash-answer .dash-answer__code .code-line {
+    display: block;
+    flex: 1 1 auto;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    font-size: 0.8rem;
+}
+
+/* the ranking on a card: only the fastest is colored; the rest are neutral */
+.dash-answer .ranking__name {
+    color: var(--card-name);
+}
+
+.dash-answer .ranking__row--winner .ranking__name {
+    color: var(--card-name);
+    font-weight: 700;
+}
+
+.dash-answer .ranking__value,
+.dash-answer .ranking__value .metric-ops,
+.dash-answer .ranking__value .metric-time {
+    color: var(--card-num);
+    font-size: 1rem;
+    font-weight: 600;
+}
+
+/* a bit more air between rows on a card */
+.dash-answer .ranking {
+    row-gap: 1.05rem;
+}
+
+.dash-answer .ranking__value .metric-unit {
+    color: var(--card-unit);
+    opacity: 1;
+    font-size: 0.85rem;
+}
+
+.dash-answer .ranking .ranking__row--winner .ranking__value,
+.dash-answer .ranking__row--winner .ranking__value .metric-ops,
+.dash-answer .ranking__row--winner .ranking__value .metric-time {
+    color: var(--card-win);
+    font-weight: 700;
+}
+
+.dash-answer .ranking__row--winner .ranking__value .metric-unit {
+    color: var(--card-win);
+    opacity: 0.75;
+    font-weight: 500;
+}
+
+.dash-answer .ranking__track {
+    height: 7px;
+    border-radius: 999px;
+    background: var(--card-track);
+}
+
+.dash-answer .ranking__bar {
+    border-radius: 999px;
+    background: var(--card-bar);
+}
+
+.dash-answer .ranking__row--winner .ranking__bar {
+    background: var(--card-win);
+}
+
+/* "7.7x faster" pill next to the fastest approach's name */
+.ranking__gain {
+    display: inline-block;
+    margin-right: 0.4rem;
+    padding: 0.05rem 0.55rem;
+    border: 1px solid var(--card-win-border, rgba(26, 158, 92, 0.35));
+    border-radius: 999px;
+    background: var(--card-win-soft, rgba(26, 158, 92, 0.1));
+    color: var(--card-win-text, var(--card-win, #1a9e5c));
+    font-size: 0.75rem;
+    font-weight: 600;
+    line-height: 1.5;
+    white-space: nowrap;
+    vertical-align: 0.1em;
+}
+
+/* suite page: the "all code" disclosure above the ranking */
+.ranking-toolbar {
+    display: flex;
+    justify-content: flex-end;
+    margin: -0.25rem 0 0.6rem;
+}
+
+/* a row's code, inline under its bar: indented, with a rail on the left tying it to that row's name */
+.ranking__code {
+    grid-column: 1 / -1;
+    grid-row: 3;
+    margin: 0.4rem 0 0 0.35rem;
+    padding-left: 0.75rem;
+    border-left: 2px solid var(--bsb-card-border);
+    min-width: 0;
+}
+
+.ranking__code .shiki-code-block,
+.ranking__code pre {
+    margin: 0;
+    font-size: 0.72rem;
+}
+
+.ranking__code pre {
+    padding: 0.45rem 0.7rem;
+}
+
+.ranking__code pre,
+.ranking__code code {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+/* rows with open code: a little more room between them, so each code block clearly belongs to the row above it */
+.ranking:has(.ranking__row--code-open) {
+    row-gap: 1.1rem;
+}
+
+.dash-answer__results {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 0.6rem;
+    /* an inset divider above the results, not an edge-to-edge band */
+    margin: 0 1.25rem;
+    padding: 1.1rem 0 1.4rem;
+    border-top: 1px solid var(--bsb-card-border);
+    background: none;
+}
+
+/* the fastest approach's code on a card: one line on the code background, sized to its content */
+.code-line {
+    display: inline-block;
+    max-width: 100%;
+    min-width: 0;
+    padding: 0.3rem 0.6rem;
+    border-left: 3px solid var(--ifm-color-primary);
+    border-radius: 3px 6px 6px 3px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    vertical-align: top;
+    font-family: var(--ifm-font-family-monospace);
+    font-size: 0.72rem;
+    line-height: 1.4;
+    background: rgba(0, 0, 0, 0.05);
+}
+
+[data-theme='dark'] .code-line {
+    background: rgba(0, 0, 0, 0.32);
+}
+
+/* the code line, with the "all code" disclosure on its right */
+.dash-answer__codebar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.4rem;
+    min-width: 0;
+}
+
+/* the code line fills the row, right up to the chevron */
+.dash-answer__codebar > .code-line {
+    display: block;
+    flex: 1 1 auto;
+}
+
+/* the code toggle: a bare chevron (no border or fill), so it can't be mistaken for the category badge */
+.code-eye {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 1.6rem;
+    height: 1.6rem;
+    border-radius: 6px;
+    color: var(--ifm-color-emphasis-500);
+    cursor: pointer;
+    transition: color 120ms, background 120ms;
+}
+
+.code-eye:hover {
+    color: var(--ifm-color-primary);
+    background: rgba(108, 63, 197, 0.1);
+}
+
+.code-eye svg {
+    transition: transform 150ms ease;
+}
+
+.code-eye.is-open {
+    color: var(--ifm-color-primary);
+}
+
+.code-eye.is-open svg {
+    transform: rotate(180deg);
+}
+
+/* shiki wraps the line in its own <pre>/<code>, and Docusaurus styles those as blocks with a background: flatten them */
+.code-line pre,
+.code-line code,
+.code-line .shiki,
+.code-line .shiki span {
+    display: inline;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    font-size: inherit;
+    white-space: nowrap;
+    background: transparent !important;
+}
+
+.dash-answers__more {
+    display: flex;
+    justify-content: center;
+    margin-top: 1.5rem;
+}
+
+/* above its neighbors while hovered, so a code popover can spill past the card's edge */
+.dash-answer:hover,
+.dash-answer:focus-within {
+    position: relative;
+    z-index: 5;
+}
+
+.dash-answer:hover {
+    color: var(--ifm-font-color-base);
+    text-decoration: none;
+    border-color: var(--ifm-color-primary);
+    transform: translateY(-1px);
+}
+
+.dash-answer__question {
+    font-weight: 650;
+    font-size: 1.05rem;
+    line-height: 1.3;
+}
+
+/*
+ * Ranked approaches (RankingBars in components/results/ui.js). The list is one grid, name | speed | verdict, and every
+ * row uses it as a subgrid, so the speed column is only as wide as its widest badge and the badges line up exactly
+ */
+.ranking {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    row-gap: 0.45rem;
+}
+
+.ranking > * {
+    grid-column: 1 / -1;
+}
+
+.ranking__row {
+    display: grid;
+    grid-template-columns: subgrid;
+    row-gap: 3px;
+    font-size: 0.86rem;
+}
+
+.ranking__label {
+    grid-column: 1;
+    grid-row: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.ranking__name {
+    /* keep the name in one piece; the speed and OS note wrap after it instead */
+    display: inline-block;
+    max-width: 100%;
+    margin-right: 0.4rem;
+}
+
+.ranking__row--winner .ranking__name {
+    font-weight: 650;
+}
+
+.ranking__value {
+    grid-column: 3;
+    grid-row: 1;
+    min-width: 5.2rem;
+    padding-left: 1.25rem;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    color: var(--ifm-color-emphasis-700);
+    white-space: nowrap;
+}
+
+.ranking__row--winner .ranking__value {
+    color: #1a7f4b;
+    font-weight: 650;
+}
+
+[data-theme='dark'] .ranking__row--winner .ranking__value {
+    color: #4cc38a;
+}
+
+/* the speed badge, in whichever metric the viewer picked; right-aligned so the badges stack */
+.ranking__speed {
+    grid-column: 2;
+    grid-row: 1;
+    padding-left: 1rem;
+    text-align: right;
+    /* level with the name, even when an OS-change note wraps under it */
+    align-self: start;
+}
+
+.metric-unit {
+    margin-left: 0.2em;
+    font-weight: 500;
+    opacity: 0.7;
+}
+
+/* a speed as a small pill in its metric's color */
+.metric-chip {
+    display: inline-block;
+    padding: 0.05rem 0.5rem;
+    border-radius: 999px;
+    font-size: 0.76rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.55;
+    white-space: nowrap;
+}
+
+.metric-chip.metric-ops {
+    background: var(--bsb-ops-bg);
+}
+
+.metric-chip.metric-time {
+    background: var(--bsb-time-bg);
+}
+
+.ranking__track {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    height: 8px;
+    border-radius: 4px;
+    /* the unfilled part: a faint tint of the bar's purple, visible on the card in both themes */
+    background: rgba(140, 110, 220, 0.2);
+    overflow: hidden;
+}
+
+.ranking__bar {
+    height: 100%;
+    border-radius: 4px;
+    background: rgba(108, 63, 197, 0.55);
+}
+
+.ranking__row--winner .ranking__bar {
+    background: #1a9e5c;
+}
+
+/*
+ * Narrow screens: same one-line layout (name | speed | verdict, bar underneath), just tighter. Kept after the rules
+ * above so it wins. The verdict column has a fixed width, so the speed badges still end at the same place
+ */
+@media (max-width: 600px) {
+    .ranking__row {
+        column-gap: 0;
+        font-size: 0.82rem;
+    }
+
+    .ranking__speed {
+        padding-left: 0.5rem;
+    }
+
+    .ranking__speed .metric-chip {
+        padding: 0 0.4rem;
+        font-size: 0.7rem;
+    }
+
+    .ranking__value {
+        min-width: 4.6rem;
+        padding-left: 0.5rem;
+    }
+}
+
+.ranking__row--baseline {
+    margin-top: 0.3rem;
+    padding-top: 0.5rem;
+    border-top: 1px dashed var(--ifm-color-emphasis-300);
+    color: var(--ifm-color-emphasis-700);
+}
+
+.ranking__row--baseline ~ .ranking__row--baseline {
+    margin-top: 0;
+    padding-top: 0;
+    border-top: 0;
+}
+
+.ranking__row--baseline .ranking__bar {
+    background: repeating-linear-gradient(-45deg, var(--ifm-color-emphasis-500) 0 4px, transparent 4px 7px);
+}
+
+/* navbar µs/op | ops/sec switch (src/components/MetricToggle.js) */
+.metric-toggle {
+    display: flex;
+    align-items: center;
+}
+
+.metric-toggle__buttons {
+    display: inline-flex;
+    padding: 2px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.12);
+}
+
+.metric-toggle__button {
+    padding: 0.15rem 0.65rem;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: rgba(255, 255, 255, 0.8);
+    font: inherit;
+    font-size: 0.8rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 120ms, color 120ms;
+}
+
+.metric-toggle__button:hover {
+    color: #fff;
+}
+
+/* the active option: a plain white pill on the purple bar */
+.metric-toggle__button.is-active {
+    background: #fff;
+    color: var(--brand-deep);
+}
+
+.metric-toggle__button:focus:not(:focus-visible) {
+    outline: none;
+}
+
+/* in the mobile sidebar menu (light or dark surface, not the purple bar) */
+.metric-toggle--mobile {
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.4rem var(--ifm-menu-link-padding-horizontal);
+}
+
+.metric-toggle__label {
+    font-size: 0.9rem;
+}
+
+.metric-toggle--mobile .metric-toggle__buttons {
+    background: var(--ifm-color-emphasis-200);
+}
+
+.metric-toggle--mobile .metric-toggle__button {
+    color: var(--ifm-color-emphasis-800);
+}
+
+.metric-toggle--mobile .metric-toggle__button.is-active {
+    background: var(--ifm-color-primary);
+    color: #fff;
+}
+
+/* ops/sec and time-per-op values (OpsValue / TimeValue in components/results/ui.js) */
+.metric-ops {
+    color: var(--bsb-ops);
+}
+
+.metric-time {
+    color: var(--bsb-time);
+}
+
+
+.ranking__row--baseline .badge,
+.ranking__row--baseline .results-badge {
+    margin-right: 0.4rem;
+}
+
+/* rows with code: hover or focus shows it, click jumps to it */
+.ranking__row--has-code {
+    cursor: pointer;
+}
+
+/*
+ * The row under the mouse, so it's clear which approach the code popover belongs to: a full-width band, square-ended,
+ * edge to edge across whatever holds the ranking (--ranking-bleed is that container's side padding) and through half
+ * the gap above and below. Drawn as a ::before behind the row, so it doesn't shift the shared columns
+ */
+.dash-answer__results {
+    --ranking-bleed: 1.25rem;
+}
+
+.results-panel {
+    --ranking-bleed: 1.25rem;
+}
+
+.ranking__row {
+    position: relative;
+    isolation: isolate;
+}
+
+.ranking__row::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    /* (the fallback is for a ranking outside a card or panel) */
+    inset: -0.225rem calc(-1 * var(--ranking-bleed, 0.5rem));
+    background: transparent;
+    pointer-events: none;
+}
+
+/* above the rows after it, so its code popover isn't covered */
+.ranking__row:hover,
+.ranking__row--has-code:focus-visible {
+    z-index: 2;
+    outline: none;
+}
+
+.ranking__row:hover::before,
+.ranking__row--has-code:focus-visible::before {
+    background: rgba(108, 63, 197, 0.1);
+}
+
+[data-theme='dark'] .ranking__row:hover::before,
+[data-theme='dark'] .ranking__row--has-code:focus-visible::before {
+    background: rgba(180, 138, 224, 0.13);
+}
+
+/*
+ * The code for the hovered row, right under it. It ignores the mouse, so moving off the row hides it at once and the
+ * next row's code shows instead
+ */
+.ranking__popover {
+    position: absolute;
+    z-index: 30;
+    top: calc(100% + 4px);
+    left: 0;
+    /* as wide as the code needs, up to the screen; long lines wrap instead of scrolling */
+    width: max-content;
+    max-width: min(60rem, calc(100vw - 3rem));
+    pointer-events: none;
+    padding: 0.5rem;
+    border: 1px solid var(--ifm-color-emphasis-300);
+    border-radius: 8px;
+    background: var(--ifm-background-surface-color);
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.3);
+    cursor: default;
+    visibility: hidden;
+    opacity: 0;
+    transition: opacity 120ms ease, visibility 0s linear 120ms;
+}
+
+.ranking__row--has-code:hover > .ranking__popover,
+.ranking__row--has-code:focus-visible > .ranking__popover {
+    visibility: visible;
+    opacity: 1;
+    /* a brief delay so sweeping the mouse across the list doesn't flash every popover */
+    transition: opacity 90ms ease 80ms, visibility 0s linear 80ms;
+}
+
+/* hide instantly when moving to another row, so only one popover is ever showing */
+.ranking__row--has-code:not(:hover):not(:focus-visible) > .ranking__popover {
+    transition: none;
+}
+
+.ranking__popover .shiki-code-block,
+.ranking__popover pre {
+    margin: 0;
+    overflow: visible;
+}
+
+.ranking__popover pre,
+.ranking__popover code {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+/* a code block the ranking just jumped to */
+.code-flash {
+    animation: code-flash 1.6s ease-out;
+    border-radius: 8px;
+}
+
+@keyframes code-flash {
+    0%, 30% {
+        box-shadow: 0 0 0 3px var(--ifm-color-primary);
+    }
+    100% {
+        box-shadow: 0 0 0 3px transparent;
+    }
+}
+
+.ranking__coverage {
+    margin-right: 0.4rem;
+    font-size: 0.72rem;
+    color: var(--ifm-color-emphasis-600);
+    white-space: nowrap;
+}
+
+.ranking__os {
+    font-size: 0.72rem;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+/* "Biggest changes · Roku OS a → b": two columns of compact rows, each with a diverging bar (red left = slower, green right = faster) */
+.dash-changes__title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.2rem 0.9rem;
+}
+
+/* Roku OS compare page (src/pages/roku-os.js) */
+.os-compare__title {
+    margin-bottom: 1rem;
+}
+
+.os-compare__title .dash-changes__versions {
+    font-size: 1.5rem;
+}
+
+.os-compare__controls {
+    margin-bottom: 1rem;
+}
+
+.os-compare__summary {
+    font-size: 1.05rem;
+}
+
+.dash-changes__versions {
+    font-size: 1rem;
+    font-weight: 500;
+    color: var(--ifm-color-emphasis-700);
+}
+
+.dash-changes__from {
+    color: var(--ifm-color-emphasis-600);
+}
+
+.dash-changes__arrow {
+    margin: 0 0.35rem;
+    color: var(--ifm-color-emphasis-500);
+}
+
+.dash-changes__to {
+    padding: 0.05rem 0.55rem;
+    border-radius: 999px;
+    font-weight: 700;
+    color: #fff;
+    background: var(--ifm-color-primary);
+}
+
+[data-theme='dark'] .dash-changes__to {
+    color: #1b1033;
+}
+
+/*
+ * Biggest changes (home) and the Roku OS compare list: panels of rows, each with a before (grey) and after (green or
+ * red) bar, the values, and a verdict pill
+ */
+:root {
+    --osc-panel: #ffffff;
+    --osc-border: rgba(0, 0, 0, 0.09);
+    --osc-head-up: rgba(15, 159, 110, 0.05);
+    --osc-head-down: rgba(214, 69, 69, 0.05);
+    --osc-up: #0f9f6e;
+    --osc-up-text: #0b7a55;
+    --osc-down: #d64545;
+    --osc-down-text: #b83232;
+    --osc-before: #a3a5ad;
+    --osc-track: #ececf0;
+    --osc-chip: #f4f4f6;
+    --osc-muted: #6b6d76;
+    --osc-text: #2a2b31;
+}
+
+html[data-theme='dark'] {
+    /* the card color, so the panels still stand out on the lighter alternate band */
+    --osc-panel: #1a1b20;
+    --osc-border: rgba(255, 255, 255, 0.08);
+    --osc-head-up: rgba(52, 211, 153, 0.035);
+    --osc-head-down: rgba(248, 113, 113, 0.045);
+    --osc-up: #34d399;
+    --osc-up-text: #6ee7b7;
+    --osc-down: #f87171;
+    --osc-down-text: #fca5a5;
+    --osc-before: #5f616a;
+    --osc-track: #26272c;
+    --osc-chip: #1c1d22;
+    --osc-muted: #71717a;
+    --osc-text: #e4e4e7;
+}
+
+/* the capsule's colors in dark mode: emerald and rose */
+html[data-theme='dark'] .os-change {
+    --osc-up: #10b981;
+    --osc-down: #f43f5e;
+}
+
+.os-changes__header {
+    flex-wrap: wrap;
+    gap: 0.6rem 1rem;
+}
+
+.os-changes__title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem 0.9rem;
+    margin: 0;
+}
+
+.os-changes__versions {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.2rem 0.3rem 0.2rem 0.8rem;
+    border: 1px solid var(--osc-border);
+    border-radius: 999px;
+    font-family: var(--ifm-font-family-monospace);
+    font-size: 0.8rem;
+    font-weight: 500;
+    color: var(--osc-muted);
+}
+
+.os-changes__to {
+    padding: 0.05rem 0.55rem;
+    border: 1px solid rgba(180, 138, 224, 0.4);
+    border-radius: 999px;
+    background: rgba(180, 138, 224, 0.16);
+    color: var(--ifm-font-color-base);
+    font-weight: 700;
+}
+
+.os-changes__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.6rem 1.25rem;
+}
+
+/* home: speedups and regressions side by side (stacked on narrow screens) */
+.os-changes {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
+    align-items: start;
+    gap: 1.25rem;
+}
+
+/* in a half-width panel: still one row per change (name | capsule and values | change), just tighter */
+.os-changes .os-change {
+    grid-template-columns: minmax(0, 1fr) 14rem auto;
+    gap: 0.4rem 1rem;
+    padding: 0.8rem 1.1rem;
+}
+
+.os-changes .os-change__test {
+    font-size: 0.95rem;
+}
+
+.os-changes .os-change__suite {
+    font-size: 0.85rem;
+}
+
+.os-changes .os-change__values {
+    font-size: 0.7rem;
+}
+
+.os-changes .os-change__verdict {
+    font-size: 0.85rem;
+}
+
+.os-changes .os-changes__head,
+.os-changes .os-changes__foot {
+    padding-left: 1.1rem;
+    padding-right: 1.1rem;
+}
+
+.os-changes__panel {
+    overflow: hidden;
+    border: 1px solid var(--osc-border);
+    border-radius: 1.1rem;
+    background: var(--osc-panel);
+}
+
+.os-changes__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.85rem 1.4rem;
+    border-bottom: 1px solid var(--osc-border);
+}
+
+.os-changes__panel--up .os-changes__head {
+    background: var(--osc-head-up);
+}
+
+.os-changes__panel--down .os-changes__head {
+    background: var(--osc-head-down);
+}
+
+.os-changes__label {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+    font-size: 0.85rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+.os-changes__panel--up .os-changes__label {
+    color: var(--osc-up);
+}
+
+.os-changes__panel--down .os-changes__label {
+    color: var(--osc-down);
+}
+
+.os-changes__dot {
+    width: 0.55rem;
+    height: 0.55rem;
+    border-radius: 50%;
+    background: currentColor;
+}
+
+.os-changes__count {
+    font-family: var(--ifm-font-family-monospace);
+    font-size: 0.78rem;
+    color: var(--osc-muted);
+}
+
+.os-changes__foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 1.25rem;
+    padding: 0.8rem 1.4rem;
+    border-top: 1px solid var(--osc-border);
+    font-size: 0.82rem;
+    color: var(--osc-muted);
+}
+
+.os-changes__legend {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+}
+
+.os-changes__swatch {
+    width: 1rem;
+    height: 0.4rem;
+    border-radius: 999px;
+}
+
+.os-changes__swatch--before {
+    background: var(--osc-before);
+}
+
+.os-changes__swatch--after {
+    background: var(--osc-down);
+}
+
+.os-changes__panel--up .os-changes__swatch--after {
+    background: var(--osc-up);
+}
+
+/* one change */
+.os-change {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(10rem, 20rem) 8.5rem;
+    gap: 0.5rem 1.5rem;
+    align-items: center;
+    padding: 1rem 1.4rem;
+    border-bottom: 1px solid var(--osc-border);
+    color: var(--ifm-font-color-base);
+}
+
+.os-change:last-of-type {
+    border-bottom: 0;
+}
+
+.os-change:hover {
+    color: var(--ifm-font-color-base);
+    text-decoration: none;
+    background: var(--osc-chip);
+}
+
+.os-change__what {
+    min-width: 0;
+}
+
+.os-change__name {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    min-width: 0;
+}
+
+.os-change__test {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 1.05rem;
+    font-weight: 700;
+}
+
+.os-change__suite {
+    margin-top: 0.15rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--osc-muted);
+}
+
+.os-change__chart {
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+    min-width: 0;
+}
+
+/* one 8px capsule split into old (grey) and new (green/red) speed */
+.os-change__capsule {
+    display: flex;
+    gap: 3px;
+    height: 8px;
+}
+
+.os-change__bar {
+    flex-basis: 0;
+    min-width: 4px;
+    height: 100%;
+}
+
+.os-change__bar--before {
+    border-radius: 999px 0 0 999px;
+}
+
+.os-change__bar--after {
+    border-radius: 0 999px 999px 0;
+}
+
+.os-change__bar--before {
+    background: var(--osc-before);
+}
+
+.os-change.is-up .os-change__bar--after {
+    background: var(--osc-up);
+}
+
+.os-change.is-down .os-change__bar--after {
+    background: var(--osc-down);
+}
+
+.os-change__values {
+    display: flex;
+    align-items: baseline;
+    margin-top: 0.3rem;
+    font-family: var(--ifm-font-family-monospace);
+    font-size: 0.8rem;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.os-change__from {
+    color: var(--osc-muted);
+}
+
+.os-change__arrow {
+    margin: 0 auto;
+    padding: 0 0.5rem;
+    color: var(--osc-muted);
+}
+
+/* text stays neutral; only the capsule carries the green/red */
+.os-change__to {
+    color: var(--osc-text);
+}
+
+.os-change__unit {
+    margin-left: 0.3rem;
+    color: var(--osc-text);
+}
+
+/* the old value's unit is as quiet as the old value */
+.os-change__from + .os-change__unit {
+    color: var(--osc-muted);
+}
+
+/* the change, as plain neutral text: the amount bold, the word muted */
+.os-change__verdict {
+    justify-self: end;
+    font-family: var(--ifm-font-family-monospace);
+    font-size: 1rem;
+    color: var(--osc-muted);
+    white-space: nowrap;
+}
+
+.os-change__verdict strong {
+    color: var(--osc-text);
+    font-weight: 700;
+}
+
+@media (max-width: 760px) {
+    .os-change {
+        grid-template-columns: minmax(0, 1fr) auto;
+        padding: 0.9rem 1rem;
+    }
+
+    .os-change__chart {
+        grid-column: 1 / -1;
+        grid-row: 2;
+    }
+
+    .os-changes__head,
+    .os-changes__foot {
+        padding-left: 1rem;
+        padding-right: 1rem;
+    }
+}
+
+.suite-subhead {
+    margin: 2rem 0 0.75rem;
+    font-size: 1.4rem;
+}
+
+.is-faster {
+    color: #1a7f4b;
+}
+
+.is-slower {
+    color: #b42318;
+}
+
+[data-theme='dark'] .is-faster {
+    color: #4cc38a;
+}
+
+[data-theme='dark'] .is-slower {
+    color: #f97066;
+}
+
+.dash-categories {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 0.75rem;
+}
+
+.dash-category {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+    padding: 0.9rem 1rem;
+    border: 1px solid var(--bsb-card-border);
+    border-left: 4px solid var(--ifm-color-primary);
+    border-radius: var(--ifm-global-radius);
+    background: var(--bsb-card);
+    box-shadow: var(--bsb-card-shadow);
+    color: var(--ifm-font-color-base);
+}
+
+.dash-category:hover {
+    color: var(--ifm-font-color-base);
+    text-decoration: none;
+    border-color: var(--ifm-color-primary);
+}
+
+.dash-category__label {
+    font-weight: 650;
+}
+
+/* ---------- Devices page (src/pages/devices.js) ---------- */
+.devices-intro {
+    margin-bottom: 1.75rem;
+}
+
+.devices-intro p {
+    max-width: 46rem;
+    color: var(--ifm-color-emphasis-700);
+}
+
+.devices-stats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 2rem;
+    font-size: 0.95rem;
+    color: var(--ifm-color-emphasis-700);
+}
+
+.devices-stats strong {
+    font-size: 1.6rem;
+    font-weight: 700;
+    margin-right: 0.3rem;
+    color: var(--ifm-font-color-base);
+}
+
+.devices-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 26rem), 1fr));
+    gap: 1.25rem;
+}
+
+.device-card {
+    overflow: hidden;
+    border: 1px solid var(--bsb-card-border);
+    border-radius: 12px;
+    background: var(--bsb-card);
+    box-shadow: var(--bsb-card-shadow);
+}
+
+/* a brand-gradient band, so the header stands apart from the rows below */
+.device-card__header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 1.1rem 1.35rem;
+    color: #fff;
+    background: var(--brand-gradient);
+}
+
+.device-card__kind {
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    opacity: 0.8;
+}
+
+.device-card__name {
+    margin: 0.15rem 0 0;
+    font-size: 1.5rem;
+    color: #fff;
+}
+
+.device-card__model {
+    padding: 0.15rem 0.6rem;
+    border-radius: 999px;
+    font-size: 0.85rem;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    background: rgba(255, 255, 255, 0.18);
+}
+
+.device-card__units {
+    display: flex;
+    flex-direction: column;
+}
+
+.device-unit {
+    padding: 1.1rem 1.35rem 1.25rem;
+}
+
+.device-unit + .device-unit {
+    border-top: 1px solid var(--ifm-color-emphasis-200);
+}
+
+.device-unit__key {
+    margin-bottom: 0.6rem;
+    font-family: var(--ifm-font-family-monospace);
+    font-size: 0.8rem;
+    color: var(--ifm-color-emphasis-700);
+}
+
+.device-unit__top {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: 0.5rem 1.75rem;
+    align-items: end;
+    margin-bottom: 1rem;
+}
+
+.device-unit__label {
+    font-size: 0.7rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--ifm-color-emphasis-600);
+}
+
+.device-unit__os {
+    font-size: 1.15rem;
+    font-weight: 650;
+}
+
+.device-unit__stat {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+/* Roku OS history: one segment per build, sized by how long the device ran it */
+.device-timeline__bar {
+    display: flex;
+    gap: 3px;
+    height: 30px;
+}
+
+.device-timeline__segment {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    padding: 0 0.5rem;
+    border-radius: 6px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    color: var(--ifm-color-emphasis-800);
+    cursor: default;
+}
+
+.device-timeline__segment span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.device-timeline__segment--0 { background: rgba(108, 63, 197, 0.22); }
+.device-timeline__segment--1 { background: rgba(108, 63, 197, 0.34); }
+.device-timeline__segment--2 { background: rgba(108, 63, 197, 0.46); }
+.device-timeline__segment--3 { background: rgba(108, 63, 197, 0.58); }
+
+.device-timeline__segment.is-current {
+    color: #fff;
+    background: var(--ifm-color-primary);
+}
+
+[data-theme='dark'] .device-timeline__segment.is-current {
+    color: #1b1033;
+}
+
+.device-timeline__dates {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 0.35rem;
+    font-size: 0.72rem;
+    color: var(--ifm-color-emphasis-600);
+}
+
+/* "Missing a benchmark?" */
+/* "Got a benchmark?": the hero's band, at the bottom of the home page, right above the footer */
+.dash-cta {
+    position: relative;
+    overflow: hidden;
+    padding: 5.5rem 0 5.75rem;
+}
+
+/* a soft glow behind the middle, so the band has some depth */
+.dash-cta::before {
+    content: '';
+    position: absolute;
+    inset: -40% 15%;
+    background: radial-gradient(closest-side, rgba(255, 255, 255, 0.16), transparent);
+    pointer-events: none;
+}
+
+.dash-cta__inner {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+}
+
+.dash-cta__mark {
+    width: 4.5rem;
+    height: 4.5rem;
+    margin-bottom: 1.25rem;
+    opacity: 0.95;
+}
+
+.dash-cta__title {
+    margin-bottom: 1rem;
+    font-family: 'Open Sans', var(--ifm-heading-font-family);
+    font-size: clamp(2.2rem, 5vw, 3.2rem);
+    font-weight: 800;
+    letter-spacing: -0.01em;
+}
+
+.dash-cta__text {
+    max-width: 38rem;
+    margin-bottom: 2rem;
+    font-size: 1.2rem;
+    line-height: 1.6;
+    opacity: 0.92;
+}
+
+.dash-cta__buttons {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.9rem;
+}
+
+.dash-cta__primary {
+    border: 2px solid #fff;
+    background: #fff;
+    color: var(--brand-deep);
+}
+
+.dash-cta__primary:hover {
+    background: rgba(255, 255, 255, 0.88);
+    color: var(--brand-deep);
+}
+
+/* ---------- Benchmark library (src/pages/benchmarks/index.js) ---------- */
+.library-filters {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    margin: 1.25rem 0 1.5rem;
+}
+
+.library-filters input[type='search'] {
+    font: inherit;
+    width: 340px;
+    max-width: 100%;
+    padding: 0.45rem 0.65rem;
+    border: 1px solid var(--ifm-color-emphasis-300);
+    border-radius: 0.4rem;
+    background: var(--ifm-background-color);
+    color: var(--ifm-font-color-base);
+}
+
+.library-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+}
+
+.library-chips button {
+    font: inherit;
+    font-size: 0.85rem;
+    padding: 0.25rem 0.75rem;
+    border-radius: 999px;
+    border: 1px solid var(--ifm-color-emphasis-300);
+    background: var(--ifm-background-color);
+    color: var(--ifm-font-color-base);
+    cursor: pointer;
+}
+
+/* the suite count: a small badge, so it doesn't read as part of the category name */
+.library-chips button span {
+    margin-left: 0.35rem;
+    font-size: 0.7rem;
+    font-weight: 600;
+    line-height: 1;
+    padding: 0.15rem 0.45rem;
+    border-radius: 999px;
+    background: var(--ifm-color-emphasis-200);
+    color: var(--ifm-color-emphasis-700);
+    font-variant-numeric: tabular-nums;
+    vertical-align: 0.1em;
+}
+
+.library-chips button.active {
+    background: var(--ifm-color-primary);
+    border-color: var(--ifm-color-primary);
+    color: #fff;
+}
+
+.library-chips button.active span {
+    background: rgba(0, 0, 0, 0.18);
+    color: inherit;
+}
+
+[data-theme='dark'] .library-chips button.active {
+    color: #1a1720;
+}
+
+/* ---------- Suite page (src/pages/benchmarks/suite.js) ---------- */
+.suite-header h1 {
+    font-size: 2.2rem;
+}
+
+.suite-breadcrumb {
+    margin-bottom: 0.4rem;
+}
+
+.suite-description {
+    font-size: 1.1rem;
+    max-width: 52rem;
+    margin-bottom: 0.4rem;
+}
+
+.suite-finding {
+    margin: 1.25rem 0 0.5rem;
+    padding: 1rem 1.25rem;
+    border-left: 4px solid #1a9e5c;
+    border-radius: 0 var(--ifm-global-radius) var(--ifm-global-radius) 0;
+    background: rgba(26, 158, 92, 0.08);
+    font-size: 1.1rem;
+}
+
+.suite-finding__where {
+    margin-top: 0.3rem;
+    font-size: 0.8rem;
+    color: var(--ifm-color-emphasis-600);
+}
+
+.suite-toolbar {
+    padding: 0.6rem 0.8rem;
+    border: 1px solid var(--ifm-color-emphasis-200);
+    border-radius: var(--ifm-global-radius);
+    background: var(--ifm-background-surface-color);
+}
+
+.suite-article {
+    max-width: 52rem;
+}
+
+.suite-article > :last-child {
+    margin-bottom: 0;
+}

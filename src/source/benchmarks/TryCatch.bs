@@ -1,4 +1,12 @@
-@suite()
+' A `try` block isn't free just because nothing goes wrong. This suite times the same code three ways:
+'
+' - **no try**: no error handling at all
+' - **try not thrown**: the code is wrapped in `try`, and nothing throws
+' - **try thrown**: the code throws, so the `catch` runs
+'
+' The gap between the first two is what error handling costs on a hot path when everything works. The gap to the last one
+' is why exceptions shouldn't be used for normal control flow.
+@suite({ question: "Use try/catch", category: "Error handling", title: "The cost of try/catch", description: "No try block vs. a try block that never throws vs. one that does." })
 namespace TryCatch
     sub setup()
         m.is = {

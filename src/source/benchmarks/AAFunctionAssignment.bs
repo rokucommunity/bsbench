@@ -1,4 +1,4 @@
-@suite()
+@suite({ category: "Associative arrays", title: "Assigning functions to an AA", description: "Is it cheaper to store a named function or an anonymous function as an AA member?" })
 namespace AAFunctionAssignment
     sub setup()
         keys = ["a", "b", "c", "d", "e", "f", "g", "h", "i", "j"]
