@@ -54,7 +54,8 @@ jobs:
         id: token
         uses: actions/create-github-app-token@v3
         with:
-          app-id: ${{ secrets.BOT_APP_ID }}
+          # the numeric app ID works here: it's the JWT issuer, which accepts the app ID or the client ID
+          client-id: ${{ secrets.BOT_APP_ID }}
           private-key: ${{ secrets.BOT_PRIVATE_KEY }}
           owner: rokucommunity
           # listing runners is an org permission, so no repo access is needed. Scope the token to one repo (one the bot
@@ -157,7 +158,8 @@ jobs:
         id: results-token
         uses: actions/create-github-app-token@v3
         with:
-          app-id: ${{ secrets.BOT_APP_ID }}
+          # the numeric app ID works here: it's the JWT issuer, which accepts the app ID or the client ID
+          client-id: ${{ secrets.BOT_APP_ID }}
           private-key: ${{ secrets.BOT_PRIVATE_KEY }}
           owner: rokucommunity
           repositories: bsbench-results
