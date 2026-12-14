@@ -17,16 +17,14 @@ describe('Plugin', () => {
             rootDir: s`${tempDir}/rootDir`,
             stagingDir: s`${tempDir}/stagingDir`,
             cwd: tempDir,
-            bsbenchOptions: { runId: 'run-123', catalogPath: catalogPath }
+            bsbenchOptions: { catalogPath: catalogPath }
         } as any);
         program.plugins.add(pluginFactory());
         program.setFile('source/bsbench.bs', `
             namespace bsbench
                 const allSuites = []
                 const usesMicroseconds = false
-                const runId = ""
                 function getAll()
-                    print runId
                     return allSuites
                 end function
             end namespace
@@ -106,10 +104,9 @@ describe('Plugin', () => {
         expect(suite.tests[0].codeHash).to.match(/^[0-9a-f]{12}$/);
         expect(catalog.hash).to.match(/^[0-9a-f]{16}$/);
 
-        //keys and runId are available on-device
+        //keys are available on-device
         expect(brs).to.include('key: "alpha-suite"');
         expect(brs).to.include('key: "add-one"');
-        expect(brs).to.include('print "run-123"');
     });
 
     it('generates variant keys', async () => {

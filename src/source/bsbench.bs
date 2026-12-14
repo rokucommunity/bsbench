@@ -8,13 +8,45 @@ namespace bsbench
     'This value is set during the build process based on the --microseconds CLI flag
     const usesMicroseconds = false
 
-    'Unique id for this run, set during the build process. Printed with every result line so the
-    'Node.js runner can ignore output from a previous (stale) run.
-    const runId = ""
+    'Settings for this launch, which the Node.js runner writes into the package before each sideload (see Runner.ts),
+    'so one build serves every attempt of a run:
+    '  runId: printed with every result line so the runner can ignore output from a previous (stale) launch
+    '  suites: keys of the suites to run (all of them when missing). Retries and relaunches use it to run what's left
+    function getRunConfig() as object
+        if m.bsbenchRunConfig = invalid
+            config = invalid
+            json = ReadAsciiFile("pkg:/bsbench-run.json")
+            if json <> ""
+                config = ParseJson(json)
+            end if
+            if type(config) <> "roAssociativeArray"
+                config = {}
+            end if
+            if not promises.internal.isNonEmptyString(config.runId)
+                config.runId = ""
+            end if
+            m.bsbenchRunConfig = config
+        end if
+        return m.bsbenchRunConfig
+    end function
 
     function getAllSuites()
         if m.allSuites = invalid
-            m.allSuites = allSuites
+            suiteKeys = bsbench.getRunConfig().suites
+            if type(suiteKeys) = "roArray"
+                wanted = {}
+                for each key in suiteKeys
+                    wanted[key] = true
+                end for
+                m.allSuites = []
+                for each suite in allSuites
+                    if wanted.doesExist(suite.key)
+                        m.allSuites.push(suite)
+                    end if
+                end for
+            else
+                m.allSuites = allSuites
+            end if
         end if
         return m.allSuites
     end function
@@ -712,7 +744,7 @@ namespace bsbench
     sub reportEvent(eventName as string, data as object)
         #if PRINT_STATUS
             'bracket syntax preserves key casing (dot assignment would lowercase it to "runid")
-            data["runId"] = runId
+            data["runId"] = bsbench.getRunConfig().runId
             print "bsbench:" + eventName + " " + FormatJson(data)
         #end if
     end sub

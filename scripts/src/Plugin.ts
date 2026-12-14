@@ -11,8 +11,6 @@ export interface BsBenchOptions {
     only?: string[];
     threads?: string[];
     microseconds?: boolean;
-    /** Unique id for this run. Printed with every result so the runner can ignore output from stale runs */
-    runId?: string;
     /** Where to write the benchmark catalog (names, keys, source code). Defaults to `<cwd>/out/bsbench-catalog.json` */
     catalogPath?: string;
 }
@@ -452,8 +450,6 @@ class BsBenchPlugin implements CompilerPlugin {
 
         // inject the usesMicroseconds const value
         this.setConstValue(event, bsbenchFile, 'usesMicroseconds', microseconds ? 'true' : 'false');
-        // inject the runId const value
-        this.setConstValue(event, bsbenchFile, 'runId', JSON.stringify(options.runId ?? ''));
         let atOnlySuites = allSuites.filter(x => x.namespaceStatement.annotations?.find(x => x.name.toLowerCase() === 'only'));
         let suitesToRun = atOnlySuites.length > 0 ? atOnlySuites
             : filterPatterns.length > 0 ? allSuites.filter(x => filterPatterns.some(p => new RegExp(p, 'i').test(x.name)))

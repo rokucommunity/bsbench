@@ -84,9 +84,31 @@ jobs:
             exit 1
           fi
 
+  # build the app once, here, instead of on every device runner. A build peaks at ~1.5GB, and several device runners
+  # share one small machine (a 4GB Raspberry Pi)
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - run: npm ci
+      - name: Build the app
+        run: npm run benchmark -- --build-only ${{ inputs.only && format('--only "{0}"', inputs.only) || '' }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: app
+          path: |
+            dist/
+            out/bsbench-catalog.json
+            out/bsbench-build.json
+          if-no-files-found: error
+          retention-days: 1
+
   benchmark:
     name: benchmark (${{ matrix.device }})
-    needs: devices
+    needs: [devices, build]
     strategy:
       fail-fast: false
       matrix:
@@ -99,8 +121,7 @@ jobs:
         with:
           node-version: ${{ env.NODE_VERSION }}
       - name: npm ci
-        # one install at a time when several device runners share a machine (8 at once overloaded a 4GB Raspberry Pi).
-        # The app builds are serialized the same way, inside the runner
+        # one install at a time when several device runners share a machine (8 at once overloaded a 4GB Raspberry Pi)
         shell: bash
         run: |
           if command -v flock > /dev/null; then
@@ -108,6 +129,9 @@ jobs:
           else
             npm ci
           fi
+      - uses: actions/download-artifact@v8
+        with:
+          name: app
       - name: Run benchmarks
         # Two layers of retries:
         #  - if the device hangs partway through, the runner itself relaunches the app and continues with the suites
@@ -124,7 +148,7 @@ jobs:
               --device-key "${{ matrix.device }}" \
               --trigger "${{ github.event_name == 'schedule' && 'nightly' || 'manual' }}" \
               --out-dir results \
-              ${{ inputs.only && format('--only "{0}"', inputs.only) || '' }}
+              --prebuilt
             code=$?
             set -e
             if [ "$code" -eq 2 ]; then
