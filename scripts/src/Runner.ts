@@ -6,7 +6,9 @@ import { TelnetMonitor } from './TelnetMonitor';
 import { logger } from './logging';
 import { writeOut } from './output';
 import { rokuDeploy } from 'roku-deploy';
-import { ProgramBuilder, standardizePath as s } from 'brighterscript';
+import { standardizePath as s } from 'brighterscript';
+import { buildAppInChildProcess } from './buildApp';
+import { withMachineLock } from './machineLock';
 import type { BsBenchOptions } from './Plugin';
 import { Catalog, computeMeasurementHash, CURRENT_RUN_SCHEMA_VERSION, getRunFilePath, hash, readCatalog, RunError, RunFile, RunResult, Sample, samplesToUsPerOp, toKey } from './results/schema';
 
@@ -437,15 +439,13 @@ export class Runner {
             runId: this.attemptRunId,
             catalogPath: catalogPath
         };
-        const builder = new ProgramBuilder();
-        await builder.run({
-            project: s`${this.cwd}/bsconfig.json`,
-            bsbenchOptions: bsbenchOptions
-        } as any);
-        const errors = builder.program.diagnostics.getDiagnostics().filter(x => x.severity === 1);
-        if (errors.length > 0) {
-            throw new Error(`Build failed with ${errors.length} error(s)`);
-        }
+        //one build at a time per machine (several device runners can share one), each in a process that exits so its
+        //memory is released instead of being held for the rest of the run
+        await withMachineLock('bsbench-build', async () => {
+            await buildAppInChildProcess(s`${this.cwd}/bsconfig.json`, bsbenchOptions);
+        }, {
+            onWait: (pid) => logger.log(`Waiting for another bsbench build on this machine to finish${pid ? ` (pid ${pid})` : ''}`)
+        });
         this.catalog = readCatalog(JSON.parse(fs.readFileSync(catalogPath).toString()));
         logger.log('App finished building');
     }
