@@ -195,6 +195,23 @@ describe('DataStore', () => {
             expect(summary.skipped.filter(x => x.includes('same model'))).to.have.length(2);
         });
 
+        it('files a re-run days later with its batch, by run date', () => {
+            const catalog = makeCatalog([{ key: 's', tests: [{ key: 't' }] }]);
+            write(dataDir, `catalog/${catalog.hash}.json`, catalog);
+            const partial = makeRun(catalog, '2026-03-01T07:00:00.000Z', [['s', 't']], { date: '2026-03-01', status: 'partial' });
+            writeRun(incomingDir, partial);
+            ingest({ dataDir, from: [incomingDir], log: () => { } });
+
+            //the same model re-run three days later, still for the 1st
+            fs.rmSync(incomingDir, { recursive: true, force: true });
+            const rerun = makeRun(catalog, '2026-03-04T14:00:00.000Z', [['s', 't']], { date: '2026-03-01', device: { key: 'bronley-a5', modelNumber: '4850X' } });
+            writeRun(incomingDir, rerun);
+            const summary = ingest({ dataDir, from: [incomingDir], log: () => { } });
+            expect(summary.replaced).to.have.length(1);
+            expect(summary.added).to.eql([getRunFilePath(rerun)]);
+            expect(getRunFilePath(rerun)).to.match(/^runs\/2026\/03\/01\//);
+        });
+
         it('skips a truncated incoming file instead of losing the rest of the night', () => {
             const catalog = makeCatalog([{ key: 's', tests: [{ key: 't' }] }]);
             write(dataDir, `catalog/${catalog.hash}.json`, catalog);

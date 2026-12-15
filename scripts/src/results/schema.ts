@@ -47,6 +47,13 @@ export interface RunFile {
      * partial: we stopped early (timeout, crash, ctrl+c). Results that did arrive are still valid.
      */
     status: 'complete' | 'partial';
+    /**
+     * The day this run counts for (`YYYY-MM-DD`, US Eastern): the day its nightly batch was meant to run, even if it
+     * started hours late or is a re-run of a device that failed. Runs are filed, compared and charted by it. Use
+     * `getRunDate()`, which falls back to `startedAt` for runs recorded without it
+     */
+    date?: string;
+    /** when this device actually started */
     startedAt: string;
     finishedAt: string;
     /** What started this run, e.g. `nightly`, `manual`, `pr` */
@@ -322,11 +329,29 @@ export function samplesToUsPerOp(samples: Sample[]) {
     return values.reduce((a, b) => a + b, 0) / values.length;
 }
 
+/** Runs are dated in the maintainer's time zone, so a run counts for the work day it belongs to */
+export const RUN_DATE_TIME_ZONE = 'America/New_York';
+
 /**
- * Build a run file path: `runs/2026/12/03/4850x_1a2b3c4d.json`. One folder per day, so a night's runs from every
+ * The run date (`YYYY-MM-DD`, see `RunFile.date`) of a moment in time
+ */
+export function toRunDate(at: Date | string | number) {
+    //en-CA formats as YYYY-MM-DD
+    return new Intl.DateTimeFormat('en-CA', { timeZone: RUN_DATE_TIME_ZONE, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(at));
+}
+
+/**
+ * The day a run counts for (see `RunFile.date`)
+ */
+export function getRunDate(run: Pick<RunFile, 'date' | 'startedAt'>) {
+    return run.date ?? toRunDate(run.startedAt);
+}
+
+/**
+ * Build a run file path: `runs/2026/12/03/4850x_1a2b3c4d.json`. One folder per run date, so a night's runs from every
  * device sit together
  */
-export function getRunFilePath(run: Pick<RunFile, 'startedAt' | 'device' | 'runId'>) {
-    const [year, month, day] = run.startedAt.substring(0, 10).split('-');
+export function getRunFilePath(run: Pick<RunFile, 'date' | 'startedAt' | 'device' | 'runId'>) {
+    const [year, month, day] = getRunDate(run).split('-');
     return `runs/${year}/${month}/${day}/${toKey(run.device.key)}_${run.runId.substring(0, 8)}.json`;
 }

@@ -10,7 +10,7 @@ import { standardizePath as s } from 'brighterscript';
 import { buildAppInChildProcess } from './buildApp';
 import { withMachineLock } from './machineLock';
 import type { BsBenchOptions } from './Plugin';
-import { Catalog, computeMeasurementHash, CURRENT_RUN_SCHEMA_VERSION, getRunFilePath, hash, readCatalog, RunError, RunFile, RunResult, Sample, samplesToUsPerOp, toKey } from './results/schema';
+import { Catalog, computeMeasurementHash, CURRENT_RUN_SCHEMA_VERSION, getRunFilePath, hash, readCatalog, RunError, RunFile, RunResult, Sample, samplesToUsPerOp, toKey, toRunDate } from './results/schema';
 
 export interface RunnerOptions {
     host: string;
@@ -55,7 +55,16 @@ export interface RunnerOptions {
      * `microseconds` are compiled in, so they come from that build, not from these options
      */
     prebuilt?: boolean;
+    /**
+     * The day this run counts for (`YYYY-MM-DD`, see `RunFile.date`). In CI, the day the nightly was meant to run, so
+     * a late start or a re-run of a failed device lands with the rest of its batch. Ignored (the actual day is used)
+     * when it's in the future or more than `MAX_RUN_DATE_LAG_DAYS` ago. Defaults to the actual day
+     */
+    date?: string;
 }
+
+/** a re-run can count for its batch's day up to this many days later. After that it counts for the day it ran */
+export const MAX_RUN_DATE_LAG_DAYS = 7;
 
 type AttemptOutcome = 'done' | 'idle' | 'timeout' | 'interrupted' | 'relaunch';
 
@@ -515,6 +524,23 @@ export class Runner {
         }
     }
 
+    /**
+     * The day this run counts for: `options.date` when it's plausible, otherwise the day it actually started
+     */
+    public getRunDate() {
+        const actual = toRunDate(this.startedAt);
+        const requested = this.options.date;
+        if (!requested) {
+            return actual;
+        }
+        const lagDays = (Date.parse(actual) - Date.parse(requested)) / 86_400_000;
+        if (!(lagDays >= 0 && lagDays <= MAX_RUN_DATE_LAG_DAYS)) {
+            logger.warn(`Recording this run for ${actual}, the day it ran, instead of ${requested}: that's ${lagDays < 0 ? 'in the future' : `more than ${MAX_RUN_DATE_LAG_DAYS} days ago`}`);
+            return actual;
+        }
+        return requested;
+    }
+
     private buildRunFile(): RunFile {
         const d = this.deviceInfo;
         const suitesInRun = new Set(this.results.map(x => x.suite));
@@ -523,6 +549,7 @@ export class Runner {
             schemaVersion: CURRENT_RUN_SCHEMA_VERSION,
             runId: this.runId,
             status: this.getStatus(),
+            date: this.getRunDate(),
             startedAt: this.startedAt.toISOString(),
             finishedAt: new Date().toISOString(),
             trigger: this.options.trigger ?? 'manual',

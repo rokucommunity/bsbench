@@ -14,13 +14,25 @@ name: nightly-benchmarks
 #    "Self-hosted runners: Read" (to find the devices), and its installation must include bsbench-results, which each
 #    run gets a short-lived token to write to.
 #  - Settings > Pages > Source: "GitHub Actions"
+#
+# When it runs: early in the morning US Eastern, so a night's results count for the work day after it, which leaves the
+# whole day to re-run a device that failed. GitHub often starts scheduled workflows hours late, so the nightly is
+# normally started on time from outside (`gh workflow run nightly.yml -f nightly=true`, from the Raspberry Pi's crontab),
+# and the schedule below is the fallback: it does nothing on a day a nightly has already started. Either way, every run
+# is dated for the day it was meant for (see "run date" in docs/results-format.md), even when it starts late or a
+# failed device is re-run days later.
+run-name: ${{ (github.event_name == 'schedule' || inputs.nightly) && 'nightly benchmarks' || 'manual benchmarks' }}
 
 on:
   schedule:
-    # 07:00 UTC = 2-3am US Eastern, when the shared device runners are idle
-    - cron: '0 7 * * *'
+    # 06:17 UTC = 1:17am EST / 2:17am EDT. Off the hour, which GitHub delays less
+    - cron: '17 6 * * *'
   workflow_dispatch:
     inputs:
+      nightly:
+        description: 'This is the nightly run (started on a schedule from outside GitHub). The schedule then skips today'
+        type: boolean
+        default: false
       devices:
         description: 'JSON array of runner labels (defaults to every online, enabled device runner)'
         required: false
@@ -48,9 +60,46 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       list: ${{ steps.list.outputs.devices }}
+      # "Re-run failed jobs" doesn't re-run this job, it reuses these, so a re-run keeps its batch's date
+      date: ${{ steps.date.outputs.date }}
+      skip: ${{ steps.date.outputs.skip }}
     steps:
+      - name: The day this run is for
+        id: date
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SCHEDULE: ${{ github.event.schedule }}
+        run: |
+          now=$(date -u +%s)
+          if [ -n "$SCHEDULE" ]; then
+            # started by the schedule, maybe hours late: the day of the schedule slot it was for (the latest one so far)
+            read -r minute hour _ <<< "$SCHEDULE"
+            slot=$(date -u -d "$(date -u +%F) $hour:$minute" +%s)
+            if [ "$slot" -gt "$now" ]; then
+              slot=$((slot - 86400))
+            fi
+          else
+            slot=$now
+          fi
+          day=$(TZ=America/New_York date -d "@$slot" +%F)
+          echo "date=$day" >> "$GITHUB_OUTPUT"
+          echo "This run counts for $day"
+
+          # the schedule is the fallback: skip the day if a nightly was already started for it (by the Pi's crontab)
+          skip=false
+          if [ -n "$SCHEDULE" ]; then
+            since=$(date -u -d "TZ=\"America/New_York\" $day 00:00" +%Y-%m-%dT%H:%M:%SZ)
+            started=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow nightly.yml --event workflow_dispatch --created ">=$since" --limit 50 \
+              --json displayTitle,conclusion,url --jq '[.[] | select(.displayTitle == "nightly benchmarks" and .conclusion != "cancelled")] | .[0].url // ""')
+            if [ -n "$started" ]; then
+              skip=true
+              echo "::notice::A nightly for $day already started ($started), so this scheduled run does nothing"
+            fi
+          fi
+          echo "skip=$skip" >> "$GITHUB_OUTPUT"
       - name: Get a token that can list the org's runners
-        if: ${{ !inputs.devices }}
+        if: ${{ steps.date.outputs.skip != 'true' && !inputs.devices }}
         id: token
         uses: actions/create-github-app-token@v3
         with:
@@ -63,6 +112,7 @@ jobs:
           repositories: bsbench-results
           permission-organization-self-hosted-runners: read
       - name: Find the device runners
+        if: ${{ steps.date.outputs.skip != 'true' }}
         id: list
         # (explicit, for pipefail: a failed API call must fail the step, not look like "no devices")
         shell: bash
@@ -87,6 +137,8 @@ jobs:
   # build the app once, here, instead of on every device runner. A build peaks at ~1.5GB, and several device runners
   # share one small machine (a 4GB Raspberry Pi)
   build:
+    needs: devices
+    if: ${{ needs.devices.outputs.skip != 'true' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -110,6 +162,7 @@ jobs:
   benchmark:
     name: benchmark (${{ matrix.device }})
     needs: [devices, build]
+    if: ${{ needs.devices.outputs.skip != 'true' }}
     strategy:
       fail-fast: false
       matrix:
@@ -147,7 +200,8 @@ jobs:
             npm run benchmark -- \
               --host "$ROKU_HOST" --password "$ROKU_PASSWORD" \
               --device-key "${{ matrix.device }}" \
-              --trigger "${{ github.event_name == 'schedule' && 'nightly' || 'manual' }}" \
+              --trigger "${{ (github.event_name == 'schedule' || inputs.nightly) && 'nightly' || 'manual' }}" \
+              --date "${{ needs.devices.outputs.date }}" \
               --out-dir results \
               --prebuilt
             code=$?
@@ -174,9 +228,9 @@ jobs:
           retention-days: 30
 
   publish:
-    needs: benchmark
+    needs: [devices, benchmark]
     # publish whatever devices succeeded, even if one failed
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && needs.devices.outputs.skip != 'true' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -220,7 +274,7 @@ jobs:
         # a full rebuild of every year's rolled-up data on the 1st of each month (or on request), so renames added
         # later also apply to old years and any cache mistake heals itself
         run: |
-          if [ "${{ inputs.rebuild }}" = "true" ] || { [ "${{ github.event_name }}" = "schedule" ] && [ "$(date -u +%d)" = "01" ]; }; then
+          if [ "${{ inputs.rebuild }}" = "true" ] || { [ "${{ github.event_name == 'schedule' || inputs.nightly }}" = "true" ] && [[ "${{ needs.devices.outputs.date }}" == *-01 ]]; }; then
             echo "all=true" >> "$GITHUB_OUTPUT"
           else
             echo "all=false" >> "$GITHUB_OUTPUT"

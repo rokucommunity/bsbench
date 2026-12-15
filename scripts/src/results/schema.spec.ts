@@ -1,5 +1,5 @@
 import { expect } from 'chai';
-import { compareFirmware, CURRENT_RUN_SCHEMA_VERSION, getRunFilePath, parseFirmware, readRun, samplesToUsPerOp, toKey } from './schema';
+import { compareFirmware, CURRENT_RUN_SCHEMA_VERSION, getRunDate, getRunFilePath, parseFirmware, readRun, samplesToUsPerOp, toKey, toRunDate } from './schema';
 
 describe('schema', () => {
     describe('toKey', () => {
@@ -47,6 +47,16 @@ describe('schema', () => {
 
     it('builds run file paths by date and device', () => {
         expect(getRunFilePath({ startedAt: '2026-12-03T07:00:00.000Z', device: { key: '4850X', modelNumber: '4850X' }, runId: 'abcdef12-3456' })).to.equal('runs/2026/12/03/4850x_abcdef12.json');
+        //filed under its run date, not the day it started (a re-run days later sits with its batch)
+        expect(getRunFilePath({ date: '2026-12-01', startedAt: '2026-12-03T07:00:00.000Z', device: { key: '4850X', modelNumber: '4850X' }, runId: 'abcdef12-3456' })).to.equal('runs/2026/12/01/4850x_abcdef12.json');
+    });
+
+    it('dates runs in US Eastern, falling back to startedAt', () => {
+        //10:12pm Eastern on the 14th, though it's already the 15th in UTC
+        expect(toRunDate('2026-12-15T03:12:50Z')).to.equal('2026-12-14');
+        expect(toRunDate('2026-07-15T04:30:00Z')).to.equal('2026-07-15');
+        expect(getRunDate({ startedAt: '2026-12-15T03:12:50Z' })).to.equal('2026-12-14');
+        expect(getRunDate({ date: '2026-12-10', startedAt: '2026-12-15T03:12:50Z' })).to.equal('2026-12-10');
     });
 
     describe('reading', () => {

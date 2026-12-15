@@ -25,11 +25,11 @@ function makeCatalog(): Catalog {
 }
 
 let counter = 0;
-function writeRun(catalog: Catalog, startedAt: string, unit: string, model: string, version: string, usPerOp: number, testKey = 'add') {
+function writeRun(catalog: Catalog, startedAt: string, unit: string, model: string, version: string, usPerOp: number, testKey = 'add', date?: string) {
     counter++;
     const run: RunFile = {
         kind: 'bsbench-run', schemaVersion: 1, runId: `${String(counter).padStart(8, '0')}-x`, status: 'complete',
-        startedAt, finishedAt: startedAt, trigger: 'nightly',
+        date, startedAt, finishedAt: startedAt, trigger: 'nightly',
         harness: { commit: 'abc', measurementHash: 'aaaaaaaaaaaa' },
         device: { key: unit, modelNumber: model, modelName: 'Ultra' },
         firmware: { version, build: '100' },
@@ -57,6 +57,18 @@ describe('rollup', () => {
     });
     afterEach(() => {
         fs.rmSync(tempDir, { recursive: true, force: true });
+    });
+
+    it('charts a run on its run date, so a late or re-run device sits with its batch', () => {
+        writeRun(catalog, '2026-03-01T06:20:00.000Z', 'bronley-a4', '4850X', '16.0.0', 1, 'add', '2026-03-01');
+        //a 3960X re-run three days later, for the same night
+        writeRun(catalog, '2026-03-04T14:00:00.000Z', 'bronley-a2', '3960X', '16.0.0', 2, 'add', '2026-03-01');
+        const year = buildYear(new DataStore(dataDir).load(), 2026);
+        const noon = Date.parse('2026-03-01T12:00:00Z') / 1000;
+        const points = year.suites.get('math').series.map(s => s.points[0][0]);
+        expect(points).to.eql([noon, noon]);
+        expect(year.runs.map(r => r.date)).to.eql(['2026-03-01', '2026-03-01']);
+        expect(year.runs[1].startedAt).to.equal('2026-03-04T14:00:00.000Z');
     });
 
     it('lists the categories the suites name, nothing else', () => {
