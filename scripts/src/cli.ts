@@ -25,9 +25,13 @@ let argv = yargs
     .option('save', { type: 'boolean', description: 'Write a results file. Use --no-save to skip', default: true })
     .option('build-only', { type: 'boolean', description: 'Build the app (into dist/, with --only, --threads and --microseconds compiled in) and exit. No device needed' })
     .option('prebuilt', { type: 'boolean', description: 'Run the app already built in dist/ (by --build-only) instead of building it' })
+    .option('date', { type: 'string', description: 'The day (YYYY-MM-DD) this run counts for. In CI, the day the nightly was meant to run. Defaults to today' })
     .check((args) => {
         args.host ??= process.env.ROKU_HOST;
         args.password ??= process.env.ROKU_PASSWORD;
+        if (args.date !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(args.date)) {
+            throw new Error(`--date must be YYYY-MM-DD (got "${args.date}")`);
+        }
         if (args['build-only'] && args.prebuilt) {
             throw new Error('--build-only and --prebuilt can\'t be used together');
         }
@@ -80,7 +84,8 @@ async function main() {
         retries: argv.retries,
         relaunchMinutes: argv['relaunch-minutes'],
         appCheckInterval: argv['app-check-interval'],
-        prebuilt: argv.prebuilt
+        prebuilt: argv.prebuilt,
+        date: argv.date
     });
     try {
         if (argv['build-only']) {

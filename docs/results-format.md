@@ -4,7 +4,7 @@ Nightly results are stored in a separate repository, [rokucommunity/bsbench-resu
 "Changing the format").
 
 ```
-runs/<yyyy>/<mm>/<dd>/<deviceKey>_<runId8>.json   one file per device per run (append-only)
+runs/<yyyy>/<mm>/<dd>/<deviceKey>_<runId8>.json   one file per device per run, in its run date's folder (append-only)
 catalog/<hash>.json                              benchmark names + source code, content-addressed
 aliases.json                                     optional hand-written renames
 ```
@@ -45,6 +45,14 @@ measure the same thing, so one is kept: a complete run over a partial one, then 
 OS build is a different key, so when Roku updates some units before others, a run on each build is kept. Runs started
 differently (nightly vs. manual), with different benchmark code, or with a suite filter are never merged with each
 other.
+
+### Run date
+
+"Day" above is a run's `date` (`YYYY-MM-DD`, US Eastern): the day its nightly was *meant* to run, set once when the
+workflow starts and passed to every device. GitHub often starts scheduled workflows hours late, and a device that
+failed can be re-run days later ("Re-run failed jobs"), but its results still count for, are filed under, and are
+charted on the day of the rest of their batch. `startedAt` stays the real time. A re-run more than 7 days after its
+batch counts for the day it actually ran instead. Runs recorded without a `date` use `startedAt`, in US Eastern.
 
 Serial numbers, device ids, MAC addresses and network names are never stored. `device.fingerprint` is a one-way hash
 of the UDN, so two physical units of the same model can be told apart.

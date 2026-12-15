@@ -20,7 +20,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as yargs from 'yargs';
 import { DataStore } from '../data/DataStore';
-import { compareFirmware, hashFiles, parseFirmware, toKey } from '../results/schema';
+import { compareFirmware, getRunDate, hashFiles, parseFirmware, toKey } from '../results/schema';
 
 /**
  * The code that decides what a year cache contains. Paths are relative to the repo root
@@ -69,6 +69,8 @@ export interface RunSummary {
     id: string;
     /** path of the raw file within the results repo */
     file: string;
+    /** the day the run counts for (see `RunFile.date`) */
+    date: string;
     startedAt: string;
     status: string;
     trigger: string;
@@ -144,7 +146,7 @@ function indexOf(table: string[], value: string) {
  * Years that have raw runs in the store
  */
 export function getRawYears(store: DataStore) {
-    return [...new Set(store.runs.map(x => yearOf(x.run.startedAt)))].sort();
+    return [...new Set(store.runs.map(x => yearOf(getRunDate(x.run))))].sort();
 }
 
 /**
@@ -180,7 +182,8 @@ export function buildYear(store: DataStore, year: number): YearRollup {
     const seriesIndex = new Map<string, TrendSeries>();
 
     for (const loaded of store.runs) {
-        if (yearOf(loaded.run.startedAt) !== year) {
+        const date = getRunDate(loaded.run);
+        if (yearOf(date) !== year) {
             continue;
         }
         //one run in memory at a time (the store may only hold headers)
@@ -188,10 +191,13 @@ export function buildYear(store: DataStore, year: number): YearRollup {
         const file = loaded.file;
         const firmwareFull = parseFirmware(run.firmware).full;
         const model = run.device.modelNumber;
-        const epoch = Math.round(Date.parse(run.startedAt) / 1000);
+        //charted on the day it counts for, so a late start or a re-run sits with the rest of its batch. Noon UTC is
+        //the same calendar day in every US time zone the site might be viewed in
+        const epoch = Math.round(Date.parse(`${date}T12:00:00Z`) / 1000);
         rollup.runs.push({
             id: run.runId,
             file: file,
+            date: date,
             startedAt: run.startedAt,
             status: run.status,
             trigger: run.trigger,
@@ -268,7 +274,7 @@ export function buildYear(store: DataStore, year: number): YearRollup {
             series.units.sort();
         }
     }
-    rollup.runs.sort((a, b) => a.startedAt.localeCompare(b.startedAt));
+    rollup.runs.sort((a, b) => a.date.localeCompare(b.date) || a.startedAt.localeCompare(b.startedAt));
     return rollup;
 }
 

@@ -207,6 +207,21 @@ describe('Runner', () => {
         }
     });
 
+    it('counts for its batch\'s date, unless that\'s in the future or over a week ago', () => {
+        const runner = createRunner();
+        runner.startedAt = new Date('2026-12-18T15:00:00Z');
+        expect(runner.getRunDate()).to.equal('2026-12-18');
+        //a re-run three days after its batch
+        runner.options.date = '2026-12-15';
+        expect(runner.getRunDate()).to.equal('2026-12-15');
+        runner.options.date = '2026-12-11';
+        expect(runner.getRunDate()).to.equal('2026-12-11');
+        runner.options.date = '2026-12-10';
+        expect(runner.getRunDate()).to.equal('2026-12-18');
+        runner.options.date = '2026-12-19';
+        expect(runner.getRunDate()).to.equal('2026-12-18');
+    });
+
     it('is only complete when the last attempt finished and nothing was skipped', () => {
         const runner = createRunner();
         runner.lastOutcome = 'done';

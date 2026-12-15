@@ -8,16 +8,16 @@
  * - Never overwrites an existing file.
  * - Keeps one run per hardware model, Roku OS build and day (see `getDuplicateKey`). Every device in the pool runs each
  *   night, but several units of one model on the same Roku OS build measure the same thing, so only the best is stored:
- *   complete over partial, then the first to finish. Runs arriving later the same day (a re-run of the devices that
- *   failed) follow the same rule, so a complete one replaces a stored partial one, and the result is as if every device
- *   had run together.
+ *   complete over partial, then the first to finish. Runs arriving later for the same run date (a re-run of the devices
+ *   that failed, which keeps its batch's date) follow the same rule, so a complete one replaces a stored partial one,
+ *   and the result is as if every device had run together.
  * - Warns when benchmark keys disappear without an alias (likely an accidental rename that would orphan history).
  */
 import * as fs from 'fs';
 import * as path from 'path';
 import * as yargs from 'yargs';
 import { DataStore } from './DataStore';
-import { getRunFilePath, readCatalog, readRun, RunFile } from '../results/schema';
+import { getRunDate, getRunFilePath, readCatalog, readRun, RunFile } from '../results/schema';
 
 export interface IngestOptions {
     dataDir: string;
@@ -113,7 +113,7 @@ export function ingest(options: IngestOptions) {
 }
 
 /**
- * Runs with the same key measured the same thing: the same hardware model on the same Roku OS build, the same day (UTC),
+ * Runs with the same key measured the same thing: the same hardware model on the same Roku OS build, the same run date,
  * started the same way, with the same benchmark code and the same filters. Only the first one is stored. A different
  * Roku OS build is a different key, so when units of a model are split across builds, each build is kept
  */
@@ -122,7 +122,7 @@ export function getDuplicateKey(run: RunFile) {
         run.device.modelNumber,
         run.firmware.version,
         run.firmware.build,
-        run.startedAt.substring(0, 10),
+        getRunDate(run),
         run.trigger,
         run.catalogHash,
         JSON.stringify(run.harness.options ?? {})
