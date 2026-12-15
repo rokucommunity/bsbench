@@ -6,7 +6,9 @@ import { TelnetMonitor } from './TelnetMonitor';
 import { logger } from './logging';
 import { writeOut } from './output';
 import { rokuDeploy } from 'roku-deploy';
-import { ProgramBuilder, standardizePath as s } from 'brighterscript';
+import { standardizePath as s } from 'brighterscript';
+import { buildAppInChildProcess } from './buildApp';
+import { withMachineLock } from './machineLock';
 import type { BsBenchOptions } from './Plugin';
 import { Catalog, computeMeasurementHash, CURRENT_RUN_SCHEMA_VERSION, getRunFilePath, hash, readCatalog, RunError, RunFile, RunResult, Sample, samplesToUsPerOp, toKey } from './results/schema';
 
@@ -48,6 +50,11 @@ export interface RunnerOptions {
      * 0 turns it off. Default 60
      */
     appCheckInterval?: number;
+    /**
+     * Use the app already built in `dist/` (and its catalog in `out/`) instead of building it. `only`, `threads` and
+     * `microseconds` are compiled in, so they come from that build, not from these options
+     */
+    prebuilt?: boolean;
 }
 
 type AttemptOutcome = 'done' | 'idle' | 'timeout' | 'interrupted' | 'relaunch';
@@ -131,15 +138,27 @@ export class Runner {
         };
         process.once('SIGINT', onSigint);
 
+        //one build serves every attempt: each one only changes the small settings file in the package (see writeRunConfig)
+        if (this.options.prebuilt) {
+            this.loadCatalog();
+            //the build's filters, so a filtered run is still recorded as one
+            const { only, threads, microseconds } = JSON.parse(fs.readFileSync(this.buildInfoPath).toString()) as BsBenchOptions;
+            Object.assign(this.options, { only: only, threads: threads, microseconds: microseconds });
+            logger.log('Using the app already built in dist/');
+        } else {
+            await this.buildApp();
+        }
+
         await this.telnetMonitor.connect();
 
         const maxRetries = this.options.retries ?? 2;
         let retries = 0;
-        let only = this.options.only;
+        //undefined runs every suite in the build
+        let suiteKeys: string[] | undefined;
         while (true) {
             this.attempts++;
             this.attemptRunId = this.attempts === 1 ? this.runId : crypto.randomUUID();
-            await this.buildApp(only);
+            this.writeRunConfig(suiteKeys);
             this.lastOutcome = await this.runAttempt();
             if ((this.lastOutcome !== 'idle' && this.lastOutcome !== 'relaunch') || interrupted) {
                 break;
@@ -166,7 +185,7 @@ export class Runner {
                 }
             }
             //(if the device never reported its plan, retry the same selection)
-            only = this.plannedSuites ? [this.toExactPattern(remaining)] : only;
+            suiteKeys = this.plannedSuites ? remaining : suiteKeys;
             logger.log(this.lastOutcome === 'relaunch'
                 ? `Relaunching the app to continue with the ${remaining.length} suite(s) that haven't run`
                 : `Retrying (${retries} of ${maxRetries})${this.plannedSuites ? ` with the ${remaining.length} suite(s) that haven't finished` : ''}`);
@@ -219,14 +238,6 @@ export class Runner {
             !!this.plannedSuites &&
             Date.now() - this.attemptStartedAt >= relaunchMs &&
             this.getRemainingSuites().length > 0;
-    }
-
-    /**
-     * A regex (for the plugin's `only` filter) that matches exactly these suites
-     */
-    public toExactPattern(suiteKeys: string[]) {
-        const names = suiteKeys.map(key => this.catalog?.suites.find(x => x.key === key)?.name ?? key);
-        return `^(?:${names.map(n => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})$`;
     }
 
     /**
@@ -427,27 +438,49 @@ export class Runner {
         };
     }
 
-    private async buildApp(only: string[]) {
+    private get catalogPath() {
+        return s`${this.cwd}/out/bsbench-catalog.json`;
+    }
+
+    /** the options the app in dist/ was built with */
+    private get buildInfoPath() {
+        return s`${this.cwd}/out/bsbench-build.json`;
+    }
+
+    public async buildApp() {
         logger.log('Building app');
-        const catalogPath = s`${this.cwd}/out/bsbench-catalog.json`;
         const bsbenchOptions: BsBenchOptions = {
-            only: only,
+            only: this.options.only,
             threads: this.options.threads,
             microseconds: this.options.microseconds,
-            runId: this.attemptRunId,
-            catalogPath: catalogPath
+            catalogPath: this.catalogPath
         };
-        const builder = new ProgramBuilder();
-        await builder.run({
-            project: s`${this.cwd}/bsconfig.json`,
-            bsbenchOptions: bsbenchOptions
-        } as any);
-        const errors = builder.program.diagnostics.getDiagnostics().filter(x => x.severity === 1);
-        if (errors.length > 0) {
-            throw new Error(`Build failed with ${errors.length} error(s)`);
-        }
-        this.catalog = readCatalog(JSON.parse(fs.readFileSync(catalogPath).toString()));
+        //one build at a time per machine (several device runners can share one), each in a process that exits so its
+        //memory is released instead of being held for the rest of the run
+        await withMachineLock('bsbench-build', async () => {
+            await buildAppInChildProcess(s`${this.cwd}/bsconfig.json`, bsbenchOptions);
+        }, {
+            onWait: (pid) => logger.log(`Waiting for another bsbench build on this machine to finish${pid ? ` (pid ${pid})` : ''}`)
+        });
+        fs.writeFileSync(this.buildInfoPath, JSON.stringify({ only: this.options.only, threads: this.options.threads, microseconds: this.options.microseconds }));
+        this.loadCatalog();
         logger.log('App finished building');
+    }
+
+    private loadCatalog() {
+        if (![this.catalogPath, this.buildInfoPath, s`${this.cwd}/dist/manifest`].every(x => fs.existsSync(x))) {
+            throw new Error('No built app found (expected dist/, out/bsbench-catalog.json and out/bsbench-build.json). Build it with --build-only first, or leave out --prebuilt');
+        }
+        this.catalog = readCatalog(JSON.parse(fs.readFileSync(this.catalogPath).toString()));
+    }
+
+    /**
+     * Write this attempt's settings into the built app (the device reads them in bsbench.getRunConfig()): its runId,
+     * and which suites to run (undefined = every suite in the build)
+     */
+    public writeRunConfig(suiteKeys: string[] | undefined) {
+        const config = { runId: this.attemptRunId, ...(suiteKeys ? { suites: suiteKeys } : {}) };
+        fs.writeFileSync(s`${this.cwd}/dist/bsbench-run.json`, JSON.stringify(config));
     }
 
     private async sideload() {

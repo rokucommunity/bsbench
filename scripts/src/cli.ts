@@ -23,10 +23,18 @@ let argv = yargs
     .option('relaunch-minutes', { type: 'number', description: 'Relaunch the app between suites after it has run this many minutes, so each chunk of a long run gets a fresh app. 0 = never', default: 15 })
     .option('app-check-interval', { type: 'number', description: 'Every this many seconds, ask the device whether the app is still running, and move on right away if it crashed. 0 = never', default: 60 })
     .option('save', { type: 'boolean', description: 'Write a results file. Use --no-save to skip', default: true })
+    .option('build-only', { type: 'boolean', description: 'Build the app (into dist/, with --only, --threads and --microseconds compiled in) and exit. No device needed' })
+    .option('prebuilt', { type: 'boolean', description: 'Run the app already built in dist/ (by --build-only) instead of building it' })
     .check((args) => {
         args.host ??= process.env.ROKU_HOST;
         args.password ??= process.env.ROKU_PASSWORD;
-        if (!args.host || !args.password) {
+        if (args['build-only'] && args.prebuilt) {
+            throw new Error('--build-only and --prebuilt can\'t be used together');
+        }
+        if (args.prebuilt && (args.only || args.threads || args.microseconds)) {
+            throw new Error('--only, --threads and --microseconds are compiled into the app, so pass them to --build-only instead of --prebuilt');
+        }
+        if (!args['build-only'] && (!args.host || !args.password)) {
             throw new Error('--host and --password are required (or set ROKU_HOST and ROKU_PASSWORD)');
         }
         return true;
@@ -71,9 +79,14 @@ async function main() {
         noSave: argv.save === false,
         retries: argv.retries,
         relaunchMinutes: argv['relaunch-minutes'],
-        appCheckInterval: argv['app-check-interval']
+        appCheckInterval: argv['app-check-interval'],
+        prebuilt: argv.prebuilt
     });
     try {
+        if (argv['build-only']) {
+            await runner.buildApp();
+            return;
+        }
         const result = await runner.run();
         //exit code 2 means the run did not finish (results were still saved)
         process.exitCode = result && result.run.status !== 'complete' ? 2 : 0;

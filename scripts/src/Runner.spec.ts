@@ -1,4 +1,6 @@
 import { expect } from 'chai';
+import * as fs from 'fs';
+import * as path from 'path';
 import { Runner, stringifyRun } from './Runner';
 import { readRun } from './results/schema';
 
@@ -186,16 +188,23 @@ describe('Runner', () => {
         });
     });
 
-    it('builds an exact, escaped suite filter for retries', () => {
+    it('writes each attempt\'s runId and remaining suites into the built app', () => {
         const runner = createRunner();
-        runner.catalog = { suites: [{ key: 'is-number', name: 'IsNumber' }, { key: 'weird', name: 'a.b(c)' }] };
-        const pattern = runner.toExactPattern(['is-number', 'weird']);
-        //the plugin matches `only` patterns case-insensitively against suite names
-        const regex = new RegExp(pattern, 'i');
-        expect(regex.test('IsNumber')).to.equal(true);
-        expect(regex.test('a.b(c)')).to.equal(true);
-        expect(regex.test('IsNumberExtra')).to.equal(false);
-        expect(regex.test('aXb(c)')).to.equal(false);
+        const tempDir = path.resolve(__dirname, '../../.tmp/runner-spec');
+        fs.rmSync(tempDir, { recursive: true, force: true });
+        fs.mkdirSync(`${tempDir}/dist`, { recursive: true });
+        runner.cwd = tempDir;
+        try {
+            const read = () => JSON.parse(fs.readFileSync(`${tempDir}/dist/bsbench-run.json`).toString());
+            runner.attemptRunId = 'attempt-1';
+            runner.writeRunConfig(undefined);
+            expect(read()).to.eql({ runId: 'attempt-1' });
+            runner.attemptRunId = 'attempt-2';
+            runner.writeRunConfig(['is-number', 'weird']);
+            expect(read()).to.eql({ runId: 'attempt-2', suites: ['is-number', 'weird'] });
+        } finally {
+            fs.rmSync(tempDir, { recursive: true, force: true });
+        }
     });
 
     it('is only complete when the last attempt finished and nothing was skipped', () => {
