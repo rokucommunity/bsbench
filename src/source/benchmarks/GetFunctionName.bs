@@ -39,9 +39,9 @@ namespace GetFunctionName
     function alpha()
     end function
 
-    function alphaBetaCharlieDeltaEchoFoxtrotGolfHotelIndiaJulietKiloLimaMike()
+    function alphaBetaCharlieDeltaEchoFoxtrotGolfHotelIndiaJulietKiloLimaMike() 'bs:disable-line function-name-too-long
     end function
 
-    function alphaBetaCharlieDeltaEchoFoxtrotGolfHotelIndiaJulietKiloLimaMikeNovemberOscarPapaQuebecRomeoSierraTangoUniformVictorWhiskeyXrayYankeeZulu()
+    function alphaBetaCharlieDeltaEchoFoxtrotGolfHotelIndiaJulietKiloLimaMikeNovemberOscarPapaQuebecRomeoSierraTangoUniformVictorWhiskeyXrayYankeeZulu() 'bs:disable-line function-name-too-long
     end function
 end namespace
