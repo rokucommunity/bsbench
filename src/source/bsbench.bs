@@ -259,6 +259,24 @@ namespace bsbench
         bsbench.collectGarbage()
         p = promises.onThen(bsbench.calibrate(test.func, 500, variant, hintIterations), function(iterationsForDuration, ctx) as object
             samples = 5
+            'calibration measured the speed with a short run. Check it at full length: a test whose cost per operation
+            'changes the longer it runs (state that builds up across iterations) can land far from 500ms. Then resize
+            'from that run and throw it away. Otherwise it's sample 1, so the check costs nothing
+            testFunc = ctx.test.func
+            bsbench.collectGarbage()
+            firstSample = testFunc(iterationsForDuration, ctx.variant)
+            if type(firstSample) = "roAssociativeArray" and firstSample.elapsedMicroseconds > 0
+                ratio = firstSample.elapsedMicroseconds / 500000.0#
+                if ratio < 0.8 or ratio > 1.2
+                    resized = max(Cint(iterationsForDuration / ratio), 1)
+                    print `    resizing: ${bsbench.intToString(iterationsForDuration)} iterations took ${Cint(firstSample.elapsedMicroseconds / 1000)}ms, so using ${bsbench.intToString(resized)}`
+                    iterationsForDuration = resized
+                    firstSample = invalid
+                end if
+            else
+                'a broken test: let the sample loop run it again and report it
+                firstSample = invalid
+            end if
             print `    running ${bsbench.intToString(iterationsForDuration)} iterations x ${samples} samples`
             sampleIndexes = [0, 1, 2, 3, 4]
             'estimate column width from calibration result + 1 extra digit of padding
@@ -268,9 +286,14 @@ namespace bsbench
                 'call it as a plain function, the same way calibrate does. Calling ctx.test.func(...) makes `m` the
                 'test's AA, so any test that reads m (m.global, m.aa) fails or measures the wrong thing
                 testFunc = ctx.test.func
-                'outside the timed code, so every sample starts clean, including from the garbage the last one made
-                bsbench.collectGarbage()
-                sample = testFunc(ctx.iterationsForDuration, ctx.variant)
+                if i = 0 and ctx.firstSample <> invalid
+                    'the full-length check above
+                    sample = ctx.firstSample
+                else
+                    'outside the timed code, so every sample starts clean, including from the garbage the last one made
+                    bsbench.collectGarbage()
+                    sample = testFunc(ctx.iterationsForDuration, ctx.variant)
+                end if
                 if sample = invalid
                     print `    ERROR: test "${ctx.displayName}" returned invalid`
                     'an invalid sample is a bug in the test, so record it rather than silently dropping it
@@ -287,7 +310,7 @@ namespace bsbench
                 dots = bsbench.padRight(" ", ctx.metricColWidth - metricRaw.len(), ".")
                 print `    ${label}${dots} ${metricRaw} ${metricUnit}`
                 return promises.resolve(sample)
-            end function, { test: ctx.test, displayName: ctx.displayName, variant: ctx.variant, thread: ctx.thread, suiteName: ctx.suiteName, iterationsForDuration: iterationsForDuration, samples: samples, metricColWidth: metricColWidth }), function(sampleResults, ctx) as object
+            end function, { test: ctx.test, displayName: ctx.displayName, variant: ctx.variant, thread: ctx.thread, suiteName: ctx.suiteName, iterationsForDuration: iterationsForDuration, samples: samples, metricColWidth: metricColWidth, firstSample: firstSample }), function(sampleResults, ctx) as object
                 validSamples = []
                 for each s in sampleResults
                     if s <> invalid then validSamples.push(s)
@@ -403,8 +426,9 @@ namespace bsbench
 
         return promises.chain(promises.resolve(invalid), ctx).then(function(_, ctx) as object
             if ctx.hintIterations <> invalid and ctx.hintIterations > 0
-                'a quarter of the hint, so a thread several times slower than the hint's still finishes quickly
-                probe = bsbench.calibrateTimedRun(ctx.testFunction, ctx.hintIterations * 0.25, ctx.variant, ctx.targetDurationMicroseconds)
+                'a sixteenth of the hint (~30ms at the same speed), so a thread several times slower than the one the
+                'hint came from (task can be 10x slower than main) still finishes this quickly
+                probe = bsbench.calibrateTimedRun(ctx.testFunction, ctx.hintIterations / 16, ctx.variant, ctx.targetDurationMicroseconds)
                 if probe.elapsedMicroseconds >= 20000&
                     return promises.resolve(probe)
                 end if
