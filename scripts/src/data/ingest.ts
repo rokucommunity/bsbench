@@ -7,7 +7,10 @@
  * - Validates every incoming run and catalog with the same readers the website uses.
  * - Never overwrites an existing file.
  * - Keeps one run per hardware model, Roku OS build and day (see `getDuplicateKey`). Every device in the pool runs each
- *   night, but several units of one model on the same Roku OS build measure the same thing, so only the first is stored.
+ *   night, but several units of one model on the same Roku OS build measure the same thing, so only the best is stored:
+ *   complete over partial, then the first to finish. Runs arriving later the same day (a re-run of the devices that
+ *   failed) follow the same rule, so a complete one replaces a stored partial one, and the result is as if every device
+ *   had run together.
  * - Warns when benchmark keys disappear without an alias (likely an accidental rename that would orphan history).
  */
 import * as fs from 'fs';
@@ -26,7 +29,7 @@ export function ingest(options: IngestOptions) {
     const log = options.log ?? console.log;
     //headers are enough for every check here, and keep memory flat however many runs are stored
     const store = new DataStore(options.dataDir).load({ headersOnly: true });
-    const summary = { added: [] as string[], skipped: [] as string[], catalogs: [] as string[], warnings: [] as string[] };
+    const summary = { added: [] as string[], replaced: [] as string[], skipped: [] as string[], catalogs: [] as string[], warnings: [] as string[] };
 
     const incoming: Array<{ run: RunFile; source: string }> = [];
     for (const fromDir of options.from) {
@@ -62,7 +65,7 @@ export function ingest(options: IngestOptions) {
         return (a.run.status === 'complete' ? 0 : 1) - (b.run.status === 'complete' ? 0 : 1) ||
             a.run.finishedAt.localeCompare(b.run.finishedAt);
     });
-    const storedByKey = new Map(store.runs.map(x => [getDuplicateKey(x.run), x.file]));
+    const storedByKey = new Map(store.runs.map(x => [getDuplicateKey(x.run), x]));
     for (const { run, source } of incoming) {
         const relative = getRunFilePath(run);
         const dest = path.join(options.dataDir, relative);
@@ -70,22 +73,35 @@ export function ingest(options: IngestOptions) {
             summary.skipped.push(`${relative} (already exists)`);
             continue;
         }
-        const sameAs = storedByKey.get(getDuplicateKey(run));
+        const key = getDuplicateKey(run);
+        const sameAs = storedByKey.get(key);
         if (sameAs) {
-            summary.skipped.push(`${relative} (same model, Roku OS build and day as ${sameAs})`);
-            continue;
+            //a device that failed and was re-run later ("Re-run failed jobs") ends up as if it had run with the others:
+            //had it finished complete in the same batch, it would have been picked over a partial one
+            if (sameAs.run.status === 'partial' && run.status === 'complete') {
+                fs.rmSync(path.join(options.dataDir, sameAs.file));
+                store.runs.splice(store.runs.indexOf(sameAs), 1);
+                summary.replaced.push(`${sameAs.file} (partial) with ${relative} (complete)`);
+            } else {
+                summary.skipped.push(`${relative} (same model, Roku OS build and day as ${sameAs.file})`);
+                continue;
+            }
         }
         writeFile(dest, fs.readFileSync(source).toString());
         summary.added.push(relative);
-        store.runs.push({ run: { ...run, results: [], benchmarks: [] }, file: relative, headerOnly: true });
-        storedByKey.set(getDuplicateKey(run), relative);
+        const stored = { run: { ...run, results: [], benchmarks: [] }, file: relative, headerOnly: true };
+        store.runs.push(stored);
+        storedByKey.set(key, stored);
     }
 
     summary.warnings.push(...findOrphanedKeys(store));
 
-    log(`Added ${summary.added.length} run(s), ${summary.catalogs.length} catalog(s). Skipped ${summary.skipped.length}.`);
+    log(`Added ${summary.added.length} run(s) (${summary.replaced.length} replacing a partial one), ${summary.catalogs.length} catalog(s). Skipped ${summary.skipped.length}.`);
     for (const x of summary.added) {
         log(`  + ${x}`);
+    }
+    for (const x of summary.replaced) {
+        log(`  ~ replaced ${x}`);
     }
     for (const x of summary.skipped) {
         log(`  - ${x}`);
