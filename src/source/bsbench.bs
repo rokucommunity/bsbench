@@ -255,6 +255,8 @@ namespace bsbench
             return promises.resolve(invalid)
         end if
         print `    warming up...`
+        'start every test from the same state, not whatever the previous test left behind (see collectGarbage)
+        bsbench.collectGarbage()
         p = promises.onThen(bsbench.calibrate(test.func, 500, variant, hintIterations), function(iterationsForDuration, ctx) as object
             samples = 5
             print `    running ${bsbench.intToString(iterationsForDuration)} iterations x ${samples} samples`
@@ -266,6 +268,8 @@ namespace bsbench
                 'call it as a plain function, the same way calibrate does. Calling ctx.test.func(...) makes `m` the
                 'test's AA, so any test that reads m (m.global, m.aa) fails or measures the wrong thing
                 testFunc = ctx.test.func
+                'outside the timed code, so every sample starts clean, including from the garbage the last one made
+                bsbench.collectGarbage()
                 sample = testFunc(ctx.iterationsForDuration, ctx.variant)
                 if sample = invalid
                     print `    ERROR: test "${ctx.displayName}" returned invalid`
@@ -313,6 +317,13 @@ namespace bsbench
             return promises.resolve(invalid)
         end function, { displayName: displayName, test: test, variant: variant, thread: thread })
     end function
+
+    ' Clean up memory now rather than during a timed run. BrightScript frees most objects as soon as nothing refers to
+    ' them; RunGarbageCollector() also frees objects that only refer to each other. It runs on the calling thread and
+    ' returns once it's done
+    sub collectGarbage()
+        RunGarbageCollector()
+    end sub
 
     ' The device's Roku OS version as [major, minor, revision]
     function getOSVersion() as integer[]
