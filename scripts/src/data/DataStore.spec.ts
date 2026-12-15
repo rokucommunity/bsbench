@@ -167,6 +167,34 @@ describe('DataStore', () => {
             expect(ingest({ dataDir, from: [incomingDir], log: () => { } }).added).to.eql([]);
         });
 
+        it('stores a re-run of failed devices as if it had run with the rest of the batch', () => {
+            const catalog = makeCatalog([{ key: 's', tests: [{ key: 't' }] }]);
+            write(dataDir, `catalog/${catalog.hash}.json`, catalog);
+            const night = '2026-03-01T07:00:00.000Z';
+            const ultra = (unit: string, status: 'complete' | 'partial') => makeRun(catalog, night, [['s', 't']], {
+                device: { key: unit, modelNumber: '4850X' }, status: status, finishedAt: '2026-03-01T09:00:00.000Z'
+            });
+            const runFiles = () => fs.readdirSync(path.join(dataDir, 'runs/2026/03/01')).sort();
+            //the batch: one Ultra finished, but only partly. The other Ultras and the only 3960X failed outright
+            writeRun(incomingDir, ultra('bronley-a4', 'partial'));
+            ingest({ dataDir, from: [incomingDir], log: () => { } });
+
+            //"Re-run failed jobs": the workflow downloads every device's results again, old and new
+            const a5 = ultra('bronley-a5', 'complete');
+            const a6 = { ...ultra('bronley-a6', 'complete'), finishedAt: '2026-03-01T09:30:00.000Z' };
+            const a2 = makeRun(catalog, night, [['s', 't']], { device: { key: 'bronley-a2', modelNumber: '3960X' } });
+            writeRun(incomingDir, a5);
+            writeRun(incomingDir, a6);
+            writeRun(incomingDir, a2);
+            const summary = ingest({ dataDir, from: [incomingDir], log: () => { } });
+
+            //the complete Ultra replaces the partial one (only one per model and build is kept), and the 3960X is added
+            expect(summary.replaced).to.have.length(1);
+            expect(runFiles()).to.eql([getRunFilePath(a2), getRunFilePath(a5)].map(x => path.basename(x)).sort());
+            //a6 (finished later than a5), and the replaced a4, which is downloaded again but must not come back
+            expect(summary.skipped.filter(x => x.includes('same model'))).to.have.length(2);
+        });
+
         it('skips a truncated incoming file instead of losing the rest of the night', () => {
             const catalog = makeCatalog([{ key: 's', tests: [{ key: 't' }] }]);
             write(dataDir, `catalog/${catalog.hash}.json`, catalog);

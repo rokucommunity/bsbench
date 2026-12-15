@@ -104,7 +104,8 @@ jobs:
             out/bsbench-catalog.json
             out/bsbench-build.json
           if-no-files-found: error
-          retention-days: 1
+          # "Re-run failed jobs" reuses this build (and the other devices' results), and GitHub allows re-runs for 30 days
+          retention-days: 30
 
   benchmark:
     name: benchmark (${{ matrix.device }})
