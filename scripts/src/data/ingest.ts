@@ -9,8 +9,8 @@
  * - Keeps one run per hardware model, Roku OS build and day (see `getDuplicateKey`). Every device in the pool runs each
  *   night, but several units of one model on the same Roku OS build measure the same thing, so only the best is stored:
  *   complete over partial, then the first to finish. Runs arriving later for the same run date (a re-run of the devices
- *   that failed, which keeps its batch's date) follow the same rule, so a complete one replaces a stored partial one, and the result is as if every device
- *   had run together.
+ *   that failed, which keeps its batch's date) follow the same rule, so a complete one replaces a stored partial one,
+ *   and the result is as if every device had run together.
  * - Warns when benchmark keys disappear without an alias (likely an accidental rename that would orphan history).
  */
 import * as fs from 'fs';
