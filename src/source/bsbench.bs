@@ -259,24 +259,28 @@ namespace bsbench
         bsbench.collectGarbage()
         p = promises.onThen(bsbench.calibrate(test.func, 500, variant, hintIterations), function(iterationsForDuration, ctx) as object
             samples = 5
-            'calibration measured the speed with a short run. Check it at full length: a test whose cost per operation
-            'changes the longer it runs (state that builds up across iterations) can land far from 500ms. Then resize
-            'from that run and throw it away. Otherwise it's sample 1, so the check costs nothing
+            'calibration measured the speed with a short run. Check it at full length: a test whose first call is slow
+            '(a cold start) or whose cost per operation changes the longer it runs can land far from 500ms. Then resize
+            'from that run, throw it away and check again. A run that lands within 20% is sample 1, so tests that
+            'calibrate well (nearly all) pay nothing for this
             testFunc = ctx.test.func
-            bsbench.collectGarbage()
-            firstSample = testFunc(iterationsForDuration, ctx.variant)
-            if type(firstSample) = "roAssociativeArray" and firstSample.elapsedMicroseconds > 0
-                ratio = firstSample.elapsedMicroseconds / 500000.0#
-                if ratio < 0.8 or ratio > 1.2
-                    resized = max(Cint(iterationsForDuration / ratio), 1)
-                    print `    resizing: ${bsbench.intToString(iterationsForDuration)} iterations took ${Cint(firstSample.elapsedMicroseconds / 1000)}ms, so using ${bsbench.intToString(resized)}`
-                    iterationsForDuration = resized
-                    firstSample = invalid
+            firstSample = invalid
+            for attempt = 1 to 4
+                bsbench.collectGarbage()
+                checkRun = testFunc(iterationsForDuration, ctx.variant)
+                if type(checkRun) <> "roAssociativeArray" or checkRun.elapsedMicroseconds = invalid or checkRun.elapsedMicroseconds <= 0
+                    'a broken test: let the sample loop run it again and report it
+                    exit for
                 end if
-            else
-                'a broken test: let the sample loop run it again and report it
-                firstSample = invalid
-            end if
+                ratio = checkRun.elapsedMicroseconds / 500000.0#
+                if ratio >= 0.8 and ratio <= 1.2
+                    firstSample = checkRun
+                    exit for
+                end if
+                resized = max(Cint(iterationsForDuration / ratio), 1)
+                print `    resizing: ${bsbench.intToString(iterationsForDuration)} iterations took ${Cint(checkRun.elapsedMicroseconds / 1000)}ms, so using ${bsbench.intToString(resized)}`
+                iterationsForDuration = resized
+            end for
             print `    running ${bsbench.intToString(iterationsForDuration)} iterations x ${samples} samples`
             sampleIndexes = [0, 1, 2, 3, 4]
             'estimate column width from calibration result + 1 extra digit of padding
