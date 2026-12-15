@@ -197,8 +197,9 @@ jobs:
         run: |
           for attempt in 1 2 3; do
             set +e
+            # the Roku's host and password come from the runner's ROKU_HOST and ROKU_PASSWORD. Never pass them as
+            # arguments: npm prints the full command line, and these logs are public
             npm run benchmark -- \
-              --host "$ROKU_HOST" --password "$ROKU_PASSWORD" \
               --device-key "${{ matrix.device }}" \
               --trigger "${{ (github.event_name == 'schedule' || inputs.nightly) && 'nightly' || 'manual' }}" \
               --date "${{ needs.devices.outputs.date }}" \
