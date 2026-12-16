@@ -1,3 +1,5 @@
+' For reading a single node out of a list by index, see "Getting one node out of a list"
+' (`NodeListItemAccess`).
 @suite({
     category: "SceneGraph"
     title: "Passing lists of nodes"
