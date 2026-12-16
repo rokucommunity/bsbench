@@ -1,0 +1,337 @@
+'Many objects can only be created on some threads. Each test lists the threads it works on, as checked on a 4850X
+'(Roku OS 16.1.4): creating one elsewhere fails with "creating MAIN|TASK-only component failed on RENDER thread",
+'and roScreen isn't tested at all (see below).
+@suite({ category: "Roku APIs", title: "Creating ro* objects", description: "How long `CreateObject()` takes for every built-in BrightScript object type." })
+namespace BrightScriptObjectCreations
+
+    sub setup()
+        bitmap = createObject("roBitmap", { width: 1, height: 1, alphaEnable: true })
+    end sub
+
+    @test("baseline: 1 + 1")
+    sub _()
+        result = 1 + 1
+    end sub
+
+    @test("roAppInfo")
+    sub _()
+        result = createObject("roAppInfo")
+    end sub
+
+    @test({ name: "roAppManager", threads: ["main", "task"] })
+    sub _()
+        result = createObject("roAppManager")
+    end sub
+
+    @test("roAppMemoryMonitor")
+    sub _()
+        result = createObject("roAppMemoryMonitor")
+    end sub
+
+    @test("roArray")
+    sub _()
+        result = createObject("roArray", 10, true)
+    end sub
+
+    @test("roAssociativeArray")
+    sub _()
+        result = createObject("roAssociativeArray")
+    end sub
+
+    @test("roAudioGuide")
+    sub _()
+        result = createObject("roAudioGuide")
+    end sub
+
+    @test({ name: "roAudioMetadata", threads: ["main", "task"] })
+    sub _()
+        result = createObject("roAudioMetadata")
+    end sub
+
+    @test({ name: "roAudioPlayer", threads: ["main", "task"] })
+    sub _()
+        result = createObject("roAudioPlayer")
+    end sub
+
+    @test({ name: "roAudioResource", threads: ["main"] })
+    sub _()
+        'a built-in system sound. The app has no audio files, and a missing file fails with "Invalid audio resource"
+        result = createObject("roAudioResource", "select")
+    end sub
+
+    @test("roBitmap")
+    sub _()
+        result = createObject("roBitmap", { width: 100, height: 100, alphaEnable: true })
+    end sub
+
+    @test("roBoolean")
+    sub _()
+        result = createObject("roBoolean")
+    end sub
+
+    @test("roByteArray")
+    sub _()
+        result = createObject("roByteArray")
+    end sub
+
+    @test("roCECStatus")
+    sub _()
+        result = createObject("roCECStatus")
+    end sub
+
+    @test({ name: "roChannelStore", threads: ["main", "task"] })
+    sub _()
+        result = createObject("roChannelStore")
+    end sub
+
+    @test("roCompositor")
+    sub _()
+        result = createObject("roCompositor")
+    end sub
+
+    @test({ name: "roDataGramSocket", threads: ["main", "task"] })
+    sub _()
+        result = createObject("roDataGramSocket")
+    end sub
+
+    @test("roDateTime")
+    sub _()
+        result = createObject("roDateTime")
+    end sub
+
+    @test("roDeviceInfo")
+    sub _()
+        result = createObject("roDeviceInfo")
+    end sub
+
+    @test("roDouble")
+    sub _()
+        result = createObject("roDouble")
+    end sub
+
+    @test("roDeviceCrypto")
+    sub _()
+        result = createObject("roDeviceCrypto")
+    end sub
+
+    @test({ name: "roDsa", threads: ["main", "task"] })
+    sub _()
+        result = createObject("roDsa")
+    end sub
+
+    @test("roEVPCipher")
+    sub _()
+        result = createObject("roEVPCipher")
+    end sub
+
+    @test("roEVPDigest")
+    sub _()
+        result = createObject("roEVPDigest")
+    end sub
+
+    @test({ name: "roFileSystem", threads: ["main", "task"] })
+    sub _()
+        result = createObject("roFileSystem")
+    end sub
+
+    @test("roFloat")
+    sub _()
+        result = createObject("roFloat")
+    end sub
+
+    'Not valid: roFont can't be made with CreateObject ("invalid number of parameters" on every thread, Roku OS 16.1.4).
+    'Fonts come from roFontRegistry.GetFont() instead
+    '@test("roFont")
+    'sub _()
+    '    result = createObject("roFont")
+    'end sub
+
+    @test({ name: "roFontRegistry", threads: ["main", "task"] })
+    sub _()
+        result = createObject("roFontRegistry")
+    end sub
+
+    @test({ name: "roFunction", threads: ["main"] })
+    sub _()
+        result = createObject("roFunction")
+    end sub
+
+    @test("roHdmiStatus")
+    sub _()
+        result = createObject("roHdmiStatus")
+    end sub
+
+    @test("roHMAC")
+    sub _()
+        result = createObject("roHMAC")
+    end sub
+
+    @test("roHttpAgent")
+    sub _()
+        result = createObject("roHttpAgent")
+    end sub
+
+    @test({ name: "roImageMetaData", threads: ["main", "task"] })
+    sub _()
+        result = createObject("roImageMetaData")
+    end sub
+
+    @test("roInput")
+    sub _()
+        result = createObject("roInput")
+    end sub
+
+    @test("roInt")
+    sub _()
+        result = createObject("roInt")
+    end sub
+
+    @test("roInvalid")
+    sub _()
+        result = createObject("roInvalid")
+    end sub
+
+    @test("roList")
+    sub _()
+        result = createObject("roList")
+    end sub
+
+    @test("roLocalization")
+    sub _()
+        result = createObject("roLocalization")
+    end sub
+
+    @test("roLongInteger")
+    sub _()
+        result = createObject("roLongInteger")
+    end sub
+
+    @test("roMessagePort")
+    sub _()
+        result = createObject("roMessagePort")
+    end sub
+
+    @test("roMicrophone")
+    sub _()
+        result = createObject("roMicrophone")
+    end sub
+
+    @test("roPath")
+    sub _()
+        result = createObject("roPath", "pkg:/source/appMain.brs")
+    end sub
+
+    'Not valid: roProgramGuide no longer exists ("unknown classname" on Roku OS 16)
+    '@test("roProgramGuide")
+    'sub _()
+    '    result = createObject("roProgramGuide")
+    'end sub
+
+    @test("roRegex")
+    sub _()
+        result = createObject("roRegex", "a", "i")
+    end sub
+
+    @test("roRegion")
+    sub _()
+        'the setup bitmap is 1x1, so the only valid region starts at 0,0 (1,1,1,1 is out of bounds and returns invalid)
+        result = createObject("roRegion", bitmap, 0, 0, 1, 1)
+    end sub
+
+    @test("roRegistry")
+    sub _()
+        result = createObject("roRegistry")
+    end sub
+
+    @test("roRegistrySection")
+    sub _()
+        result = createObject("roRegistrySection", "Authentication")
+    end sub
+
+    @test("roRemoteInfo")
+    sub _()
+        result = createObject("roRemoteInfo")
+    end sub
+
+    @test({ name: "roRSA", threads: ["main", "task"] })
+    sub _()
+        result = createObject("roRSA")
+    end sub
+
+    'No roScreen: it's the old non-SceneGraph display, which channels can't use anymore. Creating one crashes the app on
+    'the render thread, and on Roku OS 11.5 even on the main thread it takes the display away from SceneGraph for good,
+    'so nothing runs on the render thread afterwards and the rest of the run hangs
+
+    @test({ name: "roSGScreen", threads: ["main", "task"] })
+    sub _()
+        result = createObject("roSGScreen")
+    end sub
+
+    @test({ name: "roSocketAddress", threads: ["main", "task"] })
+    sub _()
+        result = createObject("roSocketAddress")
+    end sub
+
+    'Not valid: roSprite no longer exists ("unknown classname" on every thread, Roku OS 16.1.4). Sprites are made
+    'with roCompositor.NewSprite()
+    '@test("roSprite")
+    'sub _()
+    '    result = createObject("roSprite")
+    'end sub
+
+    @test({ name: "roStreamSocket", threads: ["main", "task"] })
+    sub _()
+        result = createObject("roStreamSocket")
+    end sub
+
+    @test("roString")
+    sub _()
+        result = createObject("roString")
+    end sub
+
+    @test({ name: "roSystemlog", threads: ["main"] })
+    sub _()
+        result = createObject("roSystemlog")
+    end sub
+
+    @test("roTextToSpeech")
+    sub _()
+        result = createObject("roTextToSpeech")
+    end sub
+
+    @test({ name: "roTextureManager", threads: ["main"] })
+    sub _()
+        result = createObject("roTextureManager")
+    end sub
+
+    @test({ name: "roTextureRequest", threads: ["main"] })
+    sub _()
+        result = CreateObject("roTextureRequest", "pkg:/assets/comet.jpg")
+    end sub
+
+    @test("roTimespan")
+    sub _()
+        result = createObject("roTimespan")
+    end sub
+
+    @test({ name: "roUrlTransfer", threads: ["main", "task"] })
+    sub _()
+        result = createObject("roUrlTransfer")
+    end sub
+
+    @test({ name: "roVideoPlayer", threads: ["main"] })
+    sub _()
+        result = createObject("roVideoPlayer")
+    end sub
+
+    @test("roXMLElement")
+    sub _()
+        result = createObject("roXMLElement")
+    end sub
+
+    @test("roXMLList")
+    sub _()
+        result = createObject("roXMLList")
+    end sub
+
+end namespace

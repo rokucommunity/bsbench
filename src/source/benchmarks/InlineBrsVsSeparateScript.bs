@@ -1,4 +1,4 @@
-@suite()
+@suite({ category: "SceneGraph", title: "Inline script vs. script file", description: "Creating a component whose code is inline in the XML vs. one that imports a separate script file." })
 namespace InlineBrsVsSeparateScript
     sub setup()
         value = 1

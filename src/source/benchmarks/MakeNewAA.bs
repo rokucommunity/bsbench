@@ -1,0 +1,12 @@
+@suite({ question: "Create an empty AA", category: "Associative arrays", title: "Creating an empty AA", description: "`{}` vs. `CreateObject(""roAssociativeArray"")`." })
+namespace MakeNewAA
+    @test("empty = {}")
+    sub _()
+        empty = {}
+    end sub
+
+    @test("empty = createObject")
+    sub _()
+        empty = createObject("roAssociativeArray")
+    end sub
+end namespace

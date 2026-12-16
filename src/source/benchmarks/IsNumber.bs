@@ -1,0 +1,76 @@
+' BrightScript has no built-in "is this a number?" check, so libraries roll their own. A number can be an `Integer`,
+' `LongInteger`, `Float` or `Double`, boxed or not, so the obvious version compares `type()` against a long list of names.
+'
+' Each approach runs twice: once with a number (`1`) and once with a string (`"a"`). Some checks are fast when the answer
+' is yes and slow when it's no (try/catch especially), so look at both before picking one.
+@suite({
+    question: "Check if a value is a number"
+    category: "Type checks"
+    title: "Is it a number?"
+    description: "Type checks, `GetInterface()`, `instr` tricks and try/catch for telling numbers apart from strings."
+    variants: {
+        value: [1, "a"]
+    }
+})
+namespace IsNumber
+    sub setup()
+        value = variant.value
+        utils as dynamic = CreateObject("roUtils") 'bs:disable-line
+    end sub
+
+    ' roUtils requires Roku OS 15.0, and isNumber requires Roku OS 15.3
+    @test({ name: "roUtils.isNumber", firmware: ">=15.3" })
+    sub _()
+        result = utils.isNumber(value) 'bs:disable-line
+    end sub
+
+    @test({ name: "roUtils.isNumber (lazy m.roUtils)", firmware: ">=15.3" })
+    sub _()
+        if m.roUtils = invalid
+            m.roUtils = CreateObject("roUtils") 'bs:disable-line
+        end if
+        result = m.roUtils.isNumber(value) 'bs:disable-line
+    end sub
+
+    @test({ name: "roUtils.isNumber (create each time)", firmware: ">=15.3" })
+    sub _()
+        result = (CreateObject("roUtils") as dynamic).isNumber(value) 'bs:disable-line
+    end sub
+
+    @test({ name: "multi type check", common: true })
+    sub _()
+        result = type(value) = "Integer" or type(value) = "roInt" or type(value) = "roInteger" or type(value) = "LongInteger" or type(value) = "roLongInteger" or type(value) = "Float" or type(value) = "roFloat" or type(value) = "Double" or type(value) = "roDouble"
+    end sub
+
+    @test("multi type check lifted")
+    sub _()
+        valueType = type(value)
+        result = valueType = "Integer" or valueType = "roInt" or valueType = "roInteger" or valueType = "LongInteger" or valueType = "roLongInteger" or valueType = "Float" or valueType = "roFloat" or valueType = "Double" or valueType = "roDouble"
+    end sub
+
+    @test("instr against type list")
+    sub _()
+        result = instr(1, "roInt roInteger roLongInteger roFloat roDouble", type(value)) > 0 'bs:disable-line
+    end sub
+
+    @test("getInterface")
+    sub _()
+        result = GetInterface(value, "ifInt") <> invalid or GetInterface(value, "ifLongInt") <> invalid or GetInterface(value, "ifDouble") <> invalid or GetInterface(value, "ifFloat") <> invalid
+    end sub
+
+    @test("Type().instr")
+    sub _()
+        result = Type(value).instr("Int") > -1 or Type(value).instr("Float") > -1 or Type(value).instr("Double") > -1
+    end sub
+
+    @test("try catch")
+    sub _()
+        try
+            test = value + 0
+            result = true
+        catch e
+            result = false
+        end try
+    end sub
+
+end namespace

@@ -3,7 +3,9 @@
     "retainStagingDir": true,
     "stagingDir": "./dist",
     "createPackage": false,
-    "sourceMap": true,
+    "compilerOptions": {
+        "sourceMap": true
+    },
     "plugins": [
         "./scripts/src/Plugin.ts"
     ],

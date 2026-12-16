@@ -1,4 +1,4 @@
-@suite()
+@suite({ question: "Trim text: regex or string functions", category: "Strings", title: "Regex vs. string slicing", description: "Removing a closing tag with roRegex vs. `left()` and `len()`." })
 namespace RegexVsLen
     sub setup()
         xml = "<bold>hello world</bold>"

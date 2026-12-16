@@ -1,0 +1,26 @@
+@suite({ category: "Functions & control flow", title: "Anonymous vs. named functions", description: "Does calling an anonymous function, a variable holding a named function, or the named function directly make a difference?", componentExtends: "Group", depth: 4 })
+namespace AnonVsNamed
+
+    sub setup()
+        theFuncVar = theFunc
+    end sub
+
+    @test("call anon func")
+    sub _()
+        result = (function()
+        end function)()
+    end sub
+
+    @test("call var pointing to named func")
+    sub _()
+        result = theFuncVar()
+    end sub
+
+    @test("call named func")
+    sub _()
+        result = theFunc()
+    end sub
+
+    function theFunc()
+    end function
+end namespace

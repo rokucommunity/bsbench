@@ -1,0 +1,13 @@
+@suite({ category: "Associative arrays", title: "getGlobalAA() vs. m", description: "Is `getGlobalAA()` any slower than just using `m`?" })
+namespace GetGlobalAATest
+
+    @test("getGlobalAA()")
+    sub _()
+        result = GetGlobalAA() 'bs:disable-line
+    end sub
+
+    @test("m")
+    sub _()
+        result = m
+    end sub
+end namespace

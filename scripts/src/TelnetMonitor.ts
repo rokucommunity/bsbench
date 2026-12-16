@@ -35,16 +35,29 @@ export class TelnetMonitor {
      * Wait for the telnet output to stop sending new data
      */
     private settle() {
-        return new Promise<void>((resolve) => {
-            let timeoutHandle: NodeJS.Timeout;
-            this.socket.on('data', () => {
+        return new Promise<void>((resolve, reject) => {
+            let received = '';
+            const done = () => {
+                clearTimeout(timeoutHandle);
+                clearTimeout(maxWaitHandle);
+                this.socket.removeAllListeners();
+                if (/Console connection is already in use/i.test(received)) {
+                    reject(new Error(`The debug console on ${this.options.host}:${this.options.port} is already in use by another program (another bsbench run, a VS Code debug session, or telnet). Close it and try again.`));
+                } else {
+                    resolve();
+                }
+            };
+            //if the device has nothing buffered, it never sends data, so don't wait forever
+            let timeoutHandle = setTimeout(done, 1500);
+            //and an app still running from earlier can print nonstop (a library logging the same error every 200ms
+            //did), so stop waiting after a while. Its lines are ignored later anyway: they don't carry this run's id
+            const maxWaitHandle = setTimeout(done, 5000);
+            this.socket.on('data', (data) => {
+                received += data.toString();
                 clearTimeout(timeoutHandle);
 
                 //trash this data
-                timeoutHandle = setTimeout(() => {
-                    this.socket.removeAllListeners();
-                    resolve();
-                }, 400);
+                timeoutHandle = setTimeout(done, 400);
             });
         });
     }
@@ -66,15 +79,16 @@ export class TelnetMonitor {
     }
 
     private processUnhandledText() {
-        //convert the unhandled text into an array of lines
-        let lines = this.unhandledText.split(/\r?\n/);
-
-        //if the final line is not complete, then keep that one around until later
-        if (this.unhandledText.match(/\r?\n$/)) {
-            this.unhandledText = lines.pop();
-        } else {
-            this.unhandledText = '';
+        //only emit complete lines (those terminated by \r\n or \n)
+        const terminator = /\r?\n/;
+        if (!terminator.test(this.unhandledText)) {
+            //no complete lines yet, keep buffering
+            return;
         }
+
+        //split into lines, keeping the incomplete last chunk in the buffer
+        let lines = this.unhandledText.split(/\r?\n/);
+        this.unhandledText = lines.pop(); //last element is always the incomplete remainder (may be '')
 
         this.emitter.emit('lines', { lines: lines });
     }
@@ -90,7 +104,7 @@ export class TelnetMonitor {
     }
 
     public dispose() {
-        this.socket.removeAllListeners();
-        this.socket.destroy();
+        this.socket?.removeAllListeners();
+        this.socket?.destroy();
     }
 }

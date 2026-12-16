@@ -2,32 +2,54 @@
   "name": "bsbench",
   "version": "1.0.0",
   "description": "",
-  "main": "index.js",
   "scripts": {
     "postinstall": "ropm copy",
     "benchmark": "ts-node scripts/src/cli.ts",
     "build": "bsc",
-    "package": "roku-deploy zip --stagingDir ./dist --outDir ./out --outFile bsbench.zip",
-    "build-complib": "roku-deploy zip --stagingDir ./complib --outDir ./dist/componentLibraries --outFile complib.zip"
+    "package": "roku-deploy zip --dir ./dist --out ./out/bsbench.zip",
+    "test": "mocha",
+    "data:ingest": "ts-node scripts/src/data/ingest.ts",
+    "data:rollup": "ts-node scripts/src/site/rollup.ts cache",
+    "site:data": "ts-node scripts/src/site/rollup.ts publish",
+    "docs": "cd docs && npm install && npm run start",
+    "build-docs": "cd docs && npm install && npm run build"
+  },
+  "mocha": {
+    "spec": "scripts/src/**/*.spec.ts",
+    "require": "ts-node/register",
+    "timeout": 60000
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
+  "dependencies": {
+    "eventemitter3": "^5.0.1",
+    "promises": "npm:@rokucommunity/promises@^0.7.4",
+    "prompts": "^2.4.2",
+    "yargs": "^16.2.0"
+  },
   "devDependencies": {
+    "@types/chai": "^4.3.20",
+    "@types/mocha": "^10.0.10",
+    "@types/node": "^20.17.10",
+    "@types/prompts": "^2.4.9",
     "@types/yargs": "^15.0.5",
-    "brighterscript": "^1.0.0-alpha.33",
-    "roku-deploy": "^4.0.0-alpha.1",
-    "ropm": "^0.10.23",
+    "brighterscript": "^1.0.0-alpha.59",
+    "chai": "^4.5.0",
+    "mocha": "^10.8.2",
+    "roku-deploy": "^4.0.0-alpha.10",
+    "ropm": "^0.11.5",
+    "source-map": "^0.7.4",
     "ts-node": "^10.9.2",
     "typescript": "^5.3.3"
   },
   "ropm": {
     "rootDir": "src"
   },
-  "dependencies": {
-    "@rokucommunity/logger": "^0.3.9",
-    "@rokucommunity/promises": "^0.2.0",
-    "eventemitter3": "^5.0.1",
-    "yargs": "^16.2.0"
+  "overrides": {
+    "form-data": "^4.0.7",
+    "js-yaml": "^4.3.3",
+    "serialize-javascript": "^7.1.5",
+    "uuid": "^11.1.1"
   }
 }

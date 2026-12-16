@@ -1,0 +1,30 @@
+@suite({ category: "Functions & control flow", title: "The cost of a function call", description: "`1 + 1` inline vs. the same thing inside a function call." })
+namespace FunctionCall
+    sub setup()
+        m.one = 1
+    end sub
+
+    @test({ name: "1 + 1", baseline: true, description: "The same work with no function call, for reference" })
+    sub _()
+        result = 1 + 1
+    end sub
+
+    @test("add(1, 1)")
+    sub _()
+        result = add(1, 1)
+    end sub
+
+    function add(num1, num2)
+        return num1 + num2
+    end function
+
+    @test("add - no clones")
+    sub _()
+        result = addFromM()
+    end sub
+
+    function addFromM()
+        return m.one + m.one
+    end function
+
+end namespace
