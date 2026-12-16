@@ -68,6 +68,16 @@ export const MAX_RUN_DATE_LAG_DAYS = 7;
 
 type AttemptOutcome = 'done' | 'idle' | 'timeout' | 'interrupted' | 'relaunch';
 
+/**
+ * Whether a console line came from the app's own prints (test names, samples, results, events) rather than from Roku
+ * OS: runtime errors and warnings (`BRIGHTSCRIPT: ERROR: ...`) and system log lines (`12-16 08:23:10.408 [beacon...`).
+ * Only the app's own output shows it's still working. A library printing the same error every 200ms kept a hung
+ * app looking busy for 2 hours
+ */
+export function isAppOutput(line: string) {
+    return !/^\s*BRIGHTSCRIPT:/.test(line) && !/^\s*\d\d-\d\d \d\d:\d\d:\d\d\.\d+ /.test(line);
+}
+
 export class Runner {
     public constructor(
         public options: RunnerOptions
@@ -78,7 +88,9 @@ export class Runner {
         this.telnetMonitor = new TelnetMonitor({ host: options.host });
         this.telnetMonitor.on('lines', (event) => {
             for (const line of event.lines) {
-                this.lastOutputAt = Date.now();
+                if (isAppOutput(line)) {
+                    this.lastOutputAt = Date.now();
+                }
                 this.handleAppExitLine(line);
                 if (!this.handleEventLine(line)) {
                     //never blocks, even when a flood of device output outpaces the console (see output.ts)

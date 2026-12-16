@@ -168,8 +168,9 @@ namespace bsbench
         end function).finally(function(ctx)
             'regardless of success or failure, free the suite node to clean up memory before the next suite runs
             freeSuiteNode(ctx.suite)
-            bsbench.reportEvent("suiteDone", { suite: ctx.suite.key })
+            'before suiteDone: after the last one, the runner stops listening
             bsbench.progressSuiteDone(ctx.suite)
+            bsbench.reportEvent("suiteDone", { suite: ctx.suite.key })
         end function).toPromise()
     end function
 

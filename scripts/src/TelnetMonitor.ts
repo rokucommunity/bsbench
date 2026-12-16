@@ -38,6 +38,8 @@ export class TelnetMonitor {
         return new Promise<void>((resolve, reject) => {
             let received = '';
             const done = () => {
+                clearTimeout(timeoutHandle);
+                clearTimeout(maxWaitHandle);
                 this.socket.removeAllListeners();
                 if (/Console connection is already in use/i.test(received)) {
                     reject(new Error(`The debug console on ${this.options.host}:${this.options.port} is already in use by another program (another bsbench run, a VS Code debug session, or telnet). Close it and try again.`));
@@ -47,6 +49,9 @@ export class TelnetMonitor {
             };
             //if the device has nothing buffered, it never sends data, so don't wait forever
             let timeoutHandle = setTimeout(done, 1500);
+            //and an app still running from earlier can print nonstop (a library logging the same error every 200ms
+            //did), so stop waiting after a while. Its lines are ignored later anyway: they don't carry this run's id
+            const maxWaitHandle = setTimeout(done, 5000);
             this.socket.on('data', (data) => {
                 received += data.toString();
                 clearTimeout(timeoutHandle);
