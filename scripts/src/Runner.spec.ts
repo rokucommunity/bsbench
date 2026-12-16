@@ -1,7 +1,7 @@
 import { expect } from 'chai';
 import * as fs from 'fs';
 import * as path from 'path';
-import { formatDuration, Runner, stringifyRun } from './Runner';
+import { Runner, stringifyRun } from './Runner';
 import { readRun } from './results/schema';
 
 describe('Runner', () => {
@@ -202,6 +202,8 @@ describe('Runner', () => {
             runner.attemptRunId = 'attempt-2';
             runner.writeRunConfig(['is-number', 'weird']);
             expect(read()).to.eql({ runId: 'attempt-2', suites: ['is-number', 'weird'] });
+            runner.writeRunConfig(['weird'], { suites: 1, measurements: 54, seconds: 120 });
+            expect(read()).to.eql({ runId: 'attempt-2', suites: ['weird'], progress: { suites: 1, measurements: 54, seconds: 120 } });
         } finally {
             fs.rmSync(tempDir, { recursive: true, force: true });
         }
@@ -222,46 +224,20 @@ describe('Runner', () => {
         expect(runner.getRunDate()).to.equal('2026-12-18');
     });
 
-    describe('progress', () => {
-        function runnerWithCatalog(options: Record<string, any> = {}) {
-            const runner = createRunner();
-            Object.assign(runner.options, options);
-            runner.catalog = {
-                suites: [
-                    //2 tests x 3 threads x 2 variants = 12, but one test only runs on main: 6 + 2 = 8
-                    { key: 'a', threads: ['main', 'render', 'task'], variants: [{ key: 'x=1' }, { key: 'x=2' }], tests: [{ key: 't1' }, { key: 't2', threads: ['main'] }] },
-                    //1 test x 1 thread x no variants = 1
-                    { key: 'b', threads: ['main'], variants: [], tests: [{ key: 't1' }] }
-                ]
-            };
-            return runner;
+    it('tells a retry what earlier attempts did, so the app\'s progress counts the whole run', () => {
+        const runner = createRunner();
+        runner.startedAt = new Date(0);
+        event(runner, 'start', { suites: ['a', 'b', 'c'] });
+        for (let i = 0; i < 3; i++) {
+            event(runner, 'result', { suite: 'a', test: 't1', variant: '', thread: 'main', samples: [{ iterations: 1, elapsedMicroseconds: 1 }] });
         }
-
-        it('counts the results a run should produce', () => {
-            expect(runnerWithCatalog().countExpectedResults(['a', 'b'])).to.equal(9);
-            expect(runnerWithCatalog().countExpectedResults(['b', 'missing'])).to.equal(1);
-            //--threads render: test t2 only runs on main, so only t1 is left
-            expect(runnerWithCatalog({ threads: ['render'] }).countExpectedResults(['a', 'b'])).to.equal(2);
-        });
-
-        it('says how far along the run is and how long is left', () => {
-            const runner = runnerWithCatalog();
-            runner.startedAt = new Date(0);
-            event(runner, 'start', { suites: ['a', 'b'] });
-            expect(runner.formatProgress(60_000)).to.equal('Progress: 0 of 2 suites, 0 of ~9 measurements (0%), 1m in');
-            for (let i = 0; i < 3; i++) {
-                event(runner, 'result', { suite: 'a', test: 't1', variant: '', thread: 'main', samples: [{ iterations: 1, elapsedMicroseconds: 1 }] });
-            }
-            event(runner, 'suiteDone', { suite: 'a' });
-            //3 of 9 in 10 minutes: 20 minutes left
-            expect(runner.formatProgress(600_000)).to.equal('Progress: 1 of 2 suites, 3 of ~9 measurements (33%), 10m in, about 20m left');
-        });
-
-        it('formats durations', () => {
-            expect(formatDuration(45_000)).to.equal('45s');
-            expect(formatDuration(18 * 60_000)).to.equal('18m');
-            expect(formatDuration(125 * 60_000)).to.equal('2h05m');
-        });
+        event(runner, 'error', { suite: 'a', test: 't2', thread: 'main', message: 'boom' });
+        event(runner, 'suiteDone', { suite: 'a' });
+        //b hung partway and was skipped
+        event(runner, 'result', { suite: 'b', test: 't1', variant: '', thread: 'main', samples: [{ iterations: 1, elapsedMicroseconds: 1 }] });
+        runner.skippedSuites.add('b');
+        runner.errors.push({ suite: 'b', message: 'device stopped responding during this suite (attempt 1); skipped the rest of it' });
+        expect(runner.getPriorProgress(600_400)).to.eql({ suites: 2, measurements: 5, seconds: 600 });
     });
 
     it('is only complete when the last attempt finished and nothing was skipped', () => {

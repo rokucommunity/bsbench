@@ -12,6 +12,8 @@ namespace bsbench
     'so one build serves every attempt of a run:
     '  runId: printed with every result line so the runner can ignore output from a previous (stale) launch
     '  suites: keys of the suites to run (all of them when missing). Retries and relaunches use it to run what's left
+    '  progress: { suites, measurements, seconds } that earlier launches of this run already did, so the progress lines
+    '    (see printProgress) count the whole run, not just this launch
     function getRunConfig() as object
         if m.bsbenchRunConfig = invalid
             config = invalid
@@ -98,6 +100,7 @@ namespace bsbench
             suiteKeys.push(suite.key)
         end for
         bsbench.reportEvent("start", { suites: suiteKeys })
+        bsbench.printProgress()
         p = promises.onCatch(bsbench.promiseForEach(getAllSuites(), function(suite, ctx) as object
             return bsbench.runSuite(suite)
         end function), function(error, ctx) as object
@@ -166,6 +169,7 @@ namespace bsbench
             'regardless of success or failure, free the suite node to clean up memory before the next suite runs
             freeSuiteNode(ctx.suite)
             bsbench.reportEvent("suiteDone", { suite: ctx.suite.key })
+            bsbench.progressSuiteDone(ctx.suite)
         end function).toPromise()
     end function
 
@@ -220,9 +224,116 @@ namespace bsbench
                 if type(result) = "roAssociativeArray" and result.iterations <> invalid
                     ctx.hints[ctx.hintKey] = result.iterations
                 end if
+                bsbench.progressMeasured()
                 return promises.resolve(result)
             end function, { hints: ctx.suite.calibrationHints, hintKey: hintKey })
         end function, { suite: suite, thread: thread, variant: variant })
+    end function
+
+    'How far along the whole run is. Kept in the run config, never on `m`: tests read `m`, and a new key there changes
+    'how fast their lookups are
+    function getProgress() as object
+        config = bsbench.getRunConfig()
+        if config.progressState = invalid
+            prior = config.progress
+            if type(prior) <> "roAssociativeArray" then prior = {}
+            measurementsTotal = bsbench.toCount(prior.measurements)
+            for each suite in bsbench.getAllSuites()
+                measurementsTotal += bsbench.countMeasurements(suite)
+            end for
+            config.progressState = {
+                suitesDone: bsbench.toCount(prior.suites),
+                suitesTotal: bsbench.toCount(prior.suites) + bsbench.getAllSuites().count(),
+                measurementsDone: bsbench.toCount(prior.measurements),
+                'what measurementsDone was when the last suite finished
+                measurementsAtSuiteStart: bsbench.toCount(prior.measurements),
+                measurementsTotal: measurementsTotal,
+                priorSeconds: bsbench.toCount(prior.seconds),
+                elapsed: CreateObject("roTimespan"),
+                sincePrinted: CreateObject("roTimespan")
+            }
+        end if
+        return config.progressState
+    end function
+
+    'How many measurements a suite makes: one per test, thread and variant (the same loops runSuite does)
+    function countMeasurements(suite as BenchmarkSuite) as integer
+        count = 0
+        for each thread in suite.allowedThreads
+            for each variant in suite.variants
+                for each test in suite.tests
+                    if bsbench.testRunsOn(test, thread)
+                        count++
+                    end if
+                end for
+            end for
+        end for
+        return count
+    end function
+
+    'A test finished on one thread for one variant (measured, failed or skipped)
+    sub progressMeasured()
+        progress = bsbench.getProgress()
+        progress.measurementsDone++
+        'a long suite would otherwise go a long time without a progress line
+        if progress.sincePrinted.totalSeconds() >= 300
+            bsbench.printProgress()
+        end if
+    end sub
+
+    sub progressSuiteDone(suite as BenchmarkSuite)
+        progress = bsbench.getProgress()
+        progress.suitesDone++
+        'count the whole suite, including any tests a failure skipped, so the counts always add up
+        progress.measurementsAtSuiteStart += bsbench.countMeasurements(suite)
+        progress.measurementsDone = progress.measurementsAtSuiteStart
+        bsbench.printProgress()
+    end sub
+
+    'e.g. `Progress: 12 of 81 suites, 290 of 2,334 measurements (12%), 18m in, about 2h10m left`
+    sub printProgress()
+        progress = bsbench.getProgress()
+        progress.sincePrinted.mark()
+        done = progress.measurementsDone
+        total = progress.measurementsTotal
+        if total < done then total = done
+        seconds = progress.priorSeconds + progress.elapsed.totalSeconds()
+        line = `Progress: ${progress.suitesDone} of ${progress.suitesTotal} suites, `
+        if total > 0
+            line += `${bsbench.intToString(done)} of ${bsbench.intToString(total)} measurements (${Int(done * 100 / total)}%)`
+        else
+            line += `${bsbench.intToString(done)} measurements`
+        end if
+        line += `, ${bsbench.formatDuration(seconds)} in`
+        if done > 0 and total > done
+            line += `, about ${bsbench.formatDuration(Int(seconds / done * (total - done)))} left`
+        end if
+        print line
+    end sub
+
+    '`45s`, `18m`, `2h05m`
+    function formatDuration(totalSeconds as integer) as string
+        if totalSeconds < 0 then totalSeconds = 0
+        if totalSeconds < 60
+            return `${totalSeconds}s`
+        end if
+        totalMinutes = Cint(totalSeconds / 60)
+        hours = totalMinutes \ 60
+        minutes = totalMinutes mod 60
+        if hours > 0
+            return `${hours}h${bsbench.padLeft(minutes.toStr(), 2, "0")}m`
+        end if
+        return `${minutes}m`
+    end function
+
+    'A non-negative whole number from parsed JSON, or 0
+    function toCount(value as dynamic) as integer
+        if GetInterface(value, "ifInt") <> invalid or GetInterface(value, "ifFloat") <> invalid or GetInterface(value, "ifDouble") <> invalid or GetInterface(value, "ifLongInt") <> invalid
+            if value > 0
+                return Cint(value)
+            end if
+        end if
+        return 0
     end function
 
     'Nobody touches the remote during a run, so the screensaver starts after a few minutes, and when it does the
@@ -732,6 +843,7 @@ namespace bsbench
             num = num / 10
             digitCount++
         end while
+        if result = "" then result = "0"
         return result
     end function
 

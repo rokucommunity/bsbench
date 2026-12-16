@@ -66,23 +66,6 @@ export interface RunnerOptions {
 /** a re-run can count for its batch's day up to this many days later. After that it counts for the day it ran */
 export const MAX_RUN_DATE_LAG_DAYS = 7;
 
-/** print a progress line after every suite, and at least this often during a long one */
-const PROGRESS_INTERVAL_MS = 5 * 60_000;
-
-/**
- * `45s`, `18m`, `2h05m`
- */
-export function formatDuration(ms: number) {
-    const totalSeconds = Math.max(0, Math.round(ms / 1000));
-    if (totalSeconds < 60) {
-        return `${totalSeconds}s`;
-    }
-    const totalMinutes = Math.round(totalSeconds / 60);
-    const hours = Math.floor(totalMinutes / 60);
-    const minutes = totalMinutes % 60;
-    return hours > 0 ? `${hours}h${String(minutes).padStart(2, '0')}m` : `${minutes}m`;
-}
-
 type AttemptOutcome = 'done' | 'idle' | 'timeout' | 'interrupted' | 'relaunch';
 
 export class Runner {
@@ -184,7 +167,7 @@ export class Runner {
         while (true) {
             this.attempts++;
             this.attemptRunId = this.attempts === 1 ? this.runId : crypto.randomUUID();
-            this.writeRunConfig(suiteKeys);
+            this.writeRunConfig(suiteKeys, this.attempts > 1 ? this.getPriorProgress() : undefined);
             this.lastOutcome = await this.runAttempt();
             if ((this.lastOutcome !== 'idle' && this.lastOutcome !== 'relaunch') || interrupted) {
                 break;
@@ -318,19 +301,12 @@ export class Runner {
             //the first attempt's plan is the whole run. Retries only run what's left of it
             if (!this.plannedSuites && Array.isArray(data.suites)) {
                 this.plannedSuites = data.suites;
-                try {
-                    this.expectedResults = this.countExpectedResults(data.suites);
-                } catch (e) {
-                    logger.warn(`Couldn't count the measurements this run should make: ${(e as Error)?.message}`);
-                }
-                this.logProgress();
             }
         } else if (eventName === 'suiteStart') {
             this.currentSuite = data.suite;
         } else if (eventName === 'suiteDone') {
             this.doneSuites.add(data.suite);
             this.currentSuite = undefined;
-            this.logProgress();
             if (this.plannedSuites && this.getRemainingSuites().length === 0) {
                 //that was the last suite. Don't wait for the `done` line: the debug console drops lines when it's
                 //busy, and without it we'd sit out the idle timeout and then call a finished run a hang
@@ -347,61 +323,14 @@ export class Runner {
         return true;
     }
 
-    /** how many results the whole run should produce (from the catalog), once the device has said what it will run */
-    private expectedResults: number;
-
-    private lastProgressAt = 0;
-
     /**
-     * How many results these suites should produce: every test, on each of its threads, for every variant. Tests that
-     * the device skips (a Roku OS range that excludes it) make this a slight overestimate
+     * What earlier attempts of this run already did, so the app's progress lines count the whole run: suites that
+     * finished or were skipped, measurements made or failed, and the time so far
      */
-    public countExpectedResults(suiteKeys: string[]) {
-        const threadFilter = this.options.threads?.length ? this.options.threads : undefined;
-        let total = 0;
-        for (const key of suiteKeys) {
-            const suite = this.catalog?.suites.find(x => x.key === key);
-            if (!suite) {
-                continue;
-            }
-            const allThreads = suite.threads ?? [];
-            const suiteThreads = threadFilter ? allThreads.filter(t => threadFilter.includes(t)) : allThreads;
-            for (const test of suite.tests ?? []) {
-                const threads = test.threads ? suiteThreads.filter(t => test.threads.includes(t)) : suiteThreads;
-                total += threads.length * Math.max(suite.variants?.length ?? 0, 1);
-            }
-        }
-        return total;
-    }
-
-    /**
-     * One line saying how far along the whole run is, e.g.
-     * `Progress: 12 of 81 suites, 290 of ~2,334 measurements (12%), 18m in, about 2h10m left`
-     */
-    public formatProgress(now = Date.now()) {
-        const done = this.results.length;
-        const total = Math.max(this.expectedResults ?? 0, done);
-        const elapsedMs = now - this.startedAt.getTime();
-        const suitesDone = this.doneSuites.size + [...this.skippedSuites].filter(x => !this.doneSuites.has(x)).length;
-        let line = `Progress: ${suitesDone} of ${this.plannedSuites?.length ?? '?'} suites, `;
-        line += total > 0
-            ? `${done.toLocaleString('en-US')} of ~${total.toLocaleString('en-US')} measurements (${Math.floor(done / total * 100)}%)`
-            : `${done.toLocaleString('en-US')} measurements`;
-        line += `, ${formatDuration(elapsedMs)} in`;
-        if (done > 0 && total > done) {
-            line += `, about ${formatDuration(elapsedMs / done * (total - done))} left`;
-        }
-        return line;
-    }
-
-    private logProgress() {
-        this.lastProgressAt = Date.now();
-        //it's only a status line, so it must never break a run
-        try {
-            logger.log(this.formatProgress());
-        } catch (e) {
-            logger.warn(`Couldn't work out the progress: ${(e as Error)?.message}`);
-        }
+    public getPriorProgress(now = Date.now()) {
+        const suites = new Set([...this.doneSuites, ...this.skippedSuites]).size;
+        const measurements = this.results.length + this.errors.filter(x => x.test).length;
+        return { suites: suites, measurements: measurements, seconds: Math.round((now - this.startedAt.getTime()) / 1000) };
     }
 
     /**
@@ -520,9 +449,6 @@ export class Runner {
                 logger.error(`Run exceeded ${this.options.timeoutMinutes ?? 600} minutes. Saving partial results`);
                 this.errors.push({ message: 'run aborted: total timeout exceeded' });
                 this.finishAttempt?.('timeout');
-            } else if (this.plannedSuites && now - this.lastProgressAt >= PROGRESS_INTERVAL_MS) {
-                //a long suite would otherwise go a long time without one
-                this.logProgress();
             }
         }, tickMs);
         return () => {
@@ -571,10 +497,10 @@ export class Runner {
 
     /**
      * Write this attempt's settings into the built app (the device reads them in bsbench.getRunConfig()): its runId,
-     * and which suites to run (undefined = every suite in the build)
+     * which suites to run (undefined = every suite in the build), and on a retry or relaunch, what earlier attempts did
      */
-    public writeRunConfig(suiteKeys: string[] | undefined) {
-        const config = { runId: this.attemptRunId, ...(suiteKeys ? { suites: suiteKeys } : {}) };
+    public writeRunConfig(suiteKeys: string[] | undefined, progress?: ReturnType<Runner['getPriorProgress']>) {
+        const config = { runId: this.attemptRunId, ...(suiteKeys ? { suites: suiteKeys } : {}), ...(progress ? { progress: progress } : {}) };
         fs.writeFileSync(s`${this.cwd}/dist/bsbench-run.json`, JSON.stringify(config));
     }
 
