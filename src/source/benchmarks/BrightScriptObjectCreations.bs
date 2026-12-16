@@ -1,6 +1,6 @@
 'Many objects can only be created on some threads. Each test lists the threads it works on, as checked on a 4850X
 '(Roku OS 16.1.4): creating one elsewhere fails with "creating MAIN|TASK-only component failed on RENDER thread",
-'and roScreen on the render thread crashes the whole app.
+'and roScreen isn't tested at all (see below).
 @suite({ category: "Roku APIs", title: "Creating ro* objects", description: "How long `CreateObject()` takes for every built-in BrightScript object type." })
 namespace BrightScriptObjectCreations
 
@@ -258,11 +258,9 @@ namespace BrightScriptObjectCreations
         result = createObject("roRSA")
     end sub
 
-    'on the render thread this crashes the app
-    @test({ name: "roScreen", threads: ["main", "task"] })
-    sub _()
-        result = createObject("roScreen")
-    end sub
+    'No roScreen: it's the old non-SceneGraph display, which channels can't use anymore. Creating one crashes the app on
+    'the render thread, and on Roku OS 11.5 even on the main thread it takes the display away from SceneGraph for good,
+    'so nothing runs on the render thread afterwards and the rest of the run hangs
 
     @test({ name: "roSGScreen", threads: ["main", "task"] })
     sub _()

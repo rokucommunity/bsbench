@@ -1,7 +1,7 @@
 import { expect } from 'chai';
 import * as fs from 'fs';
 import * as path from 'path';
-import { Runner, stringifyRun } from './Runner';
+import { isAppOutput, Runner, stringifyRun } from './Runner';
 import { readRun } from './results/schema';
 
 describe('Runner', () => {
@@ -202,6 +202,8 @@ describe('Runner', () => {
             runner.attemptRunId = 'attempt-2';
             runner.writeRunConfig(['is-number', 'weird']);
             expect(read()).to.eql({ runId: 'attempt-2', suites: ['is-number', 'weird'] });
+            runner.writeRunConfig(['weird'], { suites: 1, measurements: 54, seconds: 120 });
+            expect(read()).to.eql({ runId: 'attempt-2', suites: ['weird'], progress: { suites: 1, measurements: 54, seconds: 120 } });
         } finally {
             fs.rmSync(tempDir, { recursive: true, force: true });
         }
@@ -220,6 +222,31 @@ describe('Runner', () => {
         expect(runner.getRunDate()).to.equal('2026-12-18');
         runner.options.date = '2026-12-19';
         expect(runner.getRunDate()).to.equal('2026-12-18');
+    });
+
+    it('tells a retry what earlier attempts did, so the app\'s progress counts the whole run', () => {
+        const runner = createRunner();
+        runner.startedAt = new Date(0);
+        event(runner, 'start', { suites: ['a', 'b', 'c'] });
+        for (let i = 0; i < 3; i++) {
+            event(runner, 'result', { suite: 'a', test: 't1', variant: '', thread: 'main', samples: [{ iterations: 1, elapsedMicroseconds: 1 }] });
+        }
+        event(runner, 'error', { suite: 'a', test: 't2', thread: 'main', message: 'boom' });
+        event(runner, 'suiteDone', { suite: 'a' });
+        //b hung partway and was skipped
+        event(runner, 'result', { suite: 'b', test: 't1', variant: '', thread: 'main', samples: [{ iterations: 1, elapsedMicroseconds: 1 }] });
+        runner.skippedSuites.add('b');
+        runner.errors.push({ suite: 'b', message: 'device stopped responding during this suite (attempt 1); skipped the rest of it' });
+        expect(runner.getPriorProgress(600_400)).to.eql({ suites: 2, measurements: 5, seconds: 600 });
+    });
+
+    it('only counts the app\'s own output as a sign it\'s still working', () => {
+        expect(isAppOutput('    3/5   715,275 ops/sec')).to.equal(true);
+        expect(isAppOutput('BrightScriptObjectCreations [render thread]')).to.equal(true);
+        expect(isAppOutput('bsbench:suiteDone {"suite":"a","runId":"x"}')).to.equal(true);
+        expect(isAppOutput('Progress: 1 of 4 suites, 54 of 81 measurements (66%), 2m in, about 1m left')).to.equal(true);
+        expect(isAppOutput('BRIGHTSCRIPT: ERROR: Runtime: unknown classname "roUtils": pkg:/source/roku_modules/promises/promises.brs(541)')).to.equal(false);
+        expect(isAppOutput('12-16 08:23:10.408 [beacon.signal] |AppExitInitiate -----------> TimeBase(8400954 ms)')).to.equal(false);
     });
 
     it('is only complete when the last attempt finished and nothing was skipped', () => {

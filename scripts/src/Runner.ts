@@ -68,6 +68,16 @@ export const MAX_RUN_DATE_LAG_DAYS = 7;
 
 type AttemptOutcome = 'done' | 'idle' | 'timeout' | 'interrupted' | 'relaunch';
 
+/**
+ * Whether a console line came from the app's own prints (test names, samples, results, events) rather than from Roku
+ * OS: runtime errors and warnings (`BRIGHTSCRIPT: ERROR: ...`) and system log lines (`12-16 08:23:10.408 [beacon...`).
+ * Only the app's own output shows it's still working. A library printing the same error every 200ms kept a hung
+ * app looking busy for 2 hours
+ */
+export function isAppOutput(line: string) {
+    return !/^\s*BRIGHTSCRIPT:/.test(line) && !/^\s*\d\d-\d\d \d\d:\d\d:\d\d\.\d+ /.test(line);
+}
+
 export class Runner {
     public constructor(
         public options: RunnerOptions
@@ -78,7 +88,9 @@ export class Runner {
         this.telnetMonitor = new TelnetMonitor({ host: options.host });
         this.telnetMonitor.on('lines', (event) => {
             for (const line of event.lines) {
-                this.lastOutputAt = Date.now();
+                if (isAppOutput(line)) {
+                    this.lastOutputAt = Date.now();
+                }
                 this.handleAppExitLine(line);
                 if (!this.handleEventLine(line)) {
                     //never blocks, even when a flood of device output outpaces the console (see output.ts)
@@ -167,7 +179,7 @@ export class Runner {
         while (true) {
             this.attempts++;
             this.attemptRunId = this.attempts === 1 ? this.runId : crypto.randomUUID();
-            this.writeRunConfig(suiteKeys);
+            this.writeRunConfig(suiteKeys, this.attempts > 1 ? this.getPriorProgress() : undefined);
             this.lastOutcome = await this.runAttempt();
             if ((this.lastOutcome !== 'idle' && this.lastOutcome !== 'relaunch') || interrupted) {
                 break;
@@ -299,7 +311,9 @@ export class Runner {
         } else if (eventName === 'start') {
             logger.log(`Device started run (${data.suites?.length ?? '?'} suites)`);
             //the first attempt's plan is the whole run. Retries only run what's left of it
-            this.plannedSuites ??= data.suites;
+            if (!this.plannedSuites && Array.isArray(data.suites)) {
+                this.plannedSuites = data.suites;
+            }
         } else if (eventName === 'suiteStart') {
             this.currentSuite = data.suite;
         } else if (eventName === 'suiteDone') {
@@ -319,6 +333,16 @@ export class Runner {
             this.finishAttempt?.('done');
         }
         return true;
+    }
+
+    /**
+     * What earlier attempts of this run already did, so the app's progress lines count the whole run: suites that
+     * finished or were skipped, measurements made or failed, and the time so far
+     */
+    public getPriorProgress(now = Date.now()) {
+        const suites = new Set([...this.doneSuites, ...this.skippedSuites]).size;
+        const measurements = this.results.length + this.errors.filter(x => x.test).length;
+        return { suites: suites, measurements: measurements, seconds: Math.round((now - this.startedAt.getTime()) / 1000) };
     }
 
     /**
@@ -485,10 +509,10 @@ export class Runner {
 
     /**
      * Write this attempt's settings into the built app (the device reads them in bsbench.getRunConfig()): its runId,
-     * and which suites to run (undefined = every suite in the build)
+     * which suites to run (undefined = every suite in the build), and on a retry or relaunch, what earlier attempts did
      */
-    public writeRunConfig(suiteKeys: string[] | undefined) {
-        const config = { runId: this.attemptRunId, ...(suiteKeys ? { suites: suiteKeys } : {}) };
+    public writeRunConfig(suiteKeys: string[] | undefined, progress?: ReturnType<Runner['getPriorProgress']>) {
+        const config = { runId: this.attemptRunId, ...(suiteKeys ? { suites: suiteKeys } : {}), ...(progress ? { progress: progress } : {}) };
         fs.writeFileSync(s`${this.cwd}/dist/bsbench-run.json`, JSON.stringify(config));
     }
 

@@ -12,6 +12,8 @@ namespace bsbench
     'so one build serves every attempt of a run:
     '  runId: printed with every result line so the runner can ignore output from a previous (stale) launch
     '  suites: keys of the suites to run (all of them when missing). Retries and relaunches use it to run what's left
+    '  progress: { suites, measurements, seconds } that earlier launches of this run already did, so the progress lines
+    '    (see printProgress) count the whole run, not just this launch
     function getRunConfig() as object
         if m.bsbenchRunConfig = invalid
             config = invalid
@@ -98,6 +100,7 @@ namespace bsbench
             suiteKeys.push(suite.key)
         end for
         bsbench.reportEvent("start", { suites: suiteKeys })
+        bsbench.printProgress()
         p = promises.onCatch(bsbench.promiseForEach(getAllSuites(), function(suite, ctx) as object
             return bsbench.runSuite(suite)
         end function), function(error, ctx) as object
@@ -165,6 +168,8 @@ namespace bsbench
         end function).finally(function(ctx)
             'regardless of success or failure, free the suite node to clean up memory before the next suite runs
             freeSuiteNode(ctx.suite)
+            'before suiteDone: after the last one, the runner stops listening
+            bsbench.progressSuiteDone(ctx.suite)
             bsbench.reportEvent("suiteDone", { suite: ctx.suite.key })
         end function).toPromise()
     end function
@@ -202,16 +207,134 @@ namespace bsbench
             if not bsbench.testRunsOn(test, ctx.thread)
                 return promises.resolve(invalid)
             end if
+            'start calibrating from the count an earlier thread found for this test and variant (usually main).
+            'Kept on the suite, never on `m`: tests read `m`, and a new key there changes how fast their lookups are
+            if ctx.suite.calibrationHints = invalid then ctx.suite.calibrationHints = {}
+            hintKey = `${test.key}/${bsbench.getVariantKey(ctx.variant)}`
+            hint = ctx.suite.calibrationHints[hintKey]
             if ctx.thread = "render"
                 suiteNode = bsbench.getSuiteNode(ctx.suite)
-                return suiteNode@.runRenderThreadTest(ctx.suite.name, test.name, ctx.thread, ctx.variant)
+                p = suiteNode@.runRenderThreadTest(ctx.suite.name, test.name, ctx.thread, ctx.variant, hint)
             else if ctx.thread = "task"
                 testTask = bsbench.getTestTask()
-                return testTask@.runTest(ctx.suite.name, test.name, ctx.thread, ctx.variant)
+                p = testTask@.runTest(ctx.suite.name, test.name, ctx.thread, ctx.variant, hint)
             else
-                return bsbench.runTest(test, ctx.variant, ctx.thread, ctx.suite.name)
+                p = bsbench.runTest(test, ctx.variant, ctx.thread, ctx.suite.name, hint)
             end if
+            return promises.onThen(p, function(result, ctx) as object
+                if type(result) = "roAssociativeArray" and result.iterations <> invalid
+                    ctx.hints[ctx.hintKey] = result.iterations
+                end if
+                bsbench.progressMeasured()
+                return promises.resolve(result)
+            end function, { hints: ctx.suite.calibrationHints, hintKey: hintKey })
         end function, { suite: suite, thread: thread, variant: variant })
+    end function
+
+    'How far along the whole run is. Kept in the run config, never on `m`: tests read `m`, and a new key there changes
+    'how fast their lookups are
+    function getProgress() as object
+        config = bsbench.getRunConfig()
+        if config.progressState = invalid
+            prior = config.progress
+            if type(prior) <> "roAssociativeArray" then prior = {}
+            measurementsTotal = bsbench.toCount(prior.measurements)
+            for each suite in bsbench.getAllSuites()
+                measurementsTotal += bsbench.countMeasurements(suite)
+            end for
+            config.progressState = {
+                suitesDone: bsbench.toCount(prior.suites),
+                suitesTotal: bsbench.toCount(prior.suites) + bsbench.getAllSuites().count(),
+                measurementsDone: bsbench.toCount(prior.measurements),
+                'what measurementsDone was when the last suite finished
+                measurementsAtSuiteStart: bsbench.toCount(prior.measurements),
+                measurementsTotal: measurementsTotal,
+                priorSeconds: bsbench.toCount(prior.seconds),
+                elapsed: CreateObject("roTimespan"),
+                sincePrinted: CreateObject("roTimespan")
+            }
+        end if
+        return config.progressState
+    end function
+
+    'How many measurements a suite makes: one per test, thread and variant (the same loops runSuite does)
+    function countMeasurements(suite as BenchmarkSuite) as integer
+        count = 0
+        for each thread in suite.allowedThreads
+            for each variant in suite.variants
+                for each test in suite.tests
+                    if bsbench.testRunsOn(test, thread)
+                        count++
+                    end if
+                end for
+            end for
+        end for
+        return count
+    end function
+
+    'A test finished on one thread for one variant (measured, failed or skipped)
+    sub progressMeasured()
+        progress = bsbench.getProgress()
+        progress.measurementsDone++
+        'a long suite would otherwise go a long time without a progress line
+        if progress.sincePrinted.totalSeconds() >= 300
+            bsbench.printProgress()
+        end if
+    end sub
+
+    sub progressSuiteDone(suite as BenchmarkSuite)
+        progress = bsbench.getProgress()
+        progress.suitesDone++
+        'count the whole suite, including any tests a failure skipped, so the counts always add up
+        progress.measurementsAtSuiteStart += bsbench.countMeasurements(suite)
+        progress.measurementsDone = progress.measurementsAtSuiteStart
+        bsbench.printProgress()
+    end sub
+
+    'e.g. `Progress: 12 of 81 suites, 290 of 2,334 measurements (12%), 18m in, about 2h10m left`
+    sub printProgress()
+        progress = bsbench.getProgress()
+        progress.sincePrinted.mark()
+        done = progress.measurementsDone
+        total = progress.measurementsTotal
+        if total < done then total = done
+        seconds = progress.priorSeconds + progress.elapsed.totalSeconds()
+        line = `Progress: ${progress.suitesDone} of ${progress.suitesTotal} suites, `
+        if total > 0
+            line += `${bsbench.intToString(done)} of ${bsbench.intToString(total)} measurements (${Int(done * 100 / total)}%)`
+        else
+            line += `${bsbench.intToString(done)} measurements`
+        end if
+        line += `, ${bsbench.formatDuration(seconds)} in`
+        if done > 0 and total > done
+            line += `, about ${bsbench.formatDuration(Int(seconds / done * (total - done)))} left`
+        end if
+        print line
+    end sub
+
+    '`45s`, `18m`, `2h05m`
+    function formatDuration(totalSeconds as integer) as string
+        if totalSeconds < 0 then totalSeconds = 0
+        if totalSeconds < 60
+            return `${totalSeconds}s`
+        end if
+        totalMinutes = Cint(totalSeconds / 60)
+        hours = totalMinutes \ 60
+        minutes = totalMinutes mod 60
+        if hours > 0
+            return `${hours}h${bsbench.padLeft(minutes.toStr(), 2, "0")}m`
+        end if
+        return `${minutes}m`
+    end function
+
+    'A non-negative whole number from parsed JSON, or 0
+    function toCount(value as dynamic) as integer
+        if GetInterface(value, "ifInt") <> invalid or GetInterface(value, "ifFloat") <> invalid or GetInterface(value, "ifDouble") <> invalid or GetInterface(value, "ifLongInt") <> invalid
+            if value > 0
+                return Cint(value)
+            end if
+        end if
+        return 0
     end function
 
     'Nobody touches the remote during a run, so the screensaver starts after a few minutes, and when it does the
@@ -228,7 +351,8 @@ namespace bsbench
         m.keepAwakeTimer.mark()
     end sub
 
-    function runTest(test as BenchmarkTest, variant as roAssociativeArray, thread as string, suiteName as string) as object
+    ' hintIterations: the iteration count another thread found for this test and variant, to start calibrating from
+    function runTest(test as BenchmarkTest, variant as roAssociativeArray, thread as string, suiteName as string, hintIterations = invalid as dynamic) as object
         'append the variant's __name (e.g. " (value: 1&)") so results from different
         'variants of the same test don't collapse into a single indistinguishable label
         displayName = test.name
@@ -243,8 +367,32 @@ namespace bsbench
             return promises.resolve(invalid)
         end if
         print `    warming up...`
-        p = promises.onThen(bsbench.calibrate(test.func, 500, variant), function(iterationsForDuration, ctx) as object
+        'start every test from the same state, not whatever the previous test left behind (see collectGarbage)
+        bsbench.collectGarbage()
+        p = promises.onThen(bsbench.calibrate(test.func, 500, variant, hintIterations), function(iterationsForDuration, ctx) as object
             samples = 5
+            'calibration measured the speed with a short run. Check it at full length: a test whose first call is slow
+            '(a cold start) or whose cost per operation changes the longer it runs can land far from 500ms. Then resize
+            'from that run, throw it away and check again. A run that lands within 20% is sample 1, so tests that
+            'calibrate well (nearly all) pay nothing for this
+            testFunc = ctx.test.func
+            firstSample = invalid
+            for attempt = 1 to 4
+                bsbench.collectGarbage()
+                checkRun = testFunc(iterationsForDuration, ctx.variant)
+                if type(checkRun) <> "roAssociativeArray" or checkRun.elapsedMicroseconds = invalid or checkRun.elapsedMicroseconds <= 0
+                    'a broken test: let the sample loop run it again and report it
+                    exit for
+                end if
+                ratio = checkRun.elapsedMicroseconds / 500000.0#
+                if ratio >= 0.8 and ratio <= 1.2
+                    firstSample = checkRun
+                    exit for
+                end if
+                resized = max(Cint(iterationsForDuration / ratio), 1)
+                print `    resizing: ${bsbench.intToString(iterationsForDuration)} iterations took ${Cint(checkRun.elapsedMicroseconds / 1000)}ms, so using ${bsbench.intToString(resized)}`
+                iterationsForDuration = resized
+            end for
             print `    running ${bsbench.intToString(iterationsForDuration)} iterations x ${samples} samples`
             sampleIndexes = [0, 1, 2, 3, 4]
             'estimate column width from calibration result + 1 extra digit of padding
@@ -254,7 +402,14 @@ namespace bsbench
                 'call it as a plain function, the same way calibrate does. Calling ctx.test.func(...) makes `m` the
                 'test's AA, so any test that reads m (m.global, m.aa) fails or measures the wrong thing
                 testFunc = ctx.test.func
-                sample = testFunc(ctx.iterationsForDuration, ctx.variant)
+                if i = 0 and ctx.firstSample <> invalid
+                    'the full-length check above
+                    sample = ctx.firstSample
+                else
+                    'outside the timed code, so every sample starts clean, including from the garbage the last one made
+                    bsbench.collectGarbage()
+                    sample = testFunc(ctx.iterationsForDuration, ctx.variant)
+                end if
                 if sample = invalid
                     print `    ERROR: test "${ctx.displayName}" returned invalid`
                     'an invalid sample is a bug in the test, so record it rather than silently dropping it
@@ -271,7 +426,7 @@ namespace bsbench
                 dots = bsbench.padRight(" ", ctx.metricColWidth - metricRaw.len(), ".")
                 print `    ${label}${dots} ${metricRaw} ${metricUnit}`
                 return promises.resolve(sample)
-            end function, { test: ctx.test, displayName: ctx.displayName, variant: ctx.variant, thread: ctx.thread, suiteName: ctx.suiteName, iterationsForDuration: iterationsForDuration, samples: samples, metricColWidth: metricColWidth }), function(sampleResults, ctx) as object
+            end function, { test: ctx.test, displayName: ctx.displayName, variant: ctx.variant, thread: ctx.thread, suiteName: ctx.suiteName, iterationsForDuration: iterationsForDuration, samples: samples, metricColWidth: metricColWidth, firstSample: firstSample }), function(sampleResults, ctx) as object
                 validSamples = []
                 for each s in sampleResults
                     if s <> invalid then validSamples.push(s)
@@ -289,6 +444,8 @@ namespace bsbench
                     suiteName: ctx.suiteName,
                     threadTarget: ctx.thread,
                     microsecondsPerOp: avgUsPerOp,
+                    'the calibrated count, which the next thread starts from
+                    iterations: validSamples[0].iterations,
                     samples: validSamples
                 })
             end function, { displayName: ctx.displayName, suiteName: ctx.suiteName, thread: ctx.thread, metricColWidth: metricColWidth, test: ctx.test, variant: ctx.variant })
@@ -299,6 +456,13 @@ namespace bsbench
             return promises.resolve(invalid)
         end function, { displayName: displayName, test: test, variant: variant, thread: thread })
     end function
+
+    ' Clean up memory now rather than during a timed run. BrightScript frees most objects as soon as nothing refers to
+    ' them; RunGarbageCollector() also frees objects that only refer to each other. It runs on the calling thread and
+    ' returns once it's done
+    sub collectGarbage()
+        RunGarbageCollector()
+    end sub
 
     ' The device's Roku OS version as [major, minor, revision]
     function getOSVersion() as integer[]
@@ -363,27 +527,38 @@ namespace bsbench
     end function
 
     '
-    ' Finds the iteration count that fills approximately targetDurationMs per run.
-    ' Returns a promise that resolves with the iteration count.
+    ' Finds an iteration count that fills about targetDurationMs per run. Returns a promise that resolves with it.
     '
-    function calibrate(testFunction as function, targetDurationMs as integer, variant as roAssociativeArray, marginOfErrorMs = 3) as object
+    ' It only needs to be close: every sample divides its own elapsed time by its own iteration count, so a sample that
+    ' runs 450ms instead of 500ms gives the same answer. So this measures the test's speed once, with a run long enough
+    ' to trust (and that warms the test up), and stops there.
+    '
+    ' hintIterations: what another thread found for the same test and variant (main usually runs first). Starting from
+    ' it skips counting up from 1. A thread that's much faster or slower than the hint is corrected by the same run
+    '
+    function calibrate(testFunction as function, targetDurationMs as integer, variant as roAssociativeArray, hintIterations = invalid as dynamic) as object
         targetDurationMicroseconds = targetDurationMs * 1000&
-        marginOfErrorMicroseconds = marginOfErrorMs * 1000&
-        ctx = { testFunction: testFunction, variant: variant, targetDurationMicroseconds: targetDurationMicroseconds, marginOfErrorMicroseconds: marginOfErrorMicroseconds }
+        ctx = { testFunction: testFunction, variant: variant, targetDurationMicroseconds: targetDurationMicroseconds, hintIterations: hintIterations }
 
         return promises.chain(promises.resolve(invalid), ctx).then(function(_, ctx) as object
-            ' Phase 1: find a floor for the iteration count that exceeds 50ms
+            if ctx.hintIterations <> invalid and ctx.hintIterations > 0
+                'a sixteenth of the hint (~30ms at the same speed), so a thread several times slower than the one the
+                'hint came from (task can be 10x slower than main) still finishes this quickly
+                probe = bsbench.calibrateTimedRun(ctx.testFunction, ctx.hintIterations / 16, ctx.variant, ctx.targetDurationMicroseconds)
+                if probe.elapsedMicroseconds >= 20000&
+                    return promises.resolve(probe)
+                end if
+                'far faster here than where the hint came from: count up from the probe instead
+                return bsbench.calibrateFindFloor(ctx.testFunction, ctx.variant, ctx.targetDurationMicroseconds, probe.iterations)
+            end if
+            ' count up (1, 3, 9, ...) until a run takes over 50ms
             return bsbench.calibrateFindFloor(ctx.testFunction, ctx.variant, ctx.targetDurationMicroseconds, 1)
         end function).then(function(runResult, ctx) as object
-            ' Phase 2: run at 50% to refine the estimate
-            return promises.resolve(bsbench.calibrateTimedRun(ctx.testFunction, runResult.iterationsForTargetDuration * 0.50, ctx.variant, ctx.targetDurationMicroseconds))
-        end function).then(function(runResult, ctx) as object
-            ' Phase 3: run at 100%
-            return promises.resolve(bsbench.calibrateTimedRun(ctx.testFunction, runResult.iterationsForTargetDuration, ctx.variant, ctx.targetDurationMicroseconds))
-        end function).then(function(runResult, ctx) as object
-            return bsbench.calibrateCorrect(runResult, ctx, invalid, 0)
-        end function).then(function(runResult, ctx) as object
-            return promises.resolve(runResult.iterations)
+            ' a run under 100ms is too short to trust the rate (and to warm up). Measure again at a quarter of the target
+            if runResult.elapsedMicroseconds < 100000&
+                runResult = bsbench.calibrateTimedRun(ctx.testFunction, runResult.iterationsForTargetDuration * 0.25, ctx.variant, ctx.targetDurationMicroseconds)
+            end if
+            return promises.resolve(max(Cint(runResult.iterationsForTargetDuration), 1))
         end function).toPromise()
     end function
 
@@ -396,30 +571,6 @@ namespace bsbench
         return promises.onThen(promises.resolve(invalid), function(ignored, ctx) as object
             return bsbench.calibrateFindFloor(ctx.testFunction, ctx.variant, ctx.targetDurationMicroseconds, ctx.iterations * 3)
         end function, { testFunction: testFunction, variant: variant, targetDurationMicroseconds: targetDurationMicroseconds, iterations: iterations })
-    end function
-
-    ' Phase 4: one timedRun per call, recurses until within margin or tries exhausted
-    function calibrateCorrect(runResult as object, ctx as object, lastRunResult as object, tries as integer) as object
-        withinMargin = runResult.elapsedMicroseconds >= (ctx.targetDurationMicroseconds - ctx.marginOfErrorMicroseconds) and runResult.elapsedMicroseconds <= (ctx.targetDurationMicroseconds + ctx.marginOfErrorMicroseconds)
-        if withinMargin or tries >= 5
-            runs = [runResult]
-            if lastRunResult <> invalid
-                runs.push(lastRunResult)
-                runs.push({
-                    elapsedMicroseconds: bsbench.average([runResult.elapsedMicroseconds, lastRunResult.elapsedMicroseconds]),
-                    iterations: bsbench.average([runResult.iterationsForTargetDuration, lastRunResult.iterationsForTargetDuration]),
-                    iterationsPerMicrosecond: 0.0
-                    iterationsForTargetDuration: 0
-                })
-            end if
-            return promises.resolve(bsbench.getClosestTestRun(runs, ctx.targetDurationMicroseconds))
-        end if
-        extraMicroseconds = ctx.targetDurationMicroseconds - runResult.elapsedMicroseconds
-        newTotalIterations = runResult.iterations + (extraMicroseconds * runResult.iterationsPerMicrosecond)
-        nextRunResult = bsbench.calibrateTimedRun(ctx.testFunction, newTotalIterations, ctx.variant, ctx.targetDurationMicroseconds)
-        return promises.onThen(promises.resolve(invalid), function(ignored, ctx) as object
-            return bsbench.calibrateCorrect(ctx.nextRunResult, ctx.ctx, ctx.runResult, ctx.tries + 1)
-        end function, { nextRunResult: nextRunResult, runResult: runResult, ctx: ctx, tries: tries })
     end function
 
     ' Execute one timed run of the test function and return a CalibrationRun result
@@ -469,22 +620,6 @@ namespace bsbench
     function getOperationsPerSecond(microsecondsPerOperation as double) as double
         if microsecondsPerOperation = 0 then return 0.0#
         return 1000000.0# / microsecondsPerOperation
-    end function
-
-    '
-    ' Find the closest number in an array to a target number
-    function getClosestTestRun(items as CalibrationRun[], targetMicroseconds as longinteger)
-        result = items[0]
-        for each item in items
-            'skip invalid values
-            if item = invalid
-                continue for
-            end if
-            if abs(item.elapsedMicroseconds - targetMicroseconds) < abs(result.elapsedMicroseconds - targetMicroseconds)
-                result = item
-            end if
-        end for
-        return result
     end function
 
     ' Format a speed comparison label: "(fastest)" or "(X% slower)"
@@ -709,6 +844,7 @@ namespace bsbench
             num = num / 10
             digitCount++
         end while
+        if result = "" then result = "0"
         return result
     end function
 
@@ -939,9 +1075,9 @@ end interface
 ' Callfunc entry point for running a benchmark test on the render thread.
 ' Declared in the <interface> of MainScene and generated component chains
 ' (from @suite componentExtends+depth). Top-level so callfunc can find it by name directly.
-function runRenderThreadTest(suiteName as string, testName as string, thread as string, variant as roAssociativeArray)
-    return promises.try(function(suiteName, testName, thread, variant)
+function runRenderThreadTest(suiteName as string, testName as string, thread as string, variant as roAssociativeArray, hintIterations = invalid as dynamic)
+    return promises.try(function(suiteName, testName, thread, variant, hintIterations)
         info = bsbench.getTestInfo(suiteName, testName)
-        return bsbench.runTest(info.test, variant, thread, suiteName)
-    end function, [suiteName, testName, thread, variant])
+        return bsbench.runTest(info.test, variant, thread, suiteName, hintIterations)
+    end function, [suiteName, testName, thread, variant, hintIterations])
 end function
