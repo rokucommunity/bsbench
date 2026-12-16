@@ -6,7 +6,7 @@
  * shared
  */
 import React, { useMemo, useState } from 'react';
-import { useData, useQuery, useMetricPreference, firmwareLabel, shortFirmware } from '../components/results/data';
+import { useData, useQuery, useMetricPreference, firmwareLabel, shortFirmware, modelLabel } from '../components/results/data';
 import { ResultsLayout, Select, Segmented, DataState, formatChange } from '../components/results/ui';
 import OsChangeRow from '../components/results/OsChangeRow';
 
@@ -20,15 +20,15 @@ const SHOW = [
 ];
 
 export default function RokuOsPage() {
-    const state = useData('os-compare.json');
+    const state = useData(['os-compare.json', 'index.json']);
     const notReady = DataState({ state });
     if (notReady) {
         return <ResultsLayout title="Roku OS">{notReady}</ResultsLayout>;
     }
-    return <Compare data={state.data} />;
+    return <Compare data={state.data[0]} index={state.data[1]} />;
 }
 
-function Compare({ data }) {
+function Compare({ data, index }) {
     const [query, setQuery] = useQuery();
     const [metric] = useMetricPreference();
     const [shown, setShown] = useState(PAGE);
@@ -59,12 +59,14 @@ function Compare({ data }) {
             <div className="results-controls os-compare__controls">
                 <Select label="From" value={from} onChange={value => setQuery({ from: value })} options={versionOptions.filter(o => o.value !== to)} />
                 <Select label="To" value={to} onChange={value => setQuery({ to: value, from: value === from ? '' : from })} options={versionOptions} />
-                <Segmented label="Show" value={show} onChange={value => { setShown(PAGE); setQuery({ show: value === 'changed' ? '' : value }); }}
-                    options={SHOW.map(s => ({ ...s, label: `${s.label} ${s.value === 'all' ? changes.length : s.value === 'faster' ? faster.length : s.value === 'slower' ? slower.length : significant.length}` }))} />
+                {comparedCount > 0 && (
+                    <Segmented label="Show" value={show} onChange={value => { setShown(PAGE); setQuery({ show: value === 'changed' ? '' : value }); }}
+                        options={SHOW.map(s => ({ ...s, label: `${s.label} ${s.value === 'all' ? changes.length : s.value === 'faster' ? faster.length : s.value === 'slower' ? slower.length : significant.length}` }))} />
+                )}
             </div>
 
             {comparedCount === 0 ? (
-                <div className="results-panel results-empty">No device model has run both of these versions, so there's nothing to compare.</div>
+                <NoOverlap data={data} index={index} from={from} to={to} />
             ) : (
                 <>
                     <p className="os-compare__summary">
@@ -93,6 +95,49 @@ function Compare({ data }) {
             )}
         </ResultsLayout>
     );
+}
+
+/**
+ * Shown when no device model ran both versions: each test is only compared with itself on the same model, so say which
+ * models ran each version and what would make the comparison possible
+ */
+function NoOverlap({ data, index, from, to }) {
+    const fromModels = modelsOn(data, from);
+    const toModels = modelsOn(data, to);
+    const list = (models) => models.length
+        ? models.map(m => modelLabel(index, data.models[m])).sort((a, b) => a.localeCompare(b)).join(', ')
+        : 'no device models';
+    return (
+        <div className="results-panel">
+            <p>
+                Each test is compared only with itself on the same device model, so this page needs at least one model that
+                has run both versions. None has yet.
+            </p>
+            <ul>
+                <li><strong>{firmwareLabel(from)}</strong> ran on {list(fromModels)}</li>
+                <li><strong>{firmwareLabel(to)}</strong> ran on {list(toModels)}</li>
+            </ul>
+            <p className="results-muted" style={{ marginBottom: 0 }}>
+                Run the benchmarks on one of these models on the other version to see the comparison.
+            </p>
+        </div>
+    );
+}
+
+/**
+ * Indexes (into `data.models`) of every model with a result on `version`
+ */
+function modelsOn(data, version) {
+    const versionIndex = data.versions.indexOf(version);
+    const models = new Set();
+    for (const [, , , , cells] of data.series) {
+        for (let i = 0; i < cells.length; i += 3) {
+            if (cells[i + 1] === versionIndex) {
+                models.add(cells[i]);
+            }
+        }
+    }
+    return Array.from(models);
 }
 
 /**
