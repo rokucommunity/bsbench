@@ -1,0 +1,74 @@
+' Code that works with a list of nodes usually needs one item at a time: the row that just got
+' focus, the item the user selected. The same list can live in a few places: as the parent's
+' real children, in an `array` field on the parent (a common way to hand a list across threads),
+' or in a plain BrightScript array of node references.
+'
+' Where the list lives matters more than it looks:
+'
+' - **Array field**: reading a node's `array` field returns a *copy* of the whole array, so
+'   `parent.items[i]` copies every element just to read one. The cost grows with the list's
+'   length.
+' - **`getChildren(1, i)[0]`** builds a one-element array to throw away, and is consistently slower
+'   than `getChild(i)`.
+' - **`getChild(i)`** and a **local array** cost the same at any size.
+'
+' Every test reads the `id` of the last item, so each one does the same work. For getting or
+' looping over the *whole* list, see "Passing lists of nodes" (`NodeRefPassing`).
+@suite({
+    title: "Getting one node out of a list"
+    category: "SceneGraph"
+    question: "Get one node out of a list of nodes"
+    description: "Reading a single node by index via `getChild()`, `getChildren()`, an `array` field on the parent, or a local array of node references, for lists of 1 to 1000 nodes."
+    variants: {
+        size: [1, 10, 100, 1000]
+    }
+})
+namespace NodeListItemAccess
+    sub setup()
+        size = variant.size
+        index = size - 1
+        childData = []
+        for i = 0 to size - 1
+            childData.push({ subtype: "ContentNode", id: `child-${i}` })
+        end for
+        parent = createObject("roSGNode", "ContentNode") as dynamic
+        parent.update({ children: childData }, true)
+        children = parent.getChildren(size, 0)
+        parent.addField("items", "array", false)
+        parent.items = children
+        result = invalid
+    end sub
+
+    @test({
+        name: "parent.getChild(i)"
+        description: "Read the parent's real child at an index."
+        common: true
+    })
+    sub _()
+        result = parent.getChild(index).id
+    end sub
+
+    @test({
+        name: "parent.getChildren(1, i)[0]"
+        description: "Ask for a one-child slice of the children, then take its first element."
+    })
+    sub _()
+        result = parent.getChildren(1, index)[0].id
+    end sub
+
+    @test({
+        name: "parent.items[i] (array field)"
+        description: "Index into an `array` field on the parent that holds the same nodes. Reading the field copies the whole array."
+    })
+    sub _()
+        result = parent.items[index].id
+    end sub
+
+    @test({
+        name: "items[i] (local array)"
+        description: "Index into a BrightScript array of node references kept in a local variable."
+    })
+    sub _()
+        result = children[index].id
+    end sub
+end namespace
